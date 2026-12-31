@@ -258,6 +258,16 @@ public sealed unsafe partial class Draw {
         }
     }
 
+    /// <summary>Somebody without a card (story mode, D-204): (x, y) is the middle of the figure and where it is cut off, `s` units to a pixel; `t`: the moment of its show, below 0 it stands still. `tone`: over its colours.</summary>
+    public void Figure(Card c, float x, float y, float s, float t = -1, bool mirror = false, Color? tone = null, float swell = 0) {
+        var show = Art.Of(c).Show;
+        const float U = Art.Unit;
+        const int Low = 72 - Art.O; // where the canvas of the figures ends, below unit 0
+        var all = t < 0 ? Pose.Rest : At(show, "all", t);
+        float size = t < 0 ? 1 : 1 + (show.Pop - 1) * .4f * Out(t);
+        var at = Mat.One.Move(x, y).Scale(mirror ? -s : s, s * (1 + swell)).Move(all.X * U, all.Y * U).Turn(all.R).Scale(size * all.Sx, size * all.Sy).Move(-16 * U, -Low);
+        Puppet(Limbs(c), show, Math.Max(0, t), at, tone ?? White);
+    }
     /// <summary>How long the character's show takes, in ms.</summary>
     public static int ShowMs(Card c) => Art.Of(c).Show.Ms;
     /// <summary>A card whose character is out, at the moment t (0 to 1) of its show; (cx, cy) is the card's middle. `behind` is drawn between the two.</summary>
