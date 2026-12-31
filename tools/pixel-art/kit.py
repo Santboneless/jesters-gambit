@@ -47,7 +47,7 @@ RAMPS = {  # deep, shade, main, light, highlight: hues drift from cool shadows t
  'arc':    ('#2a3a86', '#3f7be0', '#62c0f5', '#b0efff', '#ffffff'),
 }
 INK = 'K'; INK_HEX = '#1d1622'
-POOL = iter(chr(c) for c in range(0xC0, 0x24F) if chr(c).isalpha())
+POOL = iter(chr(c) for c in range(0xC0, 0x2B0) if chr(c).isalpha())
 LET, PAL = {('ink', t): INK for t in range(5)}, {INK: INK_HEX}
 for r, cols in RAMPS.items():
     for t, h in enumerate(cols):

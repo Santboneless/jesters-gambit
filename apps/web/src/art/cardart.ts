@@ -60,8 +60,8 @@ export const artName = (card: Card, look?: LookId): string => art(artKey(card, l
 const suitKey = (card: Card) => (card.kind === 'number' ? card.suit : '-');
 export const hasArt = (card: Card) => !!art(artKey(card)).card;
 
-export function decode(code: string, size: number, codes: string): Uint8Array {
-  const out = new Uint8Array(size);
+export function decode(code: string, size: number, codes: string): Uint16Array {
+  const out = new Uint16Array(size);
   let at = 0;
   let run = 0;
   for (const ch of code) {
@@ -112,7 +112,8 @@ function paint(card: Card, pack: Paints, code: string, w: number, h: number, haz
   const over = rgb(card.kind === 'number' ? tones[SUIT_TONES - 5]! : '#2a1a4a');
   let fixed = fixedOf.get(pack);
   if (!fixed) fixedOf.set(pack, (fixed = pack.fixed.map(rgb)));
-  const colours = [null, ...tones.map(rgb), ...fixed];
+  // A boss's figure has no suit, and its codes begin with its own colours (D-204, tools/pixel-art/pack.py).
+  const colours = 'of' in pack ? [null, ...fixed] : [null, ...tones.map(rgb), ...fixed];
   const px = decode(code, w * h, pack.codes);
   const img = new ImageData(w, h);
   px.forEach((c, i) => {

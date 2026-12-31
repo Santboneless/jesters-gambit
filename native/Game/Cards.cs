@@ -18,7 +18,7 @@ public sealed unsafe partial class Draw {
     readonly int[] scratch = new int[256 * 256];
 
     /// <summary>Sorcerers are all the same picture, and Jesters too. Every theme has its own.</summary>
-    static (int Kind, Suit Suit) Look(Card c) => c.IsCrown ? (Mine(-4), c.Suit) : c.IsNumber ? (Mine(c.Rank), c.Suit) : (Mine(c.Kind == Kind.Wizard ? -1 : -2), 0);
+    static (int Kind, Suit Suit) Look(Card c) => c.Boss > 0 ? (Mine(30 + c.Boss), 0) : c.IsCrown ? (Mine(-4), c.Suit) : c.IsNumber ? (Mine(c.Rank), c.Suit) : (Mine(c.Kind == Kind.Wizard ? -1 : -2), 0);
     const int PerTheme = 100;
     static int Mine(int kind) => kind + PerTheme * Art.On.Index;
     /// <summary>Draws cards as another theme has them.</summary>
@@ -34,7 +34,7 @@ public sealed unsafe partial class Draw {
     }
     Limb[] Limbs(Card c) {
         if (limbs.TryGetValue(Look(c), out var l)) return l;
-        return limbs[Look(c)] = [.. Art.Of(c).Parts.Select(p => { var px = Art.Paint(p.Px, p.W, c); fixed (int* q = px.Px) return new Limb(p, px, parts.Add(q, px.W * 4, px.W, px.H)); })];
+        return limbs[Look(c)] = [.. Art.PartsOf(c).Select(p => { var px = Art.Paint(p.Px, p.W, c, own: c.Boss > 0); fixed (int* q = px.Px) return new Limb(p, px, parts.Add(q, px.W * 4, px.W, px.H)); })];
     }
     void ForgetCards() { limbs.Clear(); portraits.Clear(); faces.Clear(); Array.Clear(bends); kept.Clear(); parts.Clear(lost: true); }
 
@@ -258,6 +258,16 @@ public sealed unsafe partial class Draw {
         }
     }
 
+    /// <summary>Somebody without a card (story mode, D-204): (x, y) is the middle of the figure and where it is cut off, `s` units to a pixel; `t`: the moment of its show, below 0 it stands still. `tone`: over its colours.</summary>
+    public void Figure(Card c, float x, float y, float s, float t = -1, bool mirror = false, Color? tone = null, float swell = 0) {
+        var show = Art.Of(c).Show;
+        const float U = Art.Unit;
+        const int Low = 72 - Art.O; // where the canvas of the figures ends, below unit 0
+        var all = t < 0 ? Pose.Rest : At(show, "all", t);
+        float size = t < 0 ? 1 : 1 + (show.Pop - 1) * .4f * Out(t);
+        var at = Mat.One.Move(x, y).Scale(mirror ? -s : s, s * (1 + swell)).Move(all.X * U, all.Y * U).Turn(all.R).Scale(size * all.Sx, size * all.Sy).Move(-16 * U, -Low);
+        Puppet(Limbs(c), show, Math.Max(0, t), at, tone ?? White);
+    }
     /// <summary>How long the character's show takes, in ms.</summary>
     public static int ShowMs(Card c) => Art.Of(c).Show.Ms;
     /// <summary>A card whose character is out, at the moment t (0 to 1) of its show; (cx, cy) is the card's middle. `behind` is drawn between the two.</summary>

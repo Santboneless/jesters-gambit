@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { bossById } from '@wizard/game-engine';
 import type { BossId, Card } from '@wizard/game-engine';
-import { DEPTH, MANY, PIC, breath, glow, mote } from '../bookplan.ts';
+import { CAST_SUIT, DEPTH, MANY, PIC, breath, glow, mote } from '../bookplan.ts';
 import { bossCard } from '../story.ts';
 import { decode, limbs } from './cardart.ts';
 import { FIG } from './cards.ts';
@@ -68,8 +68,8 @@ function layersOf(look: LookId, id: PlaceId): Layers {
   return v;
 }
 /** Who stands on a picture. A look tells of its own people, so its cards are asked for by that look. */
-const who = (id: BossId | number): Card => (typeof id === 'number' ? { id: `cast-${id}`, kind: 'number', suit: 'clubs', rank: id } : bossCard(bossById(id)));
-export const bossAtPlace = (id: PlaceId): Card | null => (/^(world|begin|end)\d$|^by$/.test(id) ? null : who(id as BossId));
+const who = (id: BossId | number, look: LookId): Card => (typeof id === 'number' ? { id: `cast-${id}`, kind: 'number', suit: CAST_SUIT[look][id] ?? 'clubs', rank: id } : bossCard(bossById(id)));
+export const bossAtPlace = (id: PlaceId): Card | null => (/^(world|begin|end)\d$|^by$/.test(id) ? null : bossCard(bossById(id as BossId)));
 export const standOf = (look: LookId, id: PlaceId): readonly [number, number] => layersOf(look, id).place.stand ?? PLAIN.stand!;
 export const airOf = (look: LookId, id: PlaceId) => layersOf(look, id).place.air;
 
@@ -136,7 +136,7 @@ export function paintBehind(g: G, look: LookId, id: PlaceId, { t, come = 1 }: Mo
   g.imageSmoothingEnabled = false;
   shifted(g, back, off(DEPTH.back));
   motes(g, place, t, false);
-  place.cast?.forEach(([id, x, y, flip], i) => paintSomebody(g, who(id), x + off(DEPTH.cast), y, { up: breath(i + 1, t), flip: !!flip, look }));
+  place.cast?.forEach(([id, x, y, flip], i) => paintSomebody(g, who(id, look), x + off(DEPTH.cast), y, { up: breath(i + 1, t), flip: !!flip, look }));
   lamps(g, place, t);
 }
 export function paintBefore(g: G, look: LookId, id: PlaceId, { t, come = 1 }: Moment): void {
@@ -172,7 +172,7 @@ export function stillURL(look: LookId, id: PlaceId): string {
       g.restore();
     };
     g.drawImage(back, 0, 0);
-    for (const [id, x, y, flip] of place.cast ?? []) stands(who(id), x, y, flip);
+    for (const [id, x, y, flip] of place.cast ?? []) stands(who(id, look), x, y, flip);
     const card = bossAtPlace(id);
     if (card) stands(card, ...(place.stand ?? PLAIN.stand!));
     if (front) g.drawImage(front, 0, 0);

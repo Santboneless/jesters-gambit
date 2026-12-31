@@ -1,7 +1,7 @@
 // Takes the art over from the web version, so that it is drawn only once: the cards with their characters and moves, the
 // room around the table, the night of the title page, frames and icons. Run it after changing any of them:
-//   node native/tools/bake.mjs              → Game/data/art.bin, effects.bin, and the same two for every other theme
-//   node native/tools/bake.mjs clockwork    → only that theme's: art-clockwork.bin, effects-clockwork.bin
+//   node native/tools/bake.mjs              → Game/data/art.bin, effects.bin, book.bin, and the same three for every other theme
+//   node native/tools/bake.mjs clockwork    → only that theme's: art-clockwork.bin, effects-clockwork.bin, book-clockwork.bin
 // Every time also looks.bin: what the themes are called, and the palette on the button that opens them.
 // It opens the web app's own modules in a browser (browser.mjs) and lets them paint. The sounds: sounds.mjs.
 // art.bin holds what all themes share and the Old Kingdom. A theme's file holds only what is different in it (D-115).
@@ -32,12 +32,13 @@ const paint = (look) => inWebApp(async ({ SHAPES, look }) => {
   const table = skin?.table ?? hall.OLD_TABLE;
   const emblem = skin?.emblem ?? data.EMBLEM;
   const pictures = [];
-  const add = (name, img) => {
+  const put = (to, name, img) => {
     let s = '';
     const d = img.data;
     for (let i = 0; i < d.length; i += 8192) s += String.fromCharCode(...d.subarray(i, i + 8192));
-    pictures.push({ name, w: img.width, h: img.height, px: btoa(s) });
+    to.push({ name, w: img.width, h: img.height, px: btoa(s) });
   };
+  const add = (name, img) => put(pictures, name, img);
   const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const grid = (name, rows, palette = data.PALETTE) => {
     const img = new ImageData(Math.max(...rows.map((r) => r.length)), rows.length);
@@ -161,18 +162,19 @@ const paint = (look) => inWebApp(async ({ SHAPES, look }) => {
   add('toss/table', new ImageData(new Uint8ClampedArray(flip.tablePixels()), flip.TOP.w, flip.TOP.h));
   // The keepsakes of the Road and the rooms they stand in (D-160): run-length pictures, as thing.tsx unpacks them. The sign on the Crown's card.
   const things = await load('art/keepsakes.ts');
-  const thing = (name, code, w, h) => {
+  const thing = (name, code, w, h) => picture(pictures, name, code, w, h, things.CODES, things.COLOURS);
+  function picture(to, name, code, w, h, codes, colours) {
     const img = new ImageData(w, h);
     let at = 0;
     let run = 0;
     for (const ch of code) {
       if (ch >= '0' && ch <= '9') { run = run * 10 + Number(ch); continue; }
-      const colour = things.COLOURS[things.CODES.indexOf(ch) - 1];
+      const colour = colours[codes.indexOf(ch) - 1];
       for (let n = run || 1; n > 0; n--, at++) if (colour) img.data.set([...rgb(colour), 255], at * 4);
       run = 0;
     }
-    add(name, img);
-  };
+    put(to, name, img);
+  }
   for (const [id, code] of Object.entries(things.THINGS)) thing(`thing/${id}`, code, things.THING, things.THING);
   for (const [id, code] of Object.entries(things.ROOMS)) thing(`thing/room/${id}`, code, things.ROOM.w, things.ROOM.h);
   grid('icon/crown', (await load('art/crownsign.ts')).CROWN_SIGN);
@@ -205,8 +207,18 @@ const paint = (look) => inWebApp(async ({ SHAPES, look }) => {
   }
   const { stars, windows, smoke, flags, look: air, ground } = night;
   const portraits = { size: [faces.PORTRAIT.w, faces.PORTRAIT.h], else: faces.FACE_ELSE, ...Object.fromEntries(Object.entries(faces.FACES).flatMap(([k, v]) => (theme ? k.startsWith(`${look}:`) : !k.includes(':')) ? [[k.split(':').at(-1), v]] : [])) };
-  const info = { faces: portraits, codes: pack.codes, fixed: pack.fixed, suits, cards: deck, rooms, night: { stars, windows, smoke, flags, ground, lit: air.lit, cloud: air.cloud, flag: air.flag, mist: air.sky[5] } };
-  if (!theme) return { effects, info, pictures };
+  // The bosses as they are, in colours of their own (D-204); they move like their cards.
+  const bosses = theme ? pack.figures : (await load('art/figures.ts')).FIGURES;
+  // The pictures of the story book (D-205): a file of its own, read when somebody opens the book.
+  const { codes: marks, colours: inks, of: places } = theme ? await pack.places() : (await load('art/places.ts')).PLACES;
+  const { PLACE } = await load('art/places.ts');
+  const book = { info: {}, pictures: [] };
+  for (const [id, { back, front, ...rest }] of Object.entries(places)) {
+    book.info[id] = rest;
+    for (const [layer, code] of Object.entries({ back, front })) if (code) { picture(book.pictures, `${id}/${layer}`, code, PLACE.w, PLACE.h, marks, inks); }
+  }
+  const info = { faces: portraits, codes: pack.codes, fixed: pack.fixed, bosses, suits, cards: deck, rooms, night: { stars, windows, smoke, flags, ground, lit: air.lit, cloud: air.cloud, flag: air.flag, mist: air.sky[5] } };
+  if (!theme) return { effects, info, pictures, book };
 
   // ---- what only another look has to say: its colours, and what stands and turns beside the menus. Asked of the page itself,
   // so that the numbers stay in its style sheet (look.css).
@@ -230,7 +242,7 @@ const paint = (look) => inWebApp(async ({ SHAPES, look }) => {
     colours, cogs, sky: [...fade.matchAll(/(rgb\([^)]*\)) ([\d.]+)/g)].map(([, c, at]) => [Number(at) / 100, hex(c)]),
     back: { fill: hex(back.backgroundColor), tile: parseFloat(back.backgroundSize), emblem: hex(of(page, '.pc-emblem').backgroundColor) },
   };
-  return { effects, info, pictures };
+  return { effects, info, pictures, book };
 }, { SHAPES, look });
 
 // ---- one file: the words and numbers, then every picture as an index into its own colours (or as it is, with too many)
@@ -260,9 +272,12 @@ function pack(info, pictures) {
   const whole = Buffer.concat(parts);
   return { packed: deflateSync(whole, { level: 9 }), size: whole.length };
 }
-function write(name, { info, pictures, effects }) {
+function write(name, { info, pictures, effects, book }) {
   const { packed, size } = pack(info, pictures);
   writeFileSync(new URL(`art${name}.bin`, out), packed);
+  const read = pack(book.info, book.pictures).packed;
+  writeFileSync(new URL(`book${name}.bin`, out), read);
+  console.log(`book${name}.bin: ${book.pictures.length} pictures: ${(read.length / 1024).toFixed(0)} KB`);
   const played = deflateSync(JSON.stringify(effects), { level: 9 });
   writeFileSync(new URL(`effects${name}.bin`, out), played);
   console.log(`effects${name}.bin: ${(played.length / 1024).toFixed(0)} KB`);

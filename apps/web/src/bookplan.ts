@@ -46,6 +46,17 @@ export function bookLayout(w: number, h: number, dpr = 1): BookLayout {
   };
 }
 
+/**
+ * The others in a picture (`cast`) wear one suit each, whichever picture they are in, by the number of their card: each the one
+ * that suits it, so that a table is not all of one colour. Whoever isn't here is green (clubs).
+ */
+export const CAST_SUIT: Record<'medieval' | 'clockwork', Partial<Record<number, 'hearts' | 'diamonds' | 'clubs' | 'spades'>>> = {
+  // Gnome, Peasant, Archer, Monk, Troll, Necromancer, King, Griffin, Unicorn, Archmage
+  medieval: { 1: 'hearts', 3: 'clubs', 4: 'clubs', 5: 'diamonds', 9: 'spades', 10: 'spades', 12: 'diamonds', 14: 'diamonds', 23: 'hearts', 27: 'spades' },
+  // Mouse, Sweep, Stoker, Marksman, Watchmaker, Chemist, Cyclist, Boiler, Surgeon, Baroness, Tycoon, Carousel, Skyqueen
+  clockwork: { 1: 'diamonds', 2: 'spades', 3: 'hearts', 4: 'clubs', 5: 'diamonds', 6: 'clubs', 7: 'spades', 9: 'diamonds', 10: 'spades', 11: 'hearts', 12: 'diamonds', 23: 'hearts', 28: 'spades' },
+};
+
 // ---- what moves in a picture -------------------------------------------------------------------
 export type Drift = 'leaves' | 'snow' | 'rain' | 'embers' | 'dust' | 'stars' | 'steam' | 'bubbles' | 'fireflies' | 'petals';
 /** One thing in the air: `w` x `h` pixels at x, y, how strong (0 to 1), its colour; `near`: in front of whoever stands there. */
