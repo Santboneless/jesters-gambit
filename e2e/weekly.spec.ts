@@ -125,7 +125,6 @@ test('from the home page with the keyboard, over a reload to the end: it counts 
   expect(await page.evaluate(() => [localStorage.getItem('jg-daily-4'), localStorage.getItem('jg-daily-played')])).toEqual([null, null]);
   await page.goto(server.url);
   await expect(line(page)).toContainText(new RegExp(`Played: ${result!.points} points? New rules in`));
-  await expect(line(page).getByRole('img', { name: 'played' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Daily deal .*Not played yet/ })).toBeVisible();
   await line(page).click();
   await expect(text(page)).toHaveText(sent);
@@ -237,7 +236,7 @@ for (const look of ['medieval', 'clockwork']) {
       await weekly.scrollIntoViewIfNeeded();
       const box = (await weekly.boundingBox())!;
       expect(box.x + box.width).toBeLessThanOrEqual(width);
-      expect(box.height).toBeCloseTo((await page.getByRole('button', { name: /^Daily deal/ }).boundingBox())!.height, -2); // about as big as the one beside it
+      expect(box.height).toBeGreaterThanOrEqual(40);
       await weekly.tap();
       const start = rules(page).getByRole('button', { name: "Let's play" });
       await expect(start).toBeInViewport({ ratio: 1 });

@@ -1,5 +1,5 @@
 /* Achievements (achievementspage.tsx, D-131, D-199): a grid of plates, yours in colour, the others pressed into the parchment. */
-.setup.achievements { gap: var(--sp-3); }
+.setup.achievements { gap: var(--sp-3); grid-template-columns: minmax(0, 1fr); } /* never wider than its paper */
 .achievements .have { display: flex; flex: 1 1 100px; align-items: center; gap: 12px; font-size: var(--fs-l); white-space: nowrap; }
 .achievements > .have { display: none; flex: none; margin: 0; font-size: var(--fs-m); }
 @media (max-width: 640px) { .achievements .page-head .have { display: none; } .achievements > .have { display: flex; } }

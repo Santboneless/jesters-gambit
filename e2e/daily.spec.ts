@@ -191,7 +191,6 @@ test('it counts once: the text to copy with the days in a row, and a second game
   await page.getByRole('button', { name: 'Main menu' }).click();
   await expect(dealButton(page)).toContainText(new RegExp(`Played: ${points} points? New cards in 3 h`));
   await expect(dealButton(page).getByTitle(new RegExp(`^${points} points?, ${hits} of 4 bids$`))).toBeVisible();
-  await expect(dealButton(page).getByRole('img', { name: 'played' })).toBeVisible();
   await expect(square(page)).toContainText('3 days in a row');
   await page.reload();
   await dealButton(page).click();

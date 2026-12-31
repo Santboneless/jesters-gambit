@@ -21,6 +21,7 @@ html:has(.page-head) { scroll-padding-top: 76px; }
   .page-head > .back { min-height: 44px; padding-inline: 8px 11px; gap: 6px; font-size: 18px; }
   .setup .page-head > h1 { font-size: 26px; }
 }
+@media (max-width: 360px) { .page-head { gap: 4px 8px; } .page-head > .back { padding-inline: 5px 8px; gap: 4px; font-size: 17px; } .setup .page-head > h1 { font-size: 22px; } }
 @media (min-aspect-ratio: 13/10) and (max-height: 520px) {
   .page-head { padding-block: 0 6px; }
   .setup .page-head > h1 { font-size: 28px; }

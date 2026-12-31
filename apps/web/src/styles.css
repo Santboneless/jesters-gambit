@@ -351,7 +351,7 @@ button.watch svg { flex: none; }
   /* Whatever gets focus scrolls clear of the sticky Start bar. */
   html:has(.setup-actions) { scroll-padding-bottom: 150px; }
 }
-@media (max-width: 360px) { .hero .showcase { gap: 6px; } } /* the five cards were wider than the page */
+@media (max-width: 360px) { .home:not(:has(.invited)) .home-foot .rules-btn { font-size: 15px; gap: 4px; } .hero .showcase { gap: 6px; } } /* the five cards were wider than the page */
 @media (max-width: 319px) { .hero .showcase { display: none; } .hero h1 { font-size: 26px; } } /* a phone with everything enlarged */
 
 /* ---- pixel cards (150x216 design px; scale with `zoom` on a wrapper) ----------------

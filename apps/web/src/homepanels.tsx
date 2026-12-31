@@ -27,7 +27,7 @@ function Way({ sign, to, name, isNew, done, children }: { sign: keyof typeof HOM
   return (
     <li>
       <button className={done ? 'done' : ''} onClick={() => (location.hash = to)}>
-        <span className="way-sign"><Sprite rows={HOME_SIGNS[sign]} />{done && <Sprite rows={TICK} className="way-tick" label="played" />}</span>
+        <span className="way-sign"><Sprite rows={HOME_SIGNS[sign]} />{done && <Sprite rows={TICK} className="way-tick" />}</span>
         <span className="way-words"><b>{name}</b>{children}</span>
         {isNew && <NewTag />}
       </button>
@@ -89,7 +89,7 @@ export function TodaySquare() {
           <span className="way-state"><b title={daily?.result && resultText(daily.result)}>{state(daily?.result, !!daily?.moves.length, day !== now)}</b> <span>New cards {untilDeal('daily', clock)}</span></span>
         </Way>
         <Way sign="weekly" to="weekly" name="Weekly challenge" done={!!weekly?.result} isNew={!Object.keys(weeks).length}>
-          <span className="muted">{!thisWeek && 'Last week: '}{say(mixTitle(mixOf(week)))}</span>
+          <span className="muted way-rule">{!thisWeek && 'Last week: '}{say(mixTitle(mixOf(week)))}</span>
           <span className="way-state"><b title={weekly?.result && resultText(weekly.result)}>{state(weekly?.result, !!weekly?.moves.length, !thisWeek)}</b> <span>New rules {untilDeal('weekly', clock)}</span></span>
         </Way>
       </ul>

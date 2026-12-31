@@ -334,5 +334,12 @@
   .ways button { gap: 6px; padding-inline: 5px; } .way-sign > svg:first-child { width: 24px; height: 24px; align-self: start; } .way-words > b { font-size: 17px; }
   .home .home-foot { gap: 6px; } .home .home-foot .rules-btn { padding-inline: 9px; font-size: 16px; }
 }
+@media (min-aspect-ratio: 13/10) and (max-height: 350px) {
+  body:not(.game-screen) .parchment:has(.home) { padding-block: 2px 4px; }
+  .setup.home:not(:has(.invited)) { gap: 4px; } .setup.home .hero h1 { font-size: 24px; line-height: 1; }
+  .home .choices.three > .panel.choice { gap: 3px; padding-block: 2px 7px; } .home .choices.three h2 { font-size: 20px; line-height: 1.1; }
+  .way-rule { display: none; } .ways { gap: 5px; } .ways button { padding-block: 1px 3px; }
+  .home:not(:has(.invited)) .link-note:not(:has(.error)) { min-height: 0; }
+}
 /* The smallest phones on their side: what the points of the others are for is left out, or your own line would be below the edge (#36). */
 @media (max-height: 360px) and (orientation: landscape) { .summary tr:not(.mine) .chaos-cell small { display: none; } }

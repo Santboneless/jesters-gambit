@@ -452,8 +452,8 @@ click stats
 wait 300
 shot 42-statistics
 # From zero: Enter alone deletes nothing.
-key right
-key right
+key down
+key down
 key enter
 wait 200
 shot 43-from-zero
