@@ -1,5 +1,6 @@
 {
  "medieval": {
+  "name": "The Old Kingdom",
   "world": [
    "This is the Old Kingdom. There is a castle on the hill, a dragon on the mountain, and something in every bog. The roads are bad, the soup is good, and after dark everybody bolts the door.",
    "Nobody goes to war here any more. For three hundred years every quarrel has been settled at a table, with a pack of cards. You say how many tricks you will win. Then you win exactly so many."
@@ -105,6 +106,7 @@
   }
  },
  "clockwork": {
+  "name": "The Clockwork Court",
   "world": [
    "This is the Clockwork Court, a city of brass and fog. The trams run on steam and some of the houses can walk. At five everybody takes tea, whatever happens to be on fire.",
    "Everything in this city ticks, and nobody asks why. One talks about cards instead. You say how many tricks you will win, and then you win exactly so many. It is considered good manners."

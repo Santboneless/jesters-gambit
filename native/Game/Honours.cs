@@ -26,7 +26,8 @@ public static class Honours {
     // ---- what is saved elsewhere ----------------------------------------------------------------------
     static JsonElement? Part(JsonElement? of, string name) => of is { ValueKind: JsonValueKind.Object } o && o.TryGetProperty(name, out var v) ? v : null;
     /// <summary>What the statistics, the story, the daily deal and the Road prove.</summary>
-    public static Past Past(App app) {
+    public static Past Past(App app, Journey? story = null) {
+        story ??= app.Save.Way;
         var (days, runs) = (DailyDeal.Load(app), RoadWay.Load(app));
         // The most bosses in one run, also from the time before there were four roads.
         int run = Math.Max(runs.Run?.Bosses ?? 0, runs.Best.Values.Select(b => b.Bosses).DefaultIfEmpty(0).Max());
@@ -34,9 +35,9 @@ public static class Honours {
             using var doc = JsonDocument.Parse(app.Save[OldRun] ?? "{}");
             if (Part(Part(doc.RootElement, "best"), "bosses") is { ValueKind: JsonValueKind.Number } n && n.TryGetDouble(out double old) && double.IsInteger(old) && old >= 0) run = Math.Max(run, (int)Math.Min(old, Road.Plan(RoadLevel.Medium).Bosses));
         } catch (JsonException) { }
-        return new(Stats.Read(app.Save[Counter.Key]), app.Save.Story.ToDictionary(b => b.Key, b => (IReadOnlyDictionary<Difficulty, int>)b.Value.Stars), StreakOf(app, days),
+        return new(Stats.Read(app.Save[Counter.Key]), story.Of.ToDictionary(b => b.Key, b => (IReadOnlyDictionary<Difficulty, int>)b.Value.Stars), StreakOf(app, days),
             [.. days.Values.Select(d => d.Result).OfType<DailyResult>()], run, runs.Walked) {
-            Losses = app.Save.Story.ToDictionary(b => b.Key, b => b.Value.Losses), Best = runs.Best.ToDictionary(b => b.Key, b => (b.Value.Bosses, b.Value.Points)),
+            Losses = story.Of.ToDictionary(b => b.Key, b => b.Value.Losses), Best = runs.Best.ToDictionary(b => b.Key, b => (b.Value.Bosses, b.Value.Points)),
         };
     }
     /// <summary>The days that were played, with those that only the lists of games know: today's, and the one from before the days had four rounds.</summary>
@@ -82,8 +83,15 @@ public static class Honours {
         if (!ReferenceEquals(after, before)) app.Save[Key] = after.Text();
         return after;
     }
+    /// <summary>Once: what the old story proves, and then it begins anew (D-206).</summary>
+    static void Anew(App app) {
+        if (app.Save.OldStory is not { } was) return;
+        using var _ = app.Save.Together();
+        Load(app, Past(app, was));
+        app.Save.BeginAnew();
+    }
     /// <summary>At the start: what is yours already, and what you chose to put on last time.</summary>
-    public static void Start(App app) { Load(app); foreach (var kind in Kinds) Wear(app, kind); }
+    public static void Start(App app) { Anew(app); Load(app); foreach (var kind in Kinds) Wear(app, kind); }
     static readonly string[] Kinds = ["back", "cloth", "coin", "frame", "title"];
     static void Wear(App app, string kind) {
         var now = Chosen(app, kind);
@@ -139,7 +147,7 @@ public static class Honours {
         var all = Achieved.Read(app.Save[Key]);
         var ids = all.Ids(game);
         // Two ways can lead to the same one (D-199): it is new only once.
-        var had = Achieved.CoversFor(all.Ever(but: game), [.. app.Save.Story.Where(b => b.Value.Beaten && b.Key != beaten).Select(b => b.Key)]);
+        var had = Achieved.CoversFor(all.Ever(but: game), [.. app.Save.EverBeaten.Where(b => b != beaten)]);
         return new(ids, [.. Achieved.CoversFor(ids, beaten is null ? [] : [beaten]).Except(had)]);
     }
 
@@ -148,7 +156,7 @@ public static class Honours {
     /// <summary>The ids of those that this player has earned. Nothing is written down when one is: it is yours as long as the achievement or the beaten boss is there.</summary>
     static HashSet<string> Earned(App app) {
         if (earned is { } e && app.Ui.Now - e.At is >= 0 and < 500) return e.Ids; // asked in every picture
-        var ids = Achieved.CoversFor(Load(app).Ever(), [.. app.Save.Story.Where(b => b.Value.Beaten).Select(b => b.Key)]).Select(c => c.Id).ToHashSet();
+        var ids = Achieved.CoversFor(Load(app).Ever(), app.Save.EverBeaten).Select(c => c.Id).ToHashSet();
         earned = (app.Ui.Now, ids);
         return ids;
     }
@@ -566,7 +574,7 @@ public sealed partial class Table {
         var at = (g.Round, g.Phase, g.Tricks.Count, g.History.Count, Over, fight?.Won == true);
         if (at == glance) return;
         // The story writes a beaten boss down as soon as the battle is over: this is how it was before.
-        if (fight is not null && road is null && glance.Round < 0 && !Over && !app.Save.Story[fight.Boss.Id].Beaten) unbeaten = fight.Boss.Id;
+        if (fight is not null && road is null && glance.Round < 0 && !Over && !app.Save.EverBeaten.Contains(fight.Boss.Id)) unbeaten = fight.Boss.Id;
         glance = at;
         var seen = new TableSeen(counter.Id, counter.Against, v) {
             Bots = fight is not null ? null : [.. g.Players.Where((p, s) => s != me && p.Bot).Select(p => bots(p.Id).Item1)],

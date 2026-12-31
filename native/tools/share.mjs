@@ -1,6 +1,7 @@
 // What the C# version takes from the web version as data, so that it is written only once:
 //   node native/tools/share.mjs            the bosses  → Engine/data/bosses.json, who plays them in the other themes → costumes.json
 //                                          the tale of the story, in every theme → tale.json
+//                                          the story book: how long, how big, what moves, what stands on its shelf (bookplan.ts) → book.json
 //                                          the Road: its five bosses, its levels and the keepsakes → road.json
 //                                          the lessons → Engine/data/lessons.json
 //                                          the examples that play by themselves, and the hand that presses there → Engine/data/showcases.json
@@ -12,6 +13,8 @@ import { HAND, MODE_SIGNS } from '../../apps/web/src/art/modesigns.ts';
 import { EMBLEM, PALETTE } from '../../apps/web/src/art/data.ts';
 import * as clockwork from '../../apps/web/src/themes/clockwork/bosses.ts';
 import { TALE as CLOCKWORK_TALE } from '../../apps/web/src/themes/clockwork/tale.ts';
+import { LOOKS } from '../../apps/web/src/art/theme.ts';
+import * as plan from '../../apps/web/src/bookplan.ts';
 import * as clockworkRoad from '../../apps/web/src/themes/clockwork/roadbosses.ts';
 
 const at = (p) => new URL(p, import.meta.url);
@@ -21,7 +24,7 @@ writeFileSync(at('../Engine/data/bosses.json'), JSON.stringify(BOSSES, null, 1) 
 const costumes = { clockwork: { story: clockwork.STORY, bosses: { ...clockwork.BOSSES, ...clockworkRoad.ROAD_BOSSES } } };
 writeFileSync(at('../Engine/data/costumes.json'), JSON.stringify(costumes, null, 1) + '\n');
 
-writeFileSync(at('../Engine/data/tale.json'), JSON.stringify({ medieval: TALE, clockwork: CLOCKWORK_TALE }, null, 1) + '\n');
+writeFileSync(at('../Engine/data/tale.json'), JSON.stringify(Object.fromEntries(Object.entries({ medieval: TALE, clockwork: CLOCKWORK_TALE }).map(([id, tale]) => [id, { name: LOOKS[id].name, ...tale }])), null, 1) + '\n');
 
 /** What fits in a line stays in one, so that a change is easy to see. */
 function lines(v, indent = '') {
@@ -32,6 +35,9 @@ function lines(v, indent = '') {
   const [open, close] = Array.isArray(v) ? '[]' : '{}';
   return `${open}\n${parts.map((p) => more + p).join(',\n')}\n${indent}${close}`;
 }
+
+// ---- the story book (D-205): all that is no function; those are written once more in Engine/BookPlan.cs, and compared (tools/book.mjs)
+writeFileSync(at('../Engine/data/book.json'), lines(Object.fromEntries(Object.entries(plan).filter(([, v]) => typeof v !== 'function'))) + '\n');
 
 // ---- the Road (D-157, D-162, D-179): the keepsakes with their words as they are written there, {} for what is added and [] for what is multiplied
 const road = { lap: LAP, steeper: STEEPER, fiercer: FIERCER, huge: HUGE, points: POINTS, stars: STARS };

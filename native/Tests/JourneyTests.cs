@@ -11,10 +11,6 @@ static class JourneyTests {
     static string Id(Difficulty d) => d.ToString().ToLowerInvariant();
 
     public static readonly (string Name, Action Run)[] All = [
-        ("the way of the story: what was open in an old save stays open", () => {
-            var way = Journey.Read("{\"goblin\":{\"stars\":2,\"losses\":1},\"witch\":{\"stars\":0,\"losses\":3}}");
-            for (int i = 0; i < 2; i++, way = way.Fight("witch", Difficulty.Medium, 0)) That(Bosses.All.Count(way.Open) == 9, $"{Bosses.All.Count(way.Open)} are open");
-        }),
         ("the way of the story: what a newer version writes stays", () => {
             var text = Journey.Read("{\"goblin\":{\"stars\":{\"easy\":2,\"nightmare\":3},\"losses\":1,\"row\":1,\"tried\":[\"nightmare\"],\"mood\":\"sulking\"},\"vampire\":{\"losses\":4}}").Fight("goblin", Difficulty.Medium, 0).PassBy("goblin").Text();
             That(text == "{\"goblin\":{\"stars\":{\"easy\":2,\"medium\":0,\"hard\":0,\"challenge\":0,\"nightmare\":3},\"losses\":2,\"row\":2,\"tried\":[\"easy\",\"medium\",\"nightmare\"],\"passed\":true,\"mood\":\"sulking\"},\"vampire\":{\"losses\":4}}", text);
@@ -24,7 +20,7 @@ static class JourneyTests {
         ("the tale: every boss has its place and its words in both themes", () => {
             foreach (var look in (string[])["medieval", "clockwork"]) {
                 var tale = Tale.In(look);
-                That(tale.Stops.Keys.SequenceEqual(Bosses.All.Select(b => b.Id)) && tale.Begin.Length > 1 && tale.End.Length > 1, look);
+                That(tale.Stops.Keys.SequenceEqual(Bosses.All.Select(b => b.Id)) && tale.World.Length > 1 && tale.Begin.Length > 1 && tale.End.Length > 1, look);
             }
             That(Tale.In("clockwork").Stops["golem"].Place != Tale.In("medieval").Stops["golem"].Place, "two tales");
         }),
@@ -33,12 +29,12 @@ static class JourneyTests {
     static string Seen(Journey way, Telling telling) {
         var tale = Tale.In("medieval");
         string Name(Boss? b) => b?.Id ?? "-";
-        var pages = telling.Now is { } now ? tale.Pages(now) : [];
+        var pages = tale.ToTell(telling);
         return string.Join('|',
             string.Join(',', Bosses.All.Select(b => way.Of[b.Id] is var r ? $"{(way.Open(b) ? 'o' : '.')}{(way.Passed(b) ? 'p' : '.')}{string.Concat(levels.Select(d => r.Stars.GetValueOrDefault(d)))} {r.Losses} {r.Row} {string.Join('+', r.Tried.Select(Id))}" : "")),
             way.Listed.Count, Name(way.Next()), string.Join(',', Bosses.All.Select(b => Name(way.Next(b.Id)))),
             string.Join(',', Bosses.All.Select(b => string.Join('/', levels.Select(d => way.HelpFor(b.Id, d) switch { Help.Easier e => Id(e.At), Help.On on => on.Next.Id, _ => "-" })))),
-            telling.Now ?? "-", string.Join(',', pages.Select(p => p.Title + p.Text)), string.Join(',', tale.SoFar(way, telling).Select(p => p.Title + string.Join(',', p.Texts))));
+            telling.Now ?? "-", string.Join(',', pages.Select(p => p.Id + p.Title + p.Text + p.Place)), string.Join(',', tale.SoFar(way, telling).Select(c => c.Id + c.Title + c.Place + string.Join(',', c.Pages.Select(p => p.Id + p.Text)))));
     }
 
     public static bool Check(IEnumerable<string> lines) {

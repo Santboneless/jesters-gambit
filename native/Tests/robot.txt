@@ -1455,7 +1455,7 @@ gone go-on
 key esc
 # A save that is damaged is not offered, and the program starts as always.
 save native-free {"id":"x","from":{},"moves":"b1","table":1,"rules":2,"sum":3}
-save native-battle [[[[
+save native-story-battle [[[[
 save native-sealed 0
 restart
 click play

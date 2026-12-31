@@ -21,7 +21,7 @@ export async function wayLines({ hash }) {
     return [
       BOSSES.map((b) => { const r = p[b.id]; return `${isOpen(p, b) ? 'o' : '.'}${isPassed(p, b) ? 'p' : '.'}${DIFFICULTIES.map((d) => r?.stars[d] ?? 0).join('')} ${r?.losses ?? 0} ${r?.row ?? 0} ${(r?.tried ?? []).join('+')}`; }).join(),
       listed(p).length, nextStop(p)?.id ?? '-', BOSSES.map((b) => nextStop(p, b)?.id ?? '-').join(), BOSSES.map((b) => DIFFICULTIES.map((d) => help(b, d)).join('/')).join(),
-      toTell()?.what ?? '-', (toTell()?.pages ?? []).map((x) => x.title + x.text).join(), soFar(p, listed(p)).map((x) => x.title + x.texts.join()).join(),
+      toTell()?.what ?? '-', (toTell()?.pages ?? []).map((x) => x.id + x.title + x.text + x.place).join(), soFar(p, listed(p)).map((x) => x.id + x.title + x.place + x.pages.map((y) => y.id + y.text).join()).join(),
     ].join('|');
   };
   const lines = [];

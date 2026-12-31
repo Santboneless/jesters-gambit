@@ -86,17 +86,25 @@ public sealed class Save {
     }
     (string? Text, Journey Way)? way;
     /// <summary>How far it is (Engine/Journey.cs).</summary>
-    public Journey Way { get { var text = this["jg-bosses"]; if (way is not { } w || w.Text != text) way = w = (text, Journey.Read(text)); return w.Way; } }
+    public Journey Way { get { var text = this[Anew.Story]; if (way is not { } w || w.Text != text) way = w = (text, Journey.Read(text)); return w.Way; } }
     /// <summary>What is remembered of each boss.</summary>
     public IReadOnlyDictionary<string, Fought> Story => Way.Of;
     /// <summary>A battle is over: stars, or a loss. What comes of a first win is told at the next look at the way.</summary>
     public void Fought(string boss, Difficulty at, int stars) {
         bool first = stars > 0 && !Story[boss].Beaten;
-        this["jg-bosses"] = Way.Fight(boss, at, stars).Text();
+        this[Anew.Story] = Way.Fight(boss, at, stars).Text();
         if (first) Tale = Tale.Wait(boss);
     }
     /// <summary>On to the next one, without having beaten this one.</summary>
-    public void PassBy(string boss) { this["jg-bosses"] = Way.PassBy(boss).Text(); Tale = Tale.Wait("by"); }
+    public void PassBy(string boss) { this[Anew.Story] = Way.PassBy(boss).Text(); Tale = Tale.Wait("by"); }
     /// <summary>Which pieces of the tale have been told.</summary>
-    public Telling Tale { get => Telling.Read(this["jg-tale"]); set => this["jg-tale"] = value.Text(); }
+    public Telling Tale { get => Telling.Read(this[Anew.Tale]); set => this[Anew.Tale] = value.Text(); }
+    /// <summary>The last one has made his entrance; from then on he waits on the way.</summary>
+    public bool LastCame { get => this[Anew.Last] is not null; set => this[Anew.Last] = value ? "1" : null; }
+    /// <summary>The old story, once, before it begins anew (D-206); null: that is behind us.</summary>
+    public Journey? OldStory => Anew.Before(key => this[key]);
+    public void BeginAnew() { using var _ = Together(); Anew.Begin(key => this[key], (key, text) => this[key] = text); this["native-battle"] = null; }
+    public bool HadOldStory => Anew.HadOld(key => this[key]);
+    /// <summary>Beaten now or in the old story: what a boss has once opened stays open.</summary>
+    public string[] EverBeaten => Anew.EverBeaten(key => this[key], Way);
 }

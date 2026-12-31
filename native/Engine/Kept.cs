@@ -227,7 +227,7 @@ public sealed record FreeGame(Player[] Players, Level[] Levels, Config Config, u
 
 /// <summary>A battle of the story. Its boss is the one of the engine; its names in the chosen theme are put on at the table.</summary>
 public sealed record StoryBattle(string Boss, Difficulty Level, string Name, int Dealer, uint Seed) : CardGame {
-    public const string Store = "native-battle";
+    public const string Store = "native-story-battle";
     readonly Boss boss = Bosses.All.First(b => b.Id == Boss).At(Level);
     public override string Key => Store;
     public override Game Deal() => Battle.Start(boss, Name, Seed, Dealer);
