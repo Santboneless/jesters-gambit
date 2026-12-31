@@ -1,6 +1,6 @@
-// Choosing a boss (bossentrance.tsx, D-086). Entrance: the card flies out of its tile, trembles and bursts, the boss leaps
-// out of it, says its name and its greeting, and the card lands on the boss's page. Versus: you against the boss, before the
-// cards are dealt. What stands round them goes with the theme (Scenery) and is painted on the Board: stone, fire and a torn
+// Choosing a boss (bossentrance.tsx, D-086, D-205). Entrance: somebody comes up out of the dark, nothing but a shadow, trembles, and a
+// flash shows who it is: no card around it. It shows what it can do, says its name and its greeting, and goes to its place on
+// its page. Versus: you against the boss, before the cards are dealt. What stands round them goes with the theme (Scenery) and is painted on the Board: stone, fire and a torn
 // banner, or brass, gears and steam (D-121). Characters and cards are the game's own.
 namespace JestersGambit.Desktop;
 using Engine;
@@ -9,23 +9,25 @@ using static Draw;
 public sealed class Entrance : Cover {
     /// <summary>In ms. The sounds are made for the same times (tools/entrances.mjs).</summary>
     const int Arrive = 400, Burst = 860, Name = 1060, Heading = 1420, Greeting = 1560;
-    /// <summary>The boss has been here before: a card, a bang, a name.</summary>
+    /// <summary>The boss has been here before: out of its window, a bang, a name.</summary>
     const int ShortBurst = 330, ShortName = 300, ShortHeading = 440, ShortOut = 720, ShortEnd = 1000;
-    /// <summary>The flash falls into the first steps out of the card.</summary>
+    /// <summary>The flash falls into the first moments of its show.</summary>
     const int Lead = 130;
     /// <summary>The bosses that have made their entrance: next time it is a short one (the browser's key).</summary>
-    const string MetKey = "jg-boss-met";
+    const string MetKey = Anew.Met;
     /// <summary>Whom you have faced on the versus screen since you came to the story: a rematch goes straight to the table.</summary>
     static readonly HashSet<string> faced = [];
     public static void Leave() => faced.Clear();
 
     // ---- the ways in ----------------------------------------------------------------------------------
-    /// <summary>To a boss's page. `from`: the middle and the zoom of the card that was chosen; without it, the card comes from below.</summary>
+    /// <summary>To a boss's page (on the way: Story.Meet, where the book may come first). `from`: the middle and the zoom of the picture that was chosen, for one that has been here before.</summary>
     public static void Choose(App app, Boss boss, (float X, float Y, float Z)? from = null) {
         bool plays = Wanted(app);
-        if (boss.Secret && app.Save[Summon.SeenKey] is null) {
+        if (boss.Secret && !app.Save.LastCame) {
             if (plays) { app.Lay(new Summon(app, boss)); return; }
-            app.Save[Summon.SeenKey] = "1";
+            app.Save.LastCame = true;
+            Story.Meet(app, boss);
+            return;
         }
         if (boss.Secret || !plays) { app.Go(new Meet(app, boss)); return; }
         string[] met = (app.Save[MetKey] ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -36,7 +38,7 @@ public sealed class Entrance : Cover {
     /// <summary>The next boss of the Road, as the run stands: it enters like one of the story; the last one comes out of the cards of all the others.</summary>
     public static void Choose(App app, Run run) {
         var boss = run.Boss!;
-        if (!Wanted(app)) { if (boss.Secret) app.Save[Summon.SeenKey] = "1"; app.Go(new Meet(app, run)); return; }
+        if (!Wanted(app)) { app.Go(new Meet(app, run)); return; }
         if (boss.Secret) { app.Lay(new Summon(app, boss, run: run)); return; }
         string[] met = (app.Save[MetKey] ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
         bool known = met.Contains(boss.Id);
@@ -74,7 +76,7 @@ public sealed class Entrance : Cover {
         card = Story.CardOf(boss);
         tint = Scenery.Of(card);
         burst = known ? ShortBurst : Burst;
-        // The character has to be back in its card before that lands on the page.
+        // The show has to be over before it goes to its place on the page.
         leaves = known ? ShortOut : Burst - Lead + ShowMs(card) * .97;
         ends = known ? ShortEnd : leaves + 380;
         if (known) { Sound("entrance/short"); return; }
@@ -85,7 +87,7 @@ public sealed class Entrance : Cover {
     }
 
     /// <summary>As big as the window allows, with room above it for the leap and below for the name.</summary>
-    (float X, float Y, float Z) Middle => (D.W / 2, D.H * .455f, Math.Min(D.H * .51f, D.W * .78f) / 216);
+    (float X, float Y, float Z) Middle => (D.W / 2, D.H * .455f, Math.Min(D.H * .51f, D.W * .78f) / FigureHigh);
 
     protected override void Go() {
         if (page is null && T >= (Short ? 150 : Arrive)) App.Under(page = new Meet(App, run?.Boss ?? Boss, this, run));
@@ -110,14 +112,14 @@ public sealed class Entrance : Cover {
         Front.Fit(200);
         float cell = Back.Cell, w = Back.W, h = Back.H, cx = mid.X / cell, cy = mid.Y / cell;
         if (fresh) wall = scene.Wall(Back.W, Back.H, tint, cx, cy, .9f);
-        // The card: out of its tile, spinning, to the middle; it trembles until it bursts; at the end it lands on the page.
+        // The long one comes up from below, out of the dark, and trembles until the flash; the short one leaps from its window. At the end it goes to its place on the page.
         var goal = page?.CardAt ?? mid;
-        var src = from ?? (D.W / 2, D.H * 1.2f, mid.Z * .7f);
+        (float X, float Y, float Z) src = Short && from is { } window ? window : (mid.X, mid.Y + D.H * .5f, mid.Z * .86f);
         var lands = mid;
         if (Short) { float known = page is null ? 0 : Smooth(150, ShortBurst, t); lands = (Lerp(mid.X, goal.X, known), Lerp(mid.Y, goal.Y, known), Lerp(src.Z, goal.Z, known)); }
-        float k = Smooth(0, Short ? ShortBurst : Arrive, t), hop = MathF.Sin(k * MathF.PI);
+        float k = Smooth(0, Short ? ShortBurst : Arrive, t), hop = Short ? MathF.Sin(k * MathF.PI) : 0;
         float x = Lerp(src.X, lands.X, k), y = Lerp(src.Y, lands.Y, k) - hop * D.H * .07f, z = Lerp(src.Z, lands.Z, k) * (1 + .12f * hop);
-        float spin = Short || t > Arrive ? 1 : MathF.Cos(k * Tau), heat = !Short && t < Burst ? Smooth(Arrive, Burst, t) : 0, deg = Short ? 0 : heat > 0 ? Rnd(-2.4f, 2.4f) * heat : (1 - k) * -10;
+        float heat = !Short && t < Burst ? Smooth(Arrive, Burst, t) : 0, deg = heat > 0 ? Rnd(-1.6f, 1.6f) * heat : 0;
         if (heat > 0) { float a = 2 + 9 * heat; x += Rnd(-a, a); y += Rnd(-a, a); z *= 1 + .1f * heat; }
         if (t >= burst) z *= 1 + .14f * Math.Clamp(1 - (t - (float)burst) / 240, 0, 1);
         if (!Short) { float home = Smooth(leaves, ends - 30, t); (x, y, z) = (Lerp(x, goal.X, home), Lerp(y, goal.Y, home), Lerp(z, goal.Z, home)); }
@@ -138,12 +140,9 @@ public sealed class Entrance : Cover {
 
         // The burst
         if (!burned && t >= burst) { burned = true; scene.Burst(before, behind, Short ? x / cell : cx, Short ? y / cell : cy, Short ? 12 : 38, Math.Min(w, h) * (Short ? .9f : 1.5f), tint); }
-        if (spin < 0) D.Back(x, y, z, deg, wide: Math.Max(.06f, -spin));
-        else if (Short || t < Arrive) D.Card(card, x, y, z, deg, wide: Math.Max(.06f, spin));
-        else {
-            D.Alive(card, x, y, z, deg, (t - (Burst - Lead)) / ShowMs(card), behind: () => App.Particles.Show(true));
-            D.Shine(card, x, y, z, deg, 1.3f * heat * heat);
-        }
+        if (!Short && t >= Arrive) App.Particles.Show(true);
+        // Before the flash only its shadow is there.
+        D.Living(card, x, y, z, mid.Z, Short ? 0 : (t - (Burst - Lead)) / ShowMs(card), Ui.Now, deg: deg, tone: !Short && t < Burst ? Black : (Color?)null);
         Front.Clear();
         scene.Shock(Front, Short ? lands.X / cell : cx, Short ? lands.Y / cell : cy, (t - (float)burst) / (Short ? 420 : 620), MathF.Sqrt(w * w + h * h) * (Short ? .4f : .62f));
         before.Paint(Front);
@@ -261,10 +260,11 @@ public sealed class Versus : Cover {
         bits.Move(dt);
         Back.Show();
 
-        // The boss is out of its card and strikes when the two sides clash. It stands on its own side: yours lies over it.
+        // The boss strikes when the two sides clash. It stands on its own side: yours lies over it.
         float dxl = (sx - apart) * cell, dxr = (sx + apart) * cell, dy0 = sy * cell, ms = ShowMs(card), hit = Art.Of(card).Show.Hit;
         float pose = t < Clash ? Lerp(Math.Max(.14f, hit - .3f), hit, Math.Clamp((t - 120) / (Clash - 120), 0, 1)) : Math.Min(.86f, hit + (t - Clash) / ms * .7f), p = Math.Min(D.H * .0104f, D.W * .0072f);
-        if (dxr < D.W * .6f) D.Character(card, D.W * .785f + dxr, D.H - 27 * p + dy0, p / 3, 0, pose);
+        float pop = Art.Of(card).Show.Pop;
+        if (dxr < D.W * .6f) D.Figure(card, D.W * .785f + dxr, D.H + (2 + 3 * pop) * p + dy0, p * pop, pose);
         int edge = (jolt > .004f ? apart : -apart) + sx; // the light between the two lies over it as well
         Back.ShowLeft(Back.W * .6f + edge, Back.W * .4f + edge);
         // Your cards, spread like a fan.
@@ -530,20 +530,20 @@ sealed class Works : Scenery {
         Cog(g, x, y, r * (.62f + .42f * open), -turn * 1.3f, 16, brass, 3);
     }
     /// <summary>A cogwheel: ink round it, lit from above.</summary>
-    public static void Cog(Board g, float x, float y, float r, float turn, int teeth, Color[] metal, int spokes = 0) {
+    public static void Cog(Board g, float x, float y, float r, float turn, int teeth, Color[] metal, int spokes = 0, float unit = 1) {
         float hole = spokes > 0 ? .62f : .3f;
-        Wheel(g, x, y, r + 1.6f, hole, turn, teeth, Ink);
+        Wheel(g, x, y, r + 1.6f * unit, hole, turn, teeth, Ink);
         Wheel(g, x, y, r, hole, turn, teeth, metal[2]);
-        Wheel(g, x, y - .8f, r - .6f, hole, turn, teeth, metal[1]);
+        Wheel(g, x, y - .8f * unit, r - .6f * unit, hole, turn, teeth, metal[1]);
         int n = (int)MathF.Ceiling(r * 1.9f);
-        for (int i = 0; i <= n; i++) { var (s, o) = MathF.SinCos(-2.7f + 1.9f * i / n); g.Dot(x + o * r * .76f - .5f, y + s * r * .76f - .5f, 1, metal[0]); }
+        for (int i = 0; i <= n; i++) { var (s, o) = MathF.SinCos(-2.7f + 1.9f * i / n); g.Dot(x + o * r * .76f - .5f * unit, y + s * r * .76f - .5f * unit, (int)unit, metal[0]); }
         if (spokes == 0) return;
-        foreach (var (c, w) in ((Color, float)[])[(Ink, r * .08f + 1.2f), (metal[1], r * .08f)]) for (int i = 0; i < spokes; i++) {
+        foreach (var (c, w) in ((Color, float)[])[(Ink, r * .08f + 1.2f * unit), (metal[1], r * .08f)]) for (int i = 0; i < spokes; i++) {
             var (s, o) = MathF.SinCos(turn + i * MathF.PI / spokes);
             float a = o * r * .66f, b = s * r * .66f, p = -s * w, q = o * w;
             g.Shape([(x - a + p, y - b + q), (x + a + p, y + b + q), (x + a - p, y + b - q), (x - a - p, y - b - q)], c);
         }
-        g.Disc(x, y, r * .2f + 1, Ink);
+        g.Disc(x, y, r * .2f + unit, Ink);
         g.Disc(x, y, r * .2f, metal[0]);
     }
     static void Wheel(Board g, float x, float y, float r, float hole, float turn, int teeth, Color c) {

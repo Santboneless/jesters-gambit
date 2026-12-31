@@ -36,7 +36,7 @@ public sealed unsafe partial class Draw {
         if (limbs.TryGetValue(Look(c), out var l)) return l;
         return limbs[Look(c)] = [.. Art.PartsOf(c).Select(p => { var px = Art.Paint(p.Px, p.W, c, own: c.Boss > 0); fixed (int* q = px.Px) return new Limb(p, px, parts.Add(q, px.W * 4, px.W, px.H)); })];
     }
-    void ForgetCards() { limbs.Clear(); portraits.Clear(); faces.Clear(); Array.Clear(bends); kept.Clear(); parts.Clear(lost: true); }
+    void ForgetCards() { limbs.Clear(); portraits.Clear(); faces.Clear(); Array.Clear(bends); kept.Clear(); ForgetPlaces(lost: true); parts.Clear(lost: true); }
 
     // ---- faces ----------------------------------------------------------------------------------------
     /// <summary>The whole face, painted once for each size: half, 1, 2 or 3 times. `empty`: its character is out.</summary>
@@ -258,15 +258,18 @@ public sealed unsafe partial class Draw {
         }
     }
 
-    /// <summary>Somebody without a card (story mode, D-204): (x, y) is the middle of the figure and where it is cut off, `s` units to a pixel; `t`: the moment of its show, below 0 it stands still. `tone`: over its colours.</summary>
-    public void Figure(Card c, float x, float y, float s, float t = -1, bool mirror = false, Color? tone = null, float swell = 0) {
+    /// <summary>Somebody without a card (story mode, D-204): (x, y) is the middle of the figure and where it is cut off, `s` units to a pixel; `t`: the moment of its show, below 0 it stands still. `up`: it breathes, in half pixels.</summary>
+    public void Figure(Card c, float x, float y, float s, float t = -1, bool mirror = false, int up = 0) {
         var show = Art.Of(c).Show;
         const float U = Art.Unit;
-        const int Low = 72 - Art.O; // where the canvas of the figures ends, below unit 0
+        var limbs = Limbs(c);
         var all = t < 0 ? Pose.Rest : At(show, "all", t);
-        float size = t < 0 ? 1 : 1 + (show.Pop - 1) * .4f * Out(t);
-        var at = Mat.One.Move(x, y).Scale(mirror ? -s : s, s * (1 + swell)).Move(all.X * U, all.Y * U).Turn(all.R).Scale(size * all.Sx, size * all.Sy).Move(-16 * U, -Low);
-        Puppet(Limbs(c), show, Math.Max(0, t), at, tone ?? White);
+        var at = Mat.One.Move(x, y - 3 * s).Scale(mirror ? -1 : 1, 1).Move(all.X * U * s, all.Y * U * s).Turn(all.R).Scale(s * all.Sx, s * all.Sy * (1 + up / 2f / 48)).Move(-16 * U, -32 * U);
+        if (show.Smear.Count > 0 && t > show.Hit - .13f && t < show.Hit + .05f) {
+            Puppet(limbs, show, t - .05f, at, new(255, 255, 255, 46), show.Smear);
+            Puppet(limbs, show, t - .025f, at, new(255, 255, 255, 87), show.Smear);
+        }
+        Puppet(limbs, show, Math.Max(0, t), at, White);
     }
     /// <summary>How long the character's show takes, in ms.</summary>
     public static int ShowMs(Card c) => Art.Of(c).Show.Ms;

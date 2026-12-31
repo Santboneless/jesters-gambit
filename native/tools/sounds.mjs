@@ -17,7 +17,7 @@ const look = process.argv[2] ?? null;
 const only = process.argv[3] ?? null;
 const { sounds, music } = await inWebApp(async ({ RATE, MUSIC, look, only }) => {
   const load = (p) => import(/* @vite-ignore */ `/src/${p}`);
-  const [cards, moves, audio, synth, score] = await Promise.all(['art/cards.ts', 'art/moves.ts', 'fx/audio.ts', 'fx/synth.ts', 'fx/cardsounds.ts'].map(load));
+  const [cards, moves, audio, synth, score, book] = await Promise.all(['art/cards.ts', 'art/moves.ts', 'fx/audio.ts', 'fx/synth.ts', 'fx/cardsounds.ts', 'fx/booksounds.ts'].map(load));
   const b64 = (pcm) => {
     const b = new Uint8Array(pcm.buffer);
     let s = '';
@@ -75,6 +75,12 @@ const { sounds, music } = await inWebApp(async ({ RATE, MUSIC, look, only }) => 
   for (const name of look ? [] : synth.HIT_SOUNDS) {
     const ctx = new OfflineAudioContext(1, 1.1 * RATE, RATE);
     synth.hitNotes({ ctx, out: ctx.destination }, name);
+    sounds.push(packed(name, mono(await ctx.startRendering())));
+  }
+  // The story book (D-205): leather, paper, and one breath of the place that is on its picture.
+  for (const name of look ? [] : book.BOOK_SOUNDS) {
+    const ctx = new OfflineAudioContext(1, 3.6 * RATE, RATE);
+    book.bookNotes({ ctx, out: ctx.destination }, name);
     sounds.push(packed(name, mono(await ctx.startRendering())));
   }
   // The music: the loop between its half seconds of padding, with the dip in the middle that leaves room for the sounds.

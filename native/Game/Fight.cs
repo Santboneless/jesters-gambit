@@ -254,7 +254,7 @@ public sealed class Fight {
         // The first win: what comes of it is told on the way, and there it goes on.
         bool tale = Won && app.Save.Tale.Now == Boss.Id;
         if (tale) press("list", "Go on", () => app.Go(new Story(app)), true);
-        else if (next is not null && next.Id != Boss.Id) press("next", next.Secret && app.Save[Summon.SeenKey] is null ? "Who is there?" : "Next boss", () => Entrance.Choose(app, next), true);
+        else if (next is not null && next.Id != Boss.Id) press("next", next.Secret && !app.Save.LastCame ? "Who is there?" : "Next boss", () => Story.Meet(app, next), true);
         else next = null;
         press("again", Won ? "Fight again" : "Try again", again, !tale && next is null);
         if (Way is Help.Easier easier) press("help", $"Try it on {easier.At}", () => { app.Save.Level = easier.At; Meet.Fight(app, Bosses.ById(Boss.Id)); }, false);

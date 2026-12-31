@@ -57,12 +57,14 @@ public abstract class Page(App app) : IScreen {
     /// <summary>The way back, at the top left of every page (D-207). Returns where the name of the page begins. `esc`: the key does the same.</summary>
     protected float Back(Action go, string label = "Back", bool esc = true, float? left = null) {
         var b = new Box(left ?? X, Top, D.Width(label, 20) + 62, 44);
-        if (Ui.Button("back", b, "", inside: (q, c) => {
-            for (int y = 0; y < 9; y++) for (int x = 0; x < 9; x++) if (arrow[y][x] != '.') D.Fill(q.X + 14 + x * 2, q.Cy - 9 + y * 2, 2, 2, c);
-            D.Text(label, q.X + 42, q.Cy, 20, c);
-        }) || (esc && Ui.Pressed(Key.Esc))) Then = go;
+        if (BackAt(App, b, label) || (esc && Ui.Pressed(Key.Esc))) Then = go;
         return b.R + 18;
     }
+    /// <summary>The button alone, `u` times as large.</summary>
+    public static bool BackAt(App app, Box b, string label, float u = 1) => app.Ui.Button("back", b, "", inside: (q, c) => {
+        for (int y = 0; y < 9; y++) for (int x = 0; x < 9; x++) if (arrow[y][x] != '.') app.Draw.Fill(q.X + (14 + x * 2) * u, q.Cy + (y * 2 - 9) * u, 2 * u, 2 * u, c);
+        app.Draw.Text(label, q.X + 42 * u, q.Cy, 20 * u, c);
+    });
 }
 
 public sealed class Title(App app) : IScreen {
@@ -351,19 +353,16 @@ public sealed class Meet : Page {
     Boss boss;
     readonly string line;
     double start, showAt, shown;
-    /// <summary>The entrance that lies over the page: it still has the card.</summary>
+    /// <summary>The entrance that lies over the page: the boss isn't at its place yet.</summary>
     Entrance? coming;
     /// <summary>On the Road (D-157): how the run stands instead of the choice of a difficulty, and other words about life.</summary>
     readonly Run? run;
     readonly Pointed pointed;
-    /// <summary>What you find when you get there: told once.</summary>
-    readonly string? news;
     bool asking;
     public Meet(App app, Run run, Entrance? coming = null) : this(app, run.Boss!, coming, run) { }
     public Meet(App app, Boss boss, Entrance? coming = null, Run? run = null) : base(app) {
         (this.boss, this.coming, this.run) = (boss = run is null ? Theme.Dress(boss) : RoadWay.Dressed(boss), coming, run);
         pointed = new(app.Ui);
-        if (run is null && !app.Save.Story[boss.Id].Beaten && !app.Save.Tale.Told.Contains(boss.Id)) (news, app.Save.Tale) = (Theme.Tale.Stops[boss.Id].Arrive, app.Save.Tale.Tell(boss.Id));
         var greet = boss.Lines["greet"];
         line = coming?.Line ?? greet[Random.Shared.Next(greet.Length)];
         // What it said on its way in is there at once; after a short entrance it is still to come.
@@ -371,10 +370,13 @@ public sealed class Meet : Page {
         showAt = start + 700;
     }
     public override void Dressed() => boss = run is null ? Theme.Dress(boss) : RoadWay.Dressed(boss);
-    /// <summary>Where its card lies.</summary>
-    public (float X, float Y, float Z) CardAt => run is null ? (X + 84, D.H / 2, 1.12f) : (X + 118, D.H / 2, 1.5f);
-    protected override float Full => run is null ? Wide : RoadPage.Broad(D);
-    /// <summary>The entrance is over, its card has landed. After a short one the boss still shows what it can do.</summary>
+    /// <summary>The picture of its place: units to a pixel, whole pixels if that leaves it large enough, and where it lies.</summary>
+    float Zoom => D.Even(run is null ? 3 : 2.5f) is var z && z < 2 ? 2.5f : z;
+    (float X, float Y) Place => (X + 3, Top + 44 + 16 + (run is null ? 20 : 116));
+    /// <summary>Where its card would lie in it.</summary>
+    public (float X, float Y, float Z) CardAt => CardIn(boss.Id, Story.CardOf(boss), Place.X, Place.Y, Zoom);
+    protected override float Full => RoadPage.Broad(D);
+    /// <summary>The entrance is over, the boss is at its place. After a short one the boss still shows what it can do.</summary>
     public void Landed() {
         if (coming!.Short) (start, showAt) = (Ui.Now - 500, Ui.Now + 250); else showAt = shown = -1e9;
         coming = null;
@@ -384,19 +386,18 @@ public sealed class Meet : Page {
         var b = run is null ? boss.At(level) : boss;
         double t = Ui.Now - start;
         if (run is null) Back(() => App.Go(new Story(App)), "All bosses"); else Back(App.Home, "Stop for today", !asking);
-        // Its card comes down, and it shows what it can do; a click, and it does it again.
-        float e = (D.Calm ? 1 : (float)Math.Clamp(t / 420, 0, 1)) - 1, land = 1 + 2.2f * e * e * e + 1.2f * e * e;
+        // It stands at its place, and shows what it can do; a click, and it does it again.
         var (cx, cy, z) = CardAt;
-        cy -= (1 - land) * 420;
         var card = Story.CardOf(boss);
-        if (Ui.Hit("card", Box.Mid(cx, cy, CardW * z, CardH * z))) { if (boss.Secret && Cover.Wanted(App)) Then = () => App.Lay(new Summon(App, boss, run: run)); else showAt = Ui.Now; }
+        var pic = new Box(Place.X, Place.Y, BookPlan.PicW * Zoom, BookPlan.PicH * Zoom);
+        if (Ui.Hit("card", pic)) { if (boss.Secret && Cover.Wanted(App)) Then = () => App.Lay(new Summon(App, boss, run: run)); else showAt = Ui.Now; }
         if (coming is null && showAt != shown && Ui.Now >= showAt) {
             App.Effects.Stop();
             App.Sound.Hush("show");
             App.Effects.Play(card, cx, cy, z, shown = showAt);
             App.Sound.Card(card, cx / D.W, "show");
         }
-        float left = run is null ? 204 : 272, x = X + left, w = Full - left, y = Top + 2;
+        float beside = pic.R + 34, x = run is null ? beside : X + 272, w = X + Full - x, y = Top + 2;
         (Keepsake What, Box At)? tip = null;
         if (run is not null) {
             // The way so far, your life, and what you carry.
@@ -407,12 +408,12 @@ public sealed class Meet : Page {
             if (run.Kit.Length > 0) { tip = RoadWay.Carried(App, run, x + 2, y, w - 4, 44); y += 56; }
             D.Fill(x, y, w, 3, Gold);
             y += 12;
+            (x, w) = (beside, X + Full - beside);
         }
         if (run is null) { D.Text(Theme.Tale.Stops[b.Id].Place, x, y + 8, 20, Crimson); y += 18; }
         float nw = D.Text(b.Name + " ", x, y + 22, 40, Ink);
         D.Text(b.Title, x + nw, y + 25, 24, Muted);
-        y += news is null ? 62 : 50;
-        if (news is not null) { D.Speak(news, x, y, w, 19, 1.12f, t - 300); y += D.Height(news, 19, w, 1.12f) + 12; }
+        y += 62;
         // What it says, letter by letter.
         var bubble = new Box(x, y, Math.Min(w, D.Width(line, 22) + 34), D.Height(line, 22, w - 34, 1.15f) + 20);
         D.Triangles([(x - 14, y + 22, Ink), (x + 2, y + 10, Ink), (x + 2, y + 34, Ink)]);
@@ -452,11 +453,12 @@ public sealed class Meet : Page {
         if (stars > 0) App.Stars(at + 164, Bottom - 22, stars, 24);
         Ui.First(kept is null ? "fight" : KeptGames.GoOn);
         Alive();
-        // Last, so that it stands in front of everything when it comes out.
+        // Last, so that it stands in front of everything when it reaches out of its picture.
         void Alive() {
-            if (coming is not null) return;
-            D.Alive(card, cx, cy, z, (1 - land) * 30, (float)((Ui.Now - showAt) / ShowMs(card)), behind: () => App.Particles.Show(true));
-            App.Particles.Show(false);
+            if (coming is null) App.Particles.Show(true);
+            D.Scene(boss.Id, card, pic.X, pic.Y, Zoom, Ui.Now, coming is null ? (float)((Ui.Now - showAt) / ShowMs(card)) : -1, him: coming is null, line: boss.Secret ? (Color)"#b18af0" : (Color?)null);
+            Ui.Mark("card", pic);
+            if (coming is null) App.Particles.Show(false);
         }
     }
     public static void Fight(App app, Boss boss) => app.Go(Table(app, boss));
