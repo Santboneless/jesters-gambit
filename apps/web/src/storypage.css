@@ -26,10 +26,10 @@
   background: repeating-linear-gradient(90deg, var(--edge) 0 6px, transparent 6px 10px);
 }
 .story-way > li.goes-on.behind::after { background: repeating-linear-gradient(90deg, var(--crimson-dark) 0 6px, transparent 6px 10px); }
-.story-way button.boss-tile { align-content: start; gap: 1px; padding: 0; min-height: var(--pic); color: var(--ink); background: none; border: none; box-shadow: none; }
+.story-way button.boss-tile { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 1px; padding: 0; min-height: var(--pic); color: var(--ink); background: none; border: none; box-shadow: none; }
 .story-way button.boss-tile:active:not(:disabled) { transform: none; }
-.stop-pic { position: relative; display: block; margin-bottom: 5px; border: 3px solid var(--ink); }
-.stop-pic > .place-pic { --w: var(--cut-w) !important; --h: var(--cut-h) !important; }
+.stop-pic { position: relative; display: block; max-width: 100%; box-sizing: border-box; margin-bottom: 5px; border: 3px solid var(--ink); }
+.stop-pic > .place-pic { max-width: 100%; --w: var(--cut-w) !important; --h: var(--cut-h) !important; }
 .place-pic.shut > img { width: 100%; height: 100%; left: 0; top: 0; }
 .story-way .boss-tile:is(:hover, :focus-visible):not(:disabled) .stop-pic { outline: 3px solid var(--gold-dark); }
 .story-way .boss-tile.next .stop-pic { outline: 4px solid var(--gold); box-shadow: 0 6px 0 4px rgba(29, 22, 34, 0.22); }
@@ -58,6 +58,9 @@ button.boss-card { zoom: 1; min-width: 0; }
 .figure { display: block; position: relative; }
 .figure > canvas { position: absolute; max-width: none; pointer-events: none; image-rendering: pixelated; }
 
+/* On the Road the whole way stands beside it: up to fifteen bosses in a row. */
+.boss-meet:has(.run-head) .meet-scene { zoom: 2; }
+@media (max-width: 1500px) { .setup.boss-meet:has(.run-head) { column-gap: 14px; } .boss-meet:has(.run-head) .meet-scene { zoom: 1.5; } }
 @media (max-width: 1100px) { .meet-scene { zoom: 2.5; } }
 @media (max-width: 860px) { .meet-side { justify-self: stretch; } .meet-side > .boss-card { justify-self: center; } .meet-scene { zoom: 2; } .now-pic .meet-scene, .now-pic > .place-pic { zoom: 2; } .boss-grid.story-way { --cut-w: 96; --cut-h: 80; } }
 @media (max-width: 640px) {
@@ -87,6 +90,7 @@ button.boss-card { zoom: 1; min-width: 0; }
   .story-way .boss-tile-name { font-size: 16px; }
   .stop-place, .stop-passed { font-size: 14px; }
   .meet-scene { zoom: 1.5; }
+  .boss-meet:has(.run-head) .meet-scene { zoom: 1.25; }
   .meet-side { gap: 8px; } button.boss-card { zoom: 1; min-width: 0; }
 .meet-side > .back { min-height: 38px; padding-block: 3px; font-size: 17px; }
   .battle-help { font-size: 17px; }

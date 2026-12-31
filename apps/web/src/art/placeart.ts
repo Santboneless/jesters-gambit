@@ -1,6 +1,6 @@
 // The pictures of the story book (D-205) on a canvas: the place in two layers, whoever stands there (puppets, as on the cards),
 // and what moves in the air. What moves how is in bookplan.ts; which picture shows what in places.ts, which is loaded late.
-import { useEffect, useState } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { bossById } from '@wizard/game-engine';
 import type { BossId, Card } from '@wizard/game-engine';
 import { CAST_SUIT, DEPTH, MANY, PIC, breath, glow, mote } from '../bookplan.ts';
@@ -21,18 +21,20 @@ type G = CanvasRenderingContext2D;
 
 // ---- loading -----------------------------------------------------------------------------------
 const there: Partial<Record<LookId, Places>> = {};
+const waiting = new Set<() => void>();
 export async function loadPlaces(look: LookId): Promise<void> {
-  there[look] ??= await PACKS[look]?.places?.();
+  if (there[look]) return;
+  there[look] = await PACKS[look]?.places?.();
+  for (const w of waiting) w();
 }
-/** The pictures of this look, as soon as they are there. Without a connection the book is read without them. */
+const watch = (w: () => void) => { waiting.add(w); return () => { waiting.delete(w); }; };
+/**
+ * Are the pictures of this look there? Whoever asks is drawn again as soon as they are, whoever has fetched them. Without a
+ * connection the book is read without them.
+ */
 export function usePlaces(look: LookId): boolean {
-  const [, ready] = useState(0);
-  useEffect(() => {
-    let open = true;
-    if (!there[look]) loadPlaces(look).then(() => { if (open) ready((n) => n + 1); }, () => {});
-    return () => { open = false; };
-  }, [look]);
-  return !!there[look];
+  useEffect(() => { loadPlaces(look).catch(() => {}); }, [look]);
+  return useSyncExternalStore(watch, () => !!there[look]);
 }
 
 // ---- painting ----------------------------------------------------------------------------------
