@@ -40,6 +40,24 @@ function useLayout(): BookLayout {
   return l;
 }
 
+/** While it lies over the page, nothing of that can be reached; afterwards the focus is where it was, or on what comes next. */
+function useOver(): void {
+  useLayoutEffect(() => {
+    const page = document.getElementById('root')!;
+    const before = document.activeElement;
+    page.inert = true;
+    return () => {
+      page.inert = false;
+      // (One may follow the other: then the new one has it already.)
+      setTimeout(() => {
+        if (page.inert || (document.activeElement && document.activeElement !== document.body)) return;
+        const back = before instanceof HTMLElement && before !== document.body && before.isConnected ? before : document.querySelector<HTMLElement>(':is(.story-now, .boss-meet) .primary');
+        back?.focus({ preventScroll: true });
+      }, 0);
+    };
+  }, []);
+}
+
 /** A small picture of a place: its middle, or the head of whoever stands there. */
 export function SmallPicture({ look, id, w, h }: { look: LookId; id: PlaceId; /** What is seen of it, in its own pixels. */ w: number; h: number }) {
   const ready = usePlaces(look);
@@ -105,6 +123,7 @@ const LIST = -1;
 export function Book({ pages, last, chapters, onTold, onDone }: { pages: readonly Page[]; last: string; chapters?: readonly Chapter[]; onTold?: (what: string) => void; onDone: () => void }) {
   const look = chosenLook();
   const L = useLayout();
+  useOver();
   const ready = usePlaces(look);
   const [calm] = useState(reducedMotion);
   const [n, setN] = useState(chapters ? LIST : 0);
@@ -370,13 +389,15 @@ function Cover({ look, w, h, z }: { look: LookId; w: number; h: number; z: numbe
 /** Two books, one for each look. Whoever opens one puts that look on. `again`: not for the first time; `anew`: the old story is gone (D-206). */
 export function Shelf({ again = false, anew = false, onOpen, onBack }: { again?: boolean; anew?: boolean; onOpen: (look: LookId) => void; onBack: () => void }) {
   const { z, W, H } = useLayout();
+  useOver();
+  useEffect(() => { root.current!.querySelector<HTMLElement>('.shelf-book.worn')?.focus({ preventScroll: true }); }, []);
   const root = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLDivElement>(null);
   const [taken, setTaken] = useState<LookId | null>(null);
   const [lost, setLost] = useState(false);
   const wide = W * z >= 640;
   /** Below the board: a name and a line. */
-  const label = wide ? (H * z < 420 ? 66 : 96) : W * z < 360 ? 150 : 128;
+  const label = wide ? (H * z < 420 ? 72 : 100) : W * z < 360 ? 150 : 128;
   const [free, setFree] = useState(0);
   useLayoutEffect(() => { setFree(window.innerHeight - label - Math.ceil(head.current!.getBoundingClientRect().bottom)); }, [z, W, H, label, lost]);
   const h = Math.max(36, Math.min(100, Math.floor((free - 26) / z)));
@@ -411,7 +432,7 @@ export function Shelf({ again = false, anew = false, onOpen, onBack }: { again?:
       </div>
       <div className="shelf-books">
         {BOOKS.map((look) => (
-          <button key={look} className={`shelf-book ${taken === look ? 'taken' : ''}`} autoFocus={look === chosenLook()} onClick={() => take(look)} style={{ '--label': `${label + up}px`, '--book-w': `${w * z}px` } as CSSProperties}>
+          <button key={look} className={`shelf-book ${taken === look ? 'taken' : ''} ${look === chosenLook() ? 'worn' : ''}`} onClick={() => take(look)} style={{ '--label': `${label + up}px`, '--book-w': `${w * z}px` } as CSSProperties}>
             <span className="shelf-cover" aria-hidden="true"><Cover look={look} w={w} h={h} z={z} /></span>
             <span className="shelf-label"><b>{LOOKS[look].name}</b><small>{SHELF.lines[look]}</small></span>
           </button>

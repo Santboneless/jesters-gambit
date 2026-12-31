@@ -9,6 +9,7 @@ import type { Daily } from '../apps/web/src/daily.ts';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
 import { SKIP, installSpeed } from './speed.ts';
+import { skipTale } from './told.ts';
 
 let server: TestServer;
 test.beforeEach(async ({}, info) => {
@@ -23,6 +24,7 @@ test.afterEach(async () => {
 /** A browser profile past the title page, silent and without animations; `saves` is what it has kept from before. */
 async function profile(browser: Browser, saves: Record<string, unknown> = {}, opts: BrowserContextOptions = {}): Promise<BrowserContext> {
   const ctx = await browser.newContext({ reducedMotion: 'reduce', ...opts });
+  await skipTale(ctx);
   open.push(ctx);
   await ctx.addInitScript((saves) => {
     localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: true, volume: 0.7, music: false, musicVolume: 0.6 }));
@@ -156,7 +158,7 @@ test('free play on the smallest phone, by touch: the notice fits; the statistics
 
 test('older saves: what they prove is there at once, with how far you are, and no game takes it for its own', { tag: '@quick' }, async ({ browser }) => {
   const stats = { bots: { games: 3, wins: 1, bids: [[4, 6], [2, 6]], bestRound: 30, bestGame: 90 }, people: {}, bosses: {}, row: 4, longestRow: 6, counted: [] };
-  const ctx = await profile(browser, { 'jg-stats': stats, 'jg-bosses': { goblin: { stars: { easy: 1 }, losses: 0 } }, 'jg-daily-4': oneCardLeft() });
+  const ctx = await profile(browser, { 'jg-stats': stats, 'jg-story': { goblin: { stars: { easy: 1 }, losses: 0 } }, 'jg-daily-4': oneCardLeft() });
   const page = await newPage(ctx);
   await page.goto(`${server.url}/#achievements`);
   for (const id of ['start', 'win'] as const) await expect(plate(page, id).getByRole('img', { name: 'yours' })).toBeVisible();

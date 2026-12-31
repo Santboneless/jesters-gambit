@@ -20,11 +20,12 @@ for (const window of (asked['windows'] ?? '1366x768').split(',')) for (const loo
   const [width, height] = window.split('x').map(Number) as [number, number];
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: height < 500, isMobile: height < 500 });
   await ctx.addInitScript(([look, ids, seen]) => {
-    if (seen) localStorage.setItem('jg-wizard-seen', '1');
+    if (seen) localStorage.setItem('jg-story-last', '1');
+    localStorage.setItem('jg-story-tale', JSON.stringify({ told: ['world:medieval', 'world:clockwork', 'begin', ...ids!.split(',')], due: [] }));
     localStorage.setItem('jg-met-jester', '1');
     sessionStorage.setItem('jg-entered', '1');
     localStorage.setItem('jg-look', look!);
-    localStorage.setItem('jg-bosses', JSON.stringify(Object.fromEntries(ids!.split(',').map((id) => [id, { stars: { medium: 1 }, losses: 0 }]))));
+    localStorage.setItem('jg-story', JSON.stringify(Object.fromEntries(ids!.split(',').map((id) => [id, { stars: { medium: 1 }, losses: 0 }]))));
   }, [look, BOSS_IDS.filter((x) => x !== 'wizard').join(), id === 'sorcerer' ? '' : 'seen']);
   const page = await ctx.newPage();
   await installSpeed(page, 1);

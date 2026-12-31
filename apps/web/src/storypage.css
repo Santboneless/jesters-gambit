@@ -4,6 +4,8 @@
 .story-now { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 24px; align-items: center; padding: 14px 20px 14px 14px; }
 .now-pic { display: block; }
 .now-pic .meet-scene, .now-pic > .place-pic { zoom: 2.5; }
+/* Whoever is larger than its picture may look out at the top, but not over the words beside it. */
+.now-pic .meet-scene { overflow-x: clip; }
 .now-pic > .place-pic { outline: 1.5px solid var(--ink); }
 .story-words { display: grid; gap: 6px; justify-items: start; }
 .story-words p { margin: 0; font-size: 20px; line-height: 1.3; }
@@ -15,10 +17,10 @@
 .story-now.secret .now-nth { color: #d9c4f5; }
 
 /* The way: to the right, down, and back to the left (--at6, --x6 …: where a stop lies, and where the next step goes). */
-.boss-grid.story-way { --cut-w: 64; --cut-h: 48; --px: 2px; --pic: calc(var(--cut-h) * var(--px) + 6px); --gx: 22px; --gy: 26px; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--gy) var(--gx); }
+.boss-grid.story-way { --cut-w: 56; --cut-h: 48; --px: 2px; --pic: calc(var(--cut-h) * var(--px) + 6px); --gx: 14px; --gy: 26px; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--gy) var(--gx); }
 .story-way > li { --x: var(--x6); --y: var(--y6); position: relative; grid-area: var(--at6); }
 .story-way > li.goes-on::after {
-  content: ''; position: absolute; width: 26px; height: 6px; pointer-events: none; z-index: 1;
+  content: ''; position: absolute; width: 16px; height: 6px; pointer-events: none; z-index: 1;
   left: calc(50% + var(--x) * (50% + var(--gx) / 2)); top: calc((1 - var(--y)) * var(--pic) / 2 + var(--y) * (100% + var(--gy) / 2)); transform: translate(-50%, -50%) rotate(calc(var(--y) * 90deg));
   background: repeating-linear-gradient(90deg, var(--edge) 0 6px, transparent 6px 10px);
 }
@@ -36,7 +38,7 @@
 .stop-passed { font-size: 15.5px; line-height: 18px; color: var(--crimson-dark); }
 .story-way .stars { margin-top: 1px; }
 .story-way .stars svg { width: 18px; height: 18px; }
-.stop-check { position: absolute; right: -9px; top: -9px; width: 27px; height: 24px; z-index: 1; fill: #3fa757; stroke: var(--ink); stroke-width: 0.9; paint-order: stroke fill; }
+.stop-check { position: absolute; right: 1px; top: 1px; width: 27px; height: 24px; z-index: 1; fill: #3fa757; stroke: var(--ink); stroke-width: 0.9; paint-order: stroke fill; }
 
 /* The boss at its place, on its own page and as the next stop. The numbers are pixels of the picture. */
 .meet-scene { display: block; position: relative; width: 136px; height: 96px; zoom: 3; }
@@ -58,6 +60,7 @@ button.boss-card { zoom: 1; min-width: 0; }
 @media (max-width: 1100px) { .meet-scene { zoom: 2.5; } }
 @media (max-width: 860px) { .meet-side { justify-self: stretch; } .meet-side > .boss-card { justify-self: center; } .meet-scene { zoom: 2; } .now-pic .meet-scene, .now-pic > .place-pic { zoom: 2; } .boss-grid.story-way { --cut-w: 48; --cut-h: 40; } }
 @media (max-width: 640px) {
+  .meet-scene { overflow-x: clip; }
   .story-now { grid-template-columns: minmax(0, 1fr); justify-items: center; padding: 12px; }
   .story-words { width: 100%; gap: 4px; } .story-words h2 { font-size: 26px; } .story-words p { font-size: 18px; }
   .story-words .primary { justify-self: stretch; }

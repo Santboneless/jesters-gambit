@@ -9,6 +9,7 @@ import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
 import { SKIP, installSpeed } from './speed.ts';
+import { skipTale } from './told.ts';
 
 const SHEETS = readdirSync(resolve(import.meta.dirname, '../apps/web/dist/assets')).filter((f) => f.endsWith('.css'));
 
@@ -19,11 +20,12 @@ test.afterEach(async () => { await ctx.close(); await server.stop(); });
 
 async function profile(browser: Browser): Promise<void> {
   ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' });
+  await skipTale(ctx);
   await ctx.addInitScript(() => {
     localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: true, volume: 0.7, music: false, musicVolume: 0.6 }));
     sessionStorage.setItem('jg-entered', '1');
     localStorage.setItem('jg-met-jester', '1');
-    localStorage.setItem('jg-bosses', JSON.stringify({ goblin: { stars: 2, losses: 1 } })); // some achievements are on their way
+    localStorage.setItem('jg-story', JSON.stringify({ goblin: { stars: 2, losses: 1 } })); // some achievements are on their way
   });
 }
 async function open(hash: string): Promise<Page> {

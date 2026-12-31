@@ -12,6 +12,7 @@ import type { Ask } from './reach.ts';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
 import { SKIP, installSpeed, setSpeed } from './speed.ts';
+import { skipTale } from './told.ts';
 
 const FULL = process.env['REACH'] === 'all';
 test.skip(({ browserName }) => browserName !== 'chromium' && !FULL, 'in this browser only with REACH=all');
@@ -28,6 +29,7 @@ test.afterEach(async () => {
 
 async function openPage(browser: Browser, speed = SKIP): Promise<Page> {
   const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1366, height: 768 } });
+  await skipTale(ctx);
   open.push(ctx);
   await ctx.addInitScript((look) => {
     localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: true, volume: 0.7, music: false, musicVolume: 0.6 }));
@@ -228,7 +230,7 @@ test('a boss battle: the bid panel, the damage and the verdict', async ({ browse
   test.setTimeout(120_000);
   const page = await openPage(browser);
   await page.goto(server.url);
-  await page.evaluate(() => localStorage.setItem('jg-bosses', JSON.stringify(Object.fromEntries(['goblin', 'witch', 'crusader', 'basilisk', 'hydra'].map((id) => [id, { stars: 1, losses: 0 }])))));
+  await page.evaluate(() => localStorage.setItem('jg-story', JSON.stringify(Object.fromEntries(['goblin', 'witch', 'crusader', 'basilisk', 'hydra'].map((id) => [id, { stars: 1, losses: 0 }])))));
   await page.goto(`${server.url}/#story`);
   await page.reload();
   await page.getByRole('button', { name: /^(Neferu|Meridian)/ }).click();

@@ -13,6 +13,7 @@ import type { TestServer } from './server.ts';
 import { SKIP, installSpeed } from './speed.ts';
 import { YOU, fateMoments, installPretended, newGame, show, step, until } from './tables.ts';
 import type { Table } from './tables.ts';
+import { skipTale } from './told.ts';
 
 // See tables.spec.ts.
 test.use({ trace: 'off' });
@@ -30,6 +31,7 @@ test.afterEach(async () => {
 type Opts = { width?: number; height?: number; quiet?: boolean };
 async function profile(browser: Browser, { width = 1366, height = 768, quiet = true }: Opts = {}): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width, height }, reducedMotion: quiet ? 'reduce' : 'no-preference', hasTouch: height < 420 || width < 800 });
+  await skipTale(ctx);
   open.push(ctx);
   await installRectOf(ctx);
   await ctx.addInitScript(() => {

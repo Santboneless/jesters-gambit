@@ -11,7 +11,7 @@ export async function wayLines({ hash }) {
   const { due, soFar, toTell, told } = await import('../../apps/web/src/tales.ts');
   const get = (k) => globalThis.localStorage.getItem(k);
   const put = (k, v) => (v === null ? globalThis.localStorage.removeItem(k) : globalThis.localStorage.setItem(k, v));
-  const kept = [get('jg-bosses'), get('jg-tale')];
+  const kept = [get('jg-story'), get('jg-story-tale')];
   const ids = BOSSES.map((b) => b.id);
   const old = ['goblin', 'witch', 'crusader', 'basilisk', 'hydra', 'sphinx', 'dragon', 'lich', 'jester'];
   /** Everything a page shows of it. */
@@ -40,8 +40,8 @@ export async function wayLines({ hash }) {
       if (rng() < 0.1) saved[one(ids)] = one(junk);
     }
     const [raw, tale] = [i === 3 ? '{' : i === 7 ? '[]' : i === 11 ? 'null' : i ? JSON.stringify(saved) : null, one([null, null, '{"told":["begin"],"due":[]}', '{"told":["begin","by",7],"due":["dragon"],"voice":1}', '{"told":5}', '['])];
-    put('jg-bosses', raw);
-    put('jg-tale', tale);
+    put('jg-story', raw);
+    put('jg-story-tale', tale);
     const steps = [];
     const looks = [hash(seen())];
     const b = one(ids);
@@ -57,8 +57,8 @@ export async function wayLines({ hash }) {
     }
     lines.push(`T ${JSON.stringify({ raw, tale, steps, looks, ...(i % 40 ? {} : { shown: seen() }) })}`);
   }
-  put('jg-bosses', kept[0]);
-  put('jg-tale', kept[1]);
+  put('jg-story', kept[0]);
+  put('jg-story-tale', kept[1]);
   if (!bossById(ids[0])) throw new Error('nobody on the way');
   return lines;
 }

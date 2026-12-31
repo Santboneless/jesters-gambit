@@ -22,7 +22,7 @@ import './intro.css';
 const ENTERED = 'jg-entered';
 const MET = 'jg-met-jester';
 /** Things only somebody who has played before has in their browser. */
-const TRACES = ['jg-story', 'jg-story-old', 'jg-story-tale', 'jg-boss-met', 'jg-bosses', 'jg-look', 'wizard.name'];
+const TRACES = ['jg-story', 'jg-story-old', 'jg-boss-met', 'jg-bosses', 'jg-look', 'wizard.name'];
 /** This visit only: gone when the tab or the program is closed. */
 const visit = {
   get: (key: string) => { try { return sessionStorage.getItem(key); } catch { return null; } },

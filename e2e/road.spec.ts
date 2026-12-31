@@ -153,7 +153,7 @@ test('from the solo page over a win to a loss: a keepsake before every fight, sa
   await expect(page.locator('.run-result')).toContainText(/So far: 1 of 6 bosses, \d+ points/);
   const run = (await kept(page)).run!;
   // Another boss than the one of the story, so it doesn't count there.
-  expect(await page.evaluate(() => localStorage.getItem('jg-bosses'))).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem('jg-story'))).toBeNull();
   await button(page, 'Choose a keepsake').click();
   await expect(page.locator('.life-line')).toContainText(`${run.life} of ${lifeWith(run.kit)} life`);
   await expect(page.getByRole('list', { name: 'Easy: 1 of 6 bosses beaten' }).locator('.beaten')).toHaveCount(1);

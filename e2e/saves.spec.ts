@@ -5,6 +5,7 @@ import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
 import { SKIP, installSpeed } from './speed.ts';
+import { skipTale } from './told.ts';
 
 let server: TestServer;
 test.beforeEach(async ({}, info) => {
@@ -19,6 +20,7 @@ test.afterEach(async () => {
 
 async function openPage(browser: Browser, saves: Record<string, unknown> = {}, width = 1366, height = 768): Promise<Page> {
   const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width, height } });
+  await skipTale(ctx);
   open.push(ctx);
   await ctx.addInitScript((saves) => {
     try {
@@ -32,8 +34,8 @@ async function openPage(browser: Browser, saves: Record<string, unknown> = {}, w
   return page;
 }
 
-const KEYS = ['jg-daily-4', 'jg-daily', 'jg-daily-played', 'jg-weekly', 'jg-achievements', 'jg-stats', 'jg-bosses', 'jg-road', 'jg-road-level', 'jg-bossrun', 'jg-back', 'jg-cloth', 'jg-look', 'wizard.name', 'wizard.sound.v2',
-  'wizard.session', 'wizard.tutorial.v1', 'jg-chat', 'jg-ranked-keys', 'jg-boss-level', 'jg-boss-met', 'jg-free', 'jg-battle', 'jg-sealed'];
+const KEYS = ['jg-daily-4', 'jg-daily', 'jg-daily-played', 'jg-weekly', 'jg-achievements', 'jg-stats', 'jg-story', 'jg-road', 'jg-road-level', 'jg-bossrun', 'jg-back', 'jg-cloth', 'jg-look', 'wizard.name', 'wizard.sound.v2',
+  'wizard.session', 'wizard.tutorial.v1', 'jg-chat', 'jg-ranked-keys', 'jg-boss-level', 'jg-boss-met', 'jg-free', 'jg-story-battle', 'jg-sealed'];
 const DAMAGED = [
   '{', 'null', '[null]', '5', 'constructor',
   '{"have":{"win":null,"nope":1},"modes":[1,null]}',
@@ -107,7 +109,7 @@ test('story mode in two windows: a battle that ends here leaves the stars of the
   await page.getByRole('button', { name: 'Fight', exact: true }).click();
   await expect(page.locator('.round')).toBeVisible();
   // Meanwhile, in the other window.
-  await page.evaluate(() => localStorage.setItem('jg-bosses', JSON.stringify({ goblin: { stars: { hard: 3 }, losses: 5 }, witch: { stars: { easy: 2 }, losses: 0 } })));
+  await page.evaluate(() => localStorage.setItem('jg-story', JSON.stringify({ goblin: { stars: { hard: 3 }, losses: 5 }, witch: { stars: { easy: 2 }, losses: 0 } })));
   // Always the highest bid: who bids 0 loses so slowly (six to nine rounds) that a busy computer needs more than a minute for it.
   await page.evaluate(() => {
     const free = (sel: string) => [...document.querySelectorAll<HTMLButtonElement>(sel)].filter((b) => !b.disabled).at(-1);
@@ -115,14 +117,14 @@ test('story mode in two windows: a battle that ends here leaves the stars of the
   });
   // Now and then it is won all the same: then the results lead on along the way instead of to "All bosses".
   await expect(page.getByRole('button', { name: /^(Try|Fight) again$/ })).toBeVisible({ timeout: 120_000 });
-  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('jg-bosses')!) as Record<string, { stars: Record<string, number>; losses: number }>);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('jg-story')!) as Record<string, { stars: Record<string, number>; losses: number }>);
   expect([saved['goblin']!.stars['hard'], saved['witch']!.stars['easy']]).toEqual([3, 2]);
   expect(saved['goblin']!.stars['challenge']! > 0 ? 5 : 6).toBe(saved['goblin']!.losses);
 });
 
 const OLD = {
   'jg-daily-played': { '2026-11-02': 5, '2026-11-28': 3 },
-  'jg-bosses': { goblin: { stars: { medium: 2 }, losses: 0 } },
+  'jg-story': { goblin: { stars: { medium: 2 }, losses: 0 } },
   'jg-road': { run: null, best: { bosses: 4, damage: 512 }, last: { bosses: 2, damage: 180, began: 5 } },
 };
 for (const [width, height] of [[1366, 768], [1366, 650], [390, 844]] as const) {

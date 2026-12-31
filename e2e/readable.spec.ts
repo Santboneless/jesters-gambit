@@ -7,6 +7,7 @@ import { unreachable } from './reach.ts';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
 import { SKIP, installSpeed } from './speed.ts';
+import { skipTale } from './told.ts';
 
 test.skip(({ browserName }) => browserName !== 'chromium', 'only Chromium can imitate this');
 
@@ -23,6 +24,7 @@ test.afterEach(async () => {
 const LOOKS = ['medieval', 'clockwork'] as const;
 async function openPage(browser: Browser, { look = 'medieval', width = 1366, height = 768, speed = SKIP }: { look?: string; width?: number; height?: number; speed?: number } = {}): Promise<Page> {
   const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width, height } });
+  await skipTale(ctx);
   open.push(ctx);
   await ctx.addInitScript((look) => {
     localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: true, volume: 0.7, music: false, musicVolume: 0.6 }));
@@ -335,7 +337,7 @@ for (const look of LOOKS) test(`contrast (${look}): all words on the main pages 
   };
   for (const hash of ['', '#solo', '#free', '#story', '#road', '#stats', '#achievements']) {
     await go(page, hash);
-    if (!hash) await page.evaluate(([s, b]) => { localStorage.setItem('jg-stats', s!); localStorage.setItem('jg-bosses', b!); }, [PLAYED, HALFWAY]); // without a game the statistics are four words
+    if (!hash) await page.evaluate(([s, b]) => { localStorage.setItem('jg-stats', s!); localStorage.setItem('jg-story', b!); }, [PLAYED, HALFWAY]); // without a game the statistics are four words
     await read(hash || 'home');
   }
   await freeGame(page, { modes: ['Teams'] });
@@ -443,8 +445,8 @@ test('larger text set in the browser: the menus grow, and nothing leaves its pla
     expect(await tooWide(page), hash).toEqual([]);
     if (hash !== '#story') continue;
     expect(await size()).toBeGreaterThan(before * 1.25);
-    // The bosses' cards stay in their frames.
-    expect(await page.locator('.boss-tile').evaluateAll((all) => all.filter((t) => t.querySelector('.cardwrap')!.getBoundingClientRect().right > t.getBoundingClientRect().right))).toHaveLength(0);
+    // The windows on the way stay in their column.
+    expect(await page.locator('.boss-tile').evaluateAll((all) => all.filter((t) => t.querySelector('.stop-pic')!.getBoundingClientRect().right > t.getBoundingClientRect().right))).toHaveLength(0);
   }
 });
 
@@ -487,7 +489,7 @@ for (const look of LOOKS) test(`less motion (${look}): nothing moves in Settings
   await playUntil(page, '.road-result'); // (the first boss of a road can fall in the first round)
   await keep();
   // A boss beaten on the Road was the first game already: then a lost one brings nothing new, and the notice never came.
-  await page.evaluate(() => { for (const k of ['jg-achievements', 'jg-stats', 'jg-bosses', 'jg-road']) localStorage.removeItem(k); });
+  await page.evaluate(() => { for (const k of ['jg-achievements', 'jg-stats', 'jg-story', 'jg-road']) localStorage.removeItem(k); });
   await freeGame(page, { rounds: 1 });
   await playUntil(page, '.overlay-foot button:not(.next-round-btn)', '.new-achievements');
   await keep();

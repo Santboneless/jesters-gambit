@@ -32,7 +32,7 @@ const { chosenCover, earned } = await import('../src/covers.ts');
 describe('two windows', () => {
   test('story mode: what was fought in the other one stays', () => {
     loadProgress(); // this window opens the page …
-    keep('jg-bosses', { goblin: { stars: { medium: 3 }, losses: 1 } }); // … and in the other one the goblin is beaten
+    keep('jg-story', { goblin: { stars: { medium: 3 }, losses: 1 } }); // … and in the other one the goblin is beaten
     const now = record('goblin', 'medium', 1);
     assert.deepEqual([now.goblin!.stars.medium, now.goblin!.losses], [3, 1]);
     record('witch', 'hard', 0);
@@ -65,7 +65,7 @@ describe('damaged', () => {
     return {
       'jg-road': { run: fight.run, best: { easy: { bosses: 6, damage: 900 }, hard: { bosses: 2, damage: 90 } }, last: { bosses: 2, damage: 90, began: 8, level: 'hard' } },
       'jg-daily-4': { [today()]: day, '2026-12-01': done, '2026-12-02': done }, 'jg-weekly': { [mondayOf(today())]: day, '2026-11-30': done }, 'jg-daily-played': { '2026-10-01': 9, '2026-12-01': 5 },
-      'jg-bosses': { goblin: { stars: { easy: 1, medium: 2, hard: 0, challenge: 0 }, losses: 1 }, witch: { stars: { easy: 0, medium: 0, hard: 3, challenge: 0 }, losses: 0 } },
+      'jg-story': { goblin: { stars: { easy: 1, medium: 2, hard: 0, challenge: 0 }, losses: 1 }, witch: { stars: { easy: 0, medium: 0, hard: 3, challenge: 0 }, losses: 0 } },
       'jg-achievements': { have: { win: 'a', boss: '', later: 'x' }, modes: ['teams', 'chaos'] },
       'jg-stats': { bots: { games: 5, wins: 2, bids: [[1, 2]], bestRound: 50, bestGame: 120 }, people: { games: 1, wins: 0, bids: [], bestRound: 10, bestGame: -20 }, bosses: { games: 0, wins: 0, bids: [], bestRound: null, bestGame: null }, row: 3, longestRow: 11, counted: [] },
       'wizard.tutorial.v1': ['goal', 'bid'], 'jg-ranked-keys': { here: 'a'.repeat(48) }, 'jg-bossrun': { best: { bosses: 5 } }, 'jg-back': 'crown', 'jg-road-level': 'hard',
@@ -109,7 +109,7 @@ describe('damaged', () => {
   });
   test('one part is damaged: the others stay as they are', () => {
     const good = GOOD();
-    const read: Record<string, () => object> = { 'jg-daily-4': load, 'jg-weekly': loadWeeks, 'jg-bosses': loadProgress, 'jg-stats': loadStats, 'jg-road': loadRuns };
+    const read: Record<string, () => object> = { 'jg-daily-4': load, 'jg-weekly': loadWeeks, 'jg-story': loadProgress, 'jg-stats': loadStats, 'jg-road': loadRuns };
     for (const [key, all] of Object.entries(read)) for (const part of Object.keys(good[key] as object)) for (const junk of JUNK) {
       box.clear();
       keep(key, good[key]);
@@ -142,10 +142,10 @@ describe('damaged', () => {
 
 describe('from a newer version, opened by this one', () => {
   test('story mode: its bosses and its difficulties stay', () => {
-    keep('jg-bosses', { goblin: { stars: { easy: 2, nightmare: 3 }, losses: 1, met: true }, vampire: { stars: { hard: 1 }, losses: 4 } });
+    keep('jg-story', { goblin: { stars: { easy: 2, nightmare: 3 }, losses: 1, met: true }, vampire: { stars: { hard: 1 }, losses: 4 } });
     record('goblin', 'easy', 3);
     record('witch', 'easy', 0);
-    const all = kept('jg-bosses') as Record<string, { stars: Record<string, number>; losses: number }>;
+    const all = kept('jg-story') as Record<string, { stars: Record<string, number>; losses: number }>;
     assert.deepEqual([all['goblin']!.stars['easy'], all['goblin']!.stars['nightmare'], all['witch']!.losses], [3, 3, 1]);
     assert.deepEqual(all['vampire'], { stars: { hard: 1 }, losses: 4 });
     assert.deepEqual(Object.keys(loadProgress()), ['goblin', 'witch']);

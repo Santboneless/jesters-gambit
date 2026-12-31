@@ -42,7 +42,7 @@ async function watch(page: Page, id: string) {
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
 /** It has said its last word. */
 const ended = (page: Page) => expect(player(page).getByRole('button', { name: 'Again', exact: true })).toBeVisible({ timeout: 60_000 });
-const kept = (page: Page) => page.evaluate(() => ['jg-stats', 'jg-achievements', 'jg-bosses', 'jg-road', 'jg-daily', 'jg-weekly'].map((k) => localStorage.getItem(k)));
+const kept = (page: Page) => page.evaluate(() => ['jg-stats', 'jg-achievements', 'jg-story', 'jg-road', 'jg-daily', 'jg-weekly'].map((k) => localStorage.getItem(k)));
 
 for (const look of ['medieval', 'clockwork']) {
   test(`every example plays to its end by itself, and nothing of it is kept (${look})`, { tag: look === 'medieval' ? '@quick' : [] }, async ({ browser }) => {

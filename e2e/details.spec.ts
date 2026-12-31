@@ -5,6 +5,7 @@ import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
 import { SKIP, installSpeed, stopAt } from './speed.ts';
+import { skipTale } from './told.ts';
 
 let server: TestServer;
 test.beforeEach(async ({}, info) => {
@@ -21,6 +22,7 @@ type Size = readonly [number, number];
 type Known = { look?: (typeof LOOKS)[number]; speed?: number; store?: Record<string, string>; sound?: boolean };
 async function openPage(browser: Browser, [width, height]: Size, { look = 'medieval', speed = SKIP, store = {}, sound = false }: Known = {}): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce' });
+  await skipTale(ctx);
   open.push(ctx);
   await ctx.addInitScript(([look, store, sound]) => {
     localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: !sound, volume: 0.7, music: false, musicVolume: 0.6 }));
@@ -327,6 +329,7 @@ test('"Tap anywhere for sound" only for players who want sound', async ({ browse
 
 test('a finger finds the volume, the tick boxes and "remove" beside a bot', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: test.info().project.name === 'chromium', reducedMotion: 'reduce' });
+  await skipTale(ctx);
   open.push(ctx);
   await ctx.addInitScript(() => { sessionStorage.setItem('jg-entered', '1'); localStorage.setItem('jg-met-jester', '1'); });
   const page = await ctx.newPage();

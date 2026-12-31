@@ -9,6 +9,7 @@ import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
 import { installRectOf } from './rect.ts';
 import { SKIP, installSpeed, setSpeed, stopAt } from './speed.ts';
+import { skipTale } from './told.ts';
 
 let server: TestServer;
 test.beforeEach(async ({}, info) => {
@@ -34,6 +35,7 @@ const SLOW = 3;
  */
 async function openPage(browser: Browser, opts: BrowserContextOptions = {}, speed = 1, fresh = false): Promise<Page> {
   const ctx = await browser.newContext({ ...(speed === SKIP ? { reducedMotion: 'reduce' } : {}), ...opts });
+  await skipTale(ctx);
   open.push(ctx);
   await installRectOf(ctx);
   await ctx.addInitScript((known) => {
@@ -655,14 +657,13 @@ test('boss battles: meet the first boss, fight a round, life goes down; the othe
   expect(errors).toEqual([]);
 });
 
-test('boss battles: progress is kept, and what three lost battles had opened before D-198 stays open', async ({ browser }) => {
+test('boss battles: progress is kept, and the page says how far it is', async ({ browser }) => {
   const page = await openPage(browser);
   await page.goto(server.url);
-  await page.evaluate(() => localStorage.setItem('jg-bosses', JSON.stringify({ goblin: { stars: 2, losses: 1 }, witch: { stars: 0, losses: 3 } })));
+  await page.evaluate(() => localStorage.setItem('jg-story', JSON.stringify({ goblin: { stars: { medium: 2 }, losses: 1 }, golem: { stars: {}, losses: 3 } })));
   await page.goto(`${server.url}/#story`);
   await page.reload();
-  // The old order was Grik, Wanda, Sir Cole: he was open, and so is everybody who stands before him now.
-  await expect(page.locator('.boss-tile:enabled')).toHaveCount(9);
+  await expect(page.locator('.boss-tile:enabled')).toHaveCount(2);
   await expect(page.getByRole('button', { name: 'Grik the Coin Thief, 2 of 3 stars' })).toBeVisible();
   await expect(page.getByText('1 of 16 beaten')).toBeVisible();
 });
@@ -717,14 +718,14 @@ test('boss battles: difficulties have their own stars, and the Sorcerer comes wh
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(server.url);
   // Lost many times to the last one, and passed by: that brings nobody.
-  await page.evaluate((ids) => localStorage.setItem('jg-bosses', JSON.stringify(Object.fromEntries(ids.map((id) => [id, id === 'jester' ? { stars: {}, losses: 6, row: 6, passed: true } : { stars: { easy: 2 }, losses: 0, row: 0 }])))), BOSS_IDS.filter((id) => id !== 'wizard'));
+  await page.evaluate((ids) => localStorage.setItem('jg-story', JSON.stringify(Object.fromEntries(ids.map((id) => [id, id === 'jester' ? { stars: {}, losses: 6, row: 6, passed: true } : { stars: { easy: 2 }, losses: 0, row: 0 }])))), BOSS_IDS.filter((id) => id !== 'wizard'));
   await page.goto(`${server.url}/#story`);
   await expect(page.locator('.boss-tile')).toHaveCount(16);
   await expect(page.getByText('0 of 16 beaten on Medium')).toBeVisible();
   await page.getByRole('radio', { name: 'Easy' }).click();
   await expect(page.getByText('15 of 16 beaten on Easy')).toBeVisible();
 
-  await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('jg-bosses')!); p.jester.stars.hard = 1; localStorage.setItem('jg-bosses', JSON.stringify(p)); });
+  await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('jg-story')!); p.jester.stars.hard = 1; localStorage.setItem('jg-story', JSON.stringify(p)); });
   await page.reload();
   await expect(page.getByRole('dialog', { name: 'The Sorcerer appears' })).toBeVisible();
   await page.getByRole('button', { name: 'Face him' }).click({ timeout: 15_000 });
@@ -2565,11 +2566,11 @@ test('themes (D-084): chosen at home, kept after a reload, changed in the middle
   // Story mode has bosses of its own in the theme, all of them.
   const ids = BOSS_IDS.filter((id) => id !== 'wizard');
   await page.evaluate((all) => {
-    localStorage.setItem('jg-bosses', JSON.stringify(Object.fromEntries(all.map((id) => [id, { stars: { medium: 1 }, losses: 0 }]))));
-    localStorage.setItem('jg-wizard-seen', '1');
+    localStorage.setItem('jg-story', JSON.stringify(Object.fromEntries(all.map((id) => [id, { stars: { medium: 1 }, losses: 0 }]))));
+    localStorage.setItem('jg-story-last', '1');
   }, ids);
   await page.goto(`${server.url}/#story`);
-  await expect(page.locator('.boss-tile .pc-name')).toHaveText(['Sweep', 'Digger', 'Strider', 'Baroness', 'Chemist', 'Triplets', 'Locomotive', 'Submarine', 'Diver', 'Pipe Viper', 'Timekeeper', 'Crucible', 'Tycoon', 'Magnet', 'Echo', 'Automaton', 'Inventor']);
+  await expect(page.locator('.story-page :is(.pcard, .pc-name)')).toHaveCount(0); // nobody in the story is a card (D-205)
   await expect(page.locator('.boss-tile-name')).toHaveText(['Smudge', 'Big Doug', 'Lofty', 'Baroness Bea', 'Professor Nil', 'The Triplets', 'Number Thirteen', 'Old Bubbles', 'Captain Brine', 'Hissandra', 'Meridian', 'Cinder', 'Theodore T. Tycoon', 'Baron Cling', 'Miss Echo', 'The Automaton', 'The Inventor']);
   expect(await look()).toBe('clockwork');
 
@@ -2731,10 +2732,11 @@ test('choosing a boss: it makes its entrance, once in full; any key skips it, an
   const fight = page.getByRole('button', { name: 'Fight' });
   const width = await page.evaluate(() => document.documentElement.clientWidth);
 
-  // The first time: the card flies out, he says his name, and the same greeting is on his page afterwards.
+  // The first time: he comes up out of the dark, he says his name, and the same greeting is on his page afterwards.
   await grik.click();
   await expect(page.locator('.be')).toBeVisible();
   await expect(page.locator('.be-name')).toHaveText('Grik');
+  await expect(page.locator('.be .pcard')).toHaveCount(0); // no card around him (D-205)
   const line = await page.locator('.be-line').textContent();
   expect(await page.evaluate(() => document.documentElement.clientWidth)).toBe(width);
   await expect(page.locator('.be, .be-words')).toHaveCount(0, { timeout: 6_000 });
@@ -2757,7 +2759,7 @@ test('choosing a boss: it makes its entrance, once in full; any key skips it, an
   await expect(page.locator('.vs')).toHaveCount(0);
 
   // The second time: the short one. Enter skips it and doesn't press the button below.
-  await page.evaluate(() => localStorage.removeItem('jg-battle')); // otherwise it would go on (D-191)
+  await page.evaluate(() => localStorage.removeItem('jg-story-battle')); // otherwise it would go on (D-191)
   await page.reload();
   await slowly();
   await grik.click();

@@ -184,6 +184,7 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
     setBook({ pages: now.pages, last: now.what === 'begin' ? 'Set out' : more ? 'Who is there?' : 'Go on', then: () => { for (const p of now.pages) told(p.what); tell(); } });
   };
   useLayoutEffect(() => { if (!chosen && !table && !summon && !shelf && !book) tell(); }, [chosen, !table, summon, shelf]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** After the page, so that it takes the focus from it, and gives it back. */
   const tales = shelf ? (
     <Shelf again={shelf === 'again'} anew={shelf === 'first' && hadOldStory()} onBack={shelf === 'again' ? () => setShelf(null) : onBack}
       onOpen={() => {
@@ -218,10 +219,10 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
     return (
       <>
       {over}
-      {tales}
       {question}
       <StoryBattle key={table.id} table={table} over={decided} error={error} menu={menu} next={next} help={help} onAction={act} onNextRound={nextRound}
         onAgain={() => makeRoom(() => begin(table.from.boss, table.from.level))} onList={() => enter(null)} onExit={onExit} onRules={onRules} />
+      {tales}
       </>
     );
   }
@@ -229,10 +230,10 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
     return (
       <>
       {over}
-      {tales}
       {question}
       <Meet key={boss.id} arriving={entering ? (entering.short ? 'short' : 'long') : null} {...(entering ? { said: entering.line } : {})} boss={bossAt(boss, level)} level={level} onLevel={setLevel} place={taleNow().stops[boss.id].place} stars={progress[boss.id]?.stars[level] ?? 0}
         onFight={fight} onBack={() => enter(null)} {...(offer?.from.boss === boss.id ? { waits: { label: `Go on: round ${offer.state.game.round}`, go: goBack } } : {})} {...(boss.secret ? { onSummon: () => setSummon(true) } : {})} />
+      {tales}
       </>
     );
   }
@@ -240,10 +241,10 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
   return (
     <>
     {over}
-    {tales}
     <StoryPage progress={progress} level={level} levelName={LEVELS[level].name} picker={<LevelPicker level={level} onChange={setLevel} />}
       waits={offer && <Waiting title="Your battle is waiting:" label="Go on fighting" onGo={goBack}>{foeOf(offer)}, {standOf(offer)}</Waiting>}
       onMeet={(b, from) => (b.secret && secretWaits ? callWizard() : meet(b, from))} onRead={() => setReading(true)} onShelf={() => setShelf('again')} onBack={onBack} />
+    {tales}
     </>
   );
 }
