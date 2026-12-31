@@ -10,6 +10,7 @@ pixel grids (one character per pixel) defined in Python and exported to the web 
 | `scenes.py` | The place behind each character: full-card backgrounds, 48×70 |
 | `clockwork.py`, `clockwork_scenes.py` | The Clockwork Court (D-084): characters and scenes of the steampunk theme, same kit |
 | `clockwork_machines.py`, `clockwork_powers.py` and their `_scenes.py` | Its high cards 14 to 30 (17, 18, 21, 25 are in `clockwork.py`) |
+| `bosses_clockwork.py` | The seventeen bosses of the Clockwork Court as they are, without a card (D-204): each begins with its card's puppet and gets clothes, things and one strong colour of its own. `pix` stamps single pixels, `windkey` puts a key in somebody's back. Part names and joints stay the card's. Look: `figures.py`; write: `export_bosses.py clockwork` |
 | `clockwork_skin.py` | Its table, page, chimneys and cogs: writes `skin.ts` and `textures.css` in `apps/web/src/themes/clockwork/` |
 | `export_cards.py` | Writes `apps/web/src/art/cards.ts` (characters and scenes); with a theme's name its `themes/<theme>/cards.ts` |
 | `figures.py`, `bosses.py` | The bosses as they are, without a card (D-204): clothes, things and colours of their own on the joints of their card, so that `moves.ts` fits both. `python3 tools/pixel-art/figures.py out.png goblin,queen 6` shows the card beside the figure; `export_bosses.py [clockwork]` writes `figures.ts`. Where a face is: `boss-<id>` in `apps/web/src/art/portraits.ts` |
