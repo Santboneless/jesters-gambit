@@ -188,12 +188,13 @@ def _(s, f):  # the whole city: chimneys, a steam tram on its viaduct, a house t
     plume(s, 66, 44, -34, -4, 7, 1.8, 4, 'white', 3, seed=3)
     # the house that walks
     fog(s, 90, 'eve', 3, 7, 6, 3, 104, 136, 12)
-    for q, d in ((((117, 54), (125, 66), (120, 82)), 1), (((128, 54), (120, 64), (130, 80)), 1), (((113, 54), (106, 68), (112, 86)), 0), (((131, 54), (134, 70), (127, 88)), 0)):
+    for q, d in ((((118, 54), (121, 66), (117, 79)), 1), (((127, 54), (124, 66), (128, 79)), 1), (((113, 54), (105, 68), (109, 87)), 0), (((132, 54), (136, 69), (131, 87)), 0)):
         s.f(cv(4.2, *q), 'ink', 0); s.p(cv(2.4, *q), 'gold', d=1, b=-.4-d, line=False); s.f(el(*q[1], 2.6), 'ink', 0); s.f(el(*q[1], 1.6), 'gold', 3-d); x, y = q[2]; ob(s, re(x-3, y, x+4, y+3), 'iron', d=1, b=.4-d*.5)
     ob(s, re(111, 38, 134, 54), 'fur', d=2, b=.1); ob(s, po((108, 39), (114, 27), (131, 27), (137, 39)), 'red', d=3, b=-.2); ob(s, re(126, 22, 130, 30), 'copper', d=1); plume(s, 127, 18, -12, -8, 4, 1.6, 4, 'eve', 3, seed=8)
     s.f(re(111, 46, 134, 47), 'brown', 1); win(s, 114, 41, 5, 4, 'fire', 4, ('brown', 1)); win(s, 126, 41, 5, 4, 'fire', 4, ('brown', 1)); s.f(re(120, 48, 125, 54), 'brown', 1); s.f(re(121, 49, 124, 54), 'teal', 2); s.f(re(110, 54, 135, 55), 'gold', 1)
     # roofs right in front of us
-    for x0, xm, x1, y in ((-20, 14, 48, 78), (36, 70, 104, 84), (92, 124, 156, 90)):
+    s.f(re(70, 90, 122, H), 'town', 0)
+    for x0, xm, x1, y in ((-20, 14, 48, 78), (36, 70, 104, 84), (84, 122, 156, 90)):
         m = po((x0, 100), (xm-6, y), (xm+6, y), (x1, 100)); s.f(ring(m), 'ink', 0); s.f(m, 'town', 0)
         for r in range(y+2, 97, 4):
             for x in range(x0-(r//4 % 2)*3, x1, 6): s.f(cv(1, (x, r), (x+3, r+1.6), (x+6, r)) & m, 'town', 1)
@@ -329,7 +330,7 @@ def stack(s, x, y, w, y1, pots=2, mat='copper', b=-.4, h=4):
     """A chimney of bricks with its pots."""
     ob(s, re(x, y, x+w, y1), mat, d=2.4, b=b); s.bricks(re(x, y+4, x+w, y1), mat, 0, h, 6); ob(s, re(x-2, y, x+w+2, y+4), mat, d=1, b=b+.5)
     for i in range(pots): c = x+w*(i+.5)/pots; ob(s, po((c-2.6, y), (c-2, y-6), (c+2, y-6), (c+2.6, y)), 'copper', d=1, b=.2); s.f(re(int(c-2), y-6, int(c+2), y-5), 'copper', 0)
-@place('goblin', stand=(105, 100), air='steam', lights=((56, 68, 9),), cast=((3, 45, 105), (1, 13, 112)))
+@place('goblin', stand=(105, 100), air='steam', lights=((56, 68, 9),), cast=((3, 45, 105), (1, 14, 111, True)))
 def _(s, f):  # Chimney Row: on the roofs, above the fog; two are playing behind a chimney, one has all the buttons
     bands(s, ALL(), 0, 48, ('dusk', 0), ('dusk', 0), ('dusk', 1), ('dusk', 1), ('dusk', 2), ('dusk', 3), ('dusk', 4)); s.stars(16, y1=15, tones=(3, 4, 2)); s.f(el(118, 13, 8), 'bone', 3); s.f(el(116.8, 12, 6.8), 'bone', 4); s.f(el(120, 16, 1.6), 'bone', 3); s.f(el(115, 10, 1.2), 'bone', 3)
     for x, y, w, t in ((20, 14, 30, 1), (66, 9, 24, 1), (100, 22, 34, 2), (40, 28, 30, 2)): s.cloud(x, y, w, 'dusk', t+1, t)
@@ -664,7 +665,7 @@ def _(s, f):  # the Clock Tower from inside: it is four minutes to eight, and th
     s.f(cv(1, (126, 40), (126, 76)), 'iron', 2); s.p(el(126, 80, 6), 'gold', d=2)
     # in front: a railing, his diary, an oil can
     f.f(re(0, 90, W, H), 'dusty', 0); f.p(re(-2, 88, 138, 92), 'gold', d=1, b=-.1); [f.p(re(x, 90, x+3, 98), 'gold', d=1, b=-.5) for x in range(6, W, 14)]
-    f.p(po((36, 88), (36, 80), (40, 78), (40, 76), (46, 76), (46, 78), (50, 80), (50, 88)), 'copper', d=2, b=.1); f.p(cv(2, (48, 80), (55, 76), (60, 70), w2=1), 'copper', d=1, b=.3)
+    f.p(po((31, 88), (31, 82), (34, 80), (34, 78), (39, 78), (39, 80), (42, 82), (42, 88)), 'verd', d=2, b=.1); f.p(cv(2, (40, 82), (45, 78), (47, 72), w2=1), 'verd', d=1, b=.3)
     ink(f)
 
 def papers(f, x, y, n, w=11, seed=0):
@@ -800,7 +801,7 @@ def booth(s, f, x0, lit=False):
     for i, x in enumerate(range(X(52), X(114), 6)): s.dots(((x, 16),), 'gold', 3) if not lit else s.f(el(x+.5, 15.5, 1.5), 'fire', 4 if i % 2 else 3)
     x = X(82); s.f(cv(1, (x, -1), (x, 6)), 'ink', 0); disc(s, x, 11, (8, 'purple', 3), (5, 'fire', 3), (3.4, 'fire', 4)); s.p(po((x-5, 8), (x-2, 4), (x+3, 4), (x+6, 8)), 'gold', d=1)
     f.p(re(X(48), 80, X(116), 98), 'purple', d=2, b=-.3); f.p(re(X(46), 77, X(118), 82), 'gold', d=1, b=.1); [f.f(po((X(x), 90), (X(x)+4, 85), (X(x)+8, 90), (X(x)+4, 95)), 'gold', 1) for x in (51, 61, 95, 105)]
-    f.p(re(X(75), 85, X(90), 95), 'gold', d=1, b=.2); f.f(re(X(82), 87, X(83), 93), 'ink', 0); f.p(el(X(98), 77, 3, 1), 'copper', d=1)
+    f.p(re(X(75), 85, X(90), 95), 'gold', d=1, b=.2); f.f(re(X(78), 89, X(87), 91), 'ink', 0); f.p(el(X(98), 77, 3, 1), 'copper', d=1)
 @place('jester', stand=(82, 92), air='dust', lights=((82, 11, 16), (30, 21, 4)), cast=((11, 24, 108),))
 def _(s, f):  # the Old Fair: one lamp, one box with a red curtain, and no other visitors
     bands(s, ALL(), 0, 70, ('fair', 0), ('fair', 0), ('fair', 1), ('fair', 1), ('fair', 2)); s.stars(30, y1=34, tones=(2, 3, 2))

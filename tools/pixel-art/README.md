@@ -11,6 +11,7 @@ pixel grids (one character per pixel) defined in Python and exported to the web 
 | `clockwork.py`, `clockwork_scenes.py` | The Clockwork Court (D-084): characters and scenes of the steampunk theme, same kit |
 | `clockwork_machines.py`, `clockwork_powers.py` and their `_scenes.py` | Its high cards 14 to 30 (17, 18, 21, 25 are in `clockwork.py`) |
 | `clockwork_skin.py` | Its table, page, chimneys and cogs: writes `skin.ts` and `textures.css` in `apps/web/src/themes/clockwork/` |
+| `places_clockwork.py` | The 26 pictures of its story book (`places_kit.py`, 136×96, D-205). The colours of the whole journey stand together at the top (`ramp`): one palette and one light for each place. Tools: `bands` for calm skies (little dithering keeps the file small), `shine` and `swap` for the light of a lamp, `ob` for things with an outline, `ink` for the front layer. Look: `python3 tools/pixel-art/places_kit.py out.png goblin,by 5 clockwork`; write: `export_places.py clockwork` |
 | `export_cards.py` | Writes `apps/web/src/art/cards.ts` (characters and scenes); with a theme's name its `themes/<theme>/cards.ts` |
 | `kit32.py` | The older, simpler kit, still used by `scenery32.py` |
 | `scenery32.py` | Suit icons (18×18), card-back emblem, score shield and digits, bot and dealer badges, castle tower |
@@ -32,6 +33,7 @@ Needs Python with `numpy`, `scipy` and `Pillow`. After changing a drawing, run:
 python3 tools/pixel-art/export_cards.py  # characters and scenes
 python3 tools/pixel-art/export_cards.py clockwork   # the same for the steampunk theme
 python3 tools/pixel-art/clockwork_skin.py           # its table, page and chimneys
+python3 tools/pixel-art/export_places.py clockwork  # the pictures of its story book
 python3 tools/pixel-art/export_ts.py     # icons, shields, castle
 python3 tools/pixel-art/textures.py   # only if you changed textures
 ```
