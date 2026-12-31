@@ -107,11 +107,12 @@ export function App() {
     if (!here && !a && at instanceof HTMLElement && at.matches('button, input') && ready(at)) return false;
     // At the table, while the others play, a controller doesn't wander off to the buttons at the top.
     if (!here && fromController() && document.body.classList.contains('in-game')) return false;
-    const all = [...(screen.current?.querySelectorAll<HTMLElement>('button, a[href], select, input') ?? [])].filter(ready);
+    const all = [...(screen.current?.querySelectorAll<HTMLElement>('button, a[href], select, input, [data-choose]') ?? [])].filter(ready);
     // Beside a boss there are only bosses; if they are still locked, left and right stay where they are.
     const bosses = a === 'ArrowLeft' || a === 'ArrowRight' ? here?.closest('.boss-grid') : null;
     if (here) return a ? choose(nearest(here, bosses ? all.filter((b) => bosses.contains(b)) : all, a)) : false;
-    choose(all.find((b) => b.matches('.boss-tile.next')) ?? all.find((b) => b.matches('.primary')) ?? all[0]);
+    // Back is the first button of a page, but nobody comes for that.
+    choose(all.find((b) => b.matches('.boss-tile.next')) ?? all.find((b) => b.matches('.primary')) ?? all.find((b) => !b.matches('.back')) ?? all[0]);
   };
   const openSettings = (at: GroupId = 'general') => { play('page', { delay: 40 }); setSettings(at); };
   useKeys({ ...onArrows(walk), Space: () => walk(null), Enter: () => walk(null), settings: () => openSettings(), menuKeys: () => openSettings('keys') });

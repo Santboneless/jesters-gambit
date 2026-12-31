@@ -5,7 +5,7 @@
 // Both come out the same every time. After a change of any of these: this script, and commit what it writes.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
-import { ACHIEVEMENTS, EXTRA_MODES, FOUND, HONOUR_GROUPS, MAGIC_WORD } from '../../packages/game-engine/src/index.ts';
+import { ACHIEVEMENTS, EXTRA_MODES, FOUND, HONOUR_GROUPS, MAGIC_WORD, WHERE } from '../../packages/game-engine/src/index.ts';
 import { PALETTE } from '../../apps/web/src/art/data.ts';
 import { SIGNS } from '../../apps/web/src/art/signs.ts';
 import { BACK_ART } from '../../apps/web/src/art/covers.ts';
@@ -16,7 +16,7 @@ import { TICK } from '../../apps/web/src/menuicons.ts';
 
 const at = (p) => new URL(p, import.meta.url);
 const lines = (list) => `[\n${list.map((x) => `  ${JSON.stringify(x)}`).join(',\n')}\n ]`;
-writeFileSync(at('../Engine/data/honours.json'), `{\n "groups": ${JSON.stringify(HONOUR_GROUPS)},\n "achievements": ${lines(ACHIEVEMENTS)},\n "modes": ${JSON.stringify(EXTRA_MODES)},\n "covers": ${lines(COVERS)},\n "word": ${JSON.stringify(MAGIC_WORD)},\n "eggs": ${lines(FOUND.map((id) => ({ id, ...EGGS[id] })))}\n}\n`);
+writeFileSync(at('../Engine/data/honours.json'), `{\n "groups": ${JSON.stringify(HONOUR_GROUPS)},\n "where": ${JSON.stringify(WHERE)},\n "achievements": ${lines(ACHIEVEMENTS)},\n "modes": ${JSON.stringify(EXTRA_MODES)},\n "covers": ${lines(COVERS)},\n "word": ${JSON.stringify(MAGIC_WORD)},\n "eggs": ${lines(FOUND.map((id) => ({ id, ...EGGS[id] })))}\n}\n`);
 
 for (const a of ACHIEVEMENTS) if (!SIGNS[a.id]) throw new Error(`no sign for ${a.id}`);
 for (const c of COVERS) if (c.kind === 'back' && !BACK_ART[c.id]) throw new Error(`no drawing for the card back ${c.id}`);

@@ -19,6 +19,13 @@
   padding: var(--sp-2) var(--sp-3); border: 3px solid var(--edge);
 }
 .achievements li.yours { background: var(--paper-light); border-color: var(--ink); box-shadow: var(--shadow-drop); }
+.achievements li:hover, .achievements li:focus-visible { background: #fff6dd; }
+.achievements li:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+/* Where it can be had: a pop-up like the rules at hand (ruletips.tsx). */
+.tip-pop.passes { pointer-events: none; width: auto; max-width: min(calc(340px * var(--page, 1)), calc(100vw - 16px)); }
+.tip-rule .where { list-style: none; padding: 2px 0; grid-template-columns: repeat(2, auto); justify-content: start; gap: calc(4px * var(--page, 1)) calc(18px * var(--page, 1)); white-space: nowrap; }
+.tip-rule .where li { display: flex; align-items: center; gap: 7px; }
+.tip-rule .where .mode-sign { width: calc(24px * var(--page, 1)); height: calc(24px * var(--page, 1)); }
 .sign { display: block; width: 36px; height: 36px; }
 .achievements .sign { margin-top: 4px; }
 .achievements h3 { margin: 0; font-size: var(--fs-m); line-height: 1.2; }

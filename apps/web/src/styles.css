@@ -2002,6 +2002,7 @@ button.rules-chip > span[aria-hidden] { font-weight: 700; }
 .with-tip > :disabled { pointer-events: none; } /* or browsers don't say that the mouse is over it */
 .tip-pop.wide { width: min(calc(480px * var(--page, 1)), calc(100vw - 16px)); }
 .tip-rule h3 { margin: 0 0 2px; font-size: calc(20px * var(--page, 1)); color: var(--crimson-dark); }
+.tip-rule p { margin: 0; font-size: calc(18px * var(--page, 1)); line-height: 1.3; }
 .tip-rule ul { margin: 0; padding-left: 20px; display: grid; gap: 3px; font-size: calc(17px * var(--page, 1)); line-height: 1.35; }
 
 /* ---- difficulty (story mode) ---- */

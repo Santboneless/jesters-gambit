@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {
   ACHIEVEMENTS, BOSSES, BOSS_ID, YOU_ID, achieved, applyAction, applyExtremeAction, bossAt, bossById, battleDuel, battlePlayers, battleStars, battleState, catchUp, chooseBotMove, chooseExtremeBotMove, createBattle, createConfig, createExtremeConfig,
   createExtremeGame, createGame, createRng, createRoadFight, currentPlayerId, everHad, extremeCurrentPlayer, gameOf, getExtremeView, getPlayerView, isHidden, noStats, nothingYet, proven, readAchieved, roadBattle, roadBoss, scoreForRound, wayTo, witness,
-  KEEPSAKES, KEEPSAKE_IDS, HONOUR_GROUPS, FOUND, MAGIC_WORD, find,
+  KEEPSAKES, KEEPSAKE_IDS, HONOUR_GROUPS, FOUND, MAGIC_WORD, find, WHERE,
 } from '../src/index.ts';
-import type { Achieved, AchievementId, BossId, Card, CompletedTrick, Difficulty, ExtremeState, FoundId, GameState, KeepsakeId, Modifiers, Past, RoadRound, RoundResult, Seen, Suit } from '../src/index.ts';
+import type { Achieved, AchievementId, BossId, Card, CompletedTrick, Difficulty, ExtremeState, FoundId, GameState, KeepsakeId, Modifiers, Past, RoadRound, RoundResult, Seen, Suit, Where } from '../src/index.ts';
 import { jes, num, players, wiz } from './helpers.ts';
 
 const past = (more: Partial<Past> = {}): Past => ({ stats: noStats(), story: {}, streak: { now: 0, best: 0 }, days: [], ...more });
@@ -410,8 +410,66 @@ describe('achievements (D-131)', () => {
     assert.equal(list.filter((x) => x.hint).length, 12);
   });
 
+  /** The same table, as it would be in another mode: with a battle, without the bots' strength, against people. */
+  function as(where: Where, { table, before, kept }: Look): Look {
+    const { bots, ...plain } = table;
+    const battle = (run?: NonNullable<Seen['battle']>['run']): Seen => ({ ...table, against: 'bosses', battle: { boss: 'goblin', level: 'easy', stars: 1, fight: { you: 50, blows: [] }, ...(run ? { run } : {}) } });
+    const there: Seen = where === 'story' ? battle() : where === 'road' ? battle({ beaten: 1, life: 50, kit: [], rests: 0, road: 'medium' }) : where === 'online' ? { ...table, against: 'people' } : where === 'free' ? table : plain;
+    return { table: there, ...(before ? { before } : {}), ...(kept ? { kept } : {}) };
+  }
+  /** The table would count, but there is none like it: four players, never more than two odd rules, 7 cards in a week (apps/web/test/honours.test.ts looks at all of them). */
+  const NEVER: Partial<Record<Where, readonly AchievementId[]>> = { daily: ['crowd', 'bets', 'mix', 'modes'], weekly: ['crowd', 'mix', 'zero'] };
+
+  test('where each of them can be had is what the tables really give (D-208)', () => {
+    const got = (id: keyof typeof CASES, where: Where) => achieved(at(as(where, CASES[id].earns))).includes(id);
+    for (const x of ACHIEVEMENTS) {
+      const where: readonly Where[] = x.where;
+      assert.deepEqual(where, (Object.keys(WHERE) as Where[]).filter((w) => where.includes(w)), `${x.id}: once each, in their order`);
+      if (x.group === 'eggs') assert.deepEqual(where, [], x.id);
+      else if (x.group === 'story' || x.group === 'road') {
+        assert.deepEqual(where, [x.group], x.id);
+        const { battle } = CASES[x.id].earns.table;
+        assert.equal(battle && !battle.run, x.group === 'story', x.id);
+      } else if (x.id === 'sealed') assert.deepEqual(where, ['online', 'sealed']);
+      else {
+        for (const w of ['story', 'free', 'road', 'daily', 'weekly', 'online'] as const) {
+          assert.equal(where.includes(w), got(x.id, w) && !NEVER[w]?.includes(x.id), `${x.id} in ${WHERE[w]}`);
+        }
+      }
+    }
+  });
+
+  test('Sealed Fate brings four of them, whatever happens at the table (D-208)', () => {
+    const there = ACHIEVEMENTS.filter((x) => (x.where as readonly Where[]).includes('sealed')).map((x) => x.id);
+    assert.deepEqual(there, ['start', 'win', 'modes', 'sealed']);
+    const rng = createRng(11);
+    let a: Achieved = { ...nothingYet(), modes: MODES_BUT_ONE.modes.filter((m) => m !== 'extreme').concat('doubleEdge') };
+    for (let g = 0; g < 40; g++) {
+      let s = createExtremeGame({ players: players(3), config: createExtremeConfig(3), seed: g });
+      while (s.phase !== 'gameOver') {
+        const who = extremeCurrentPlayer(s);
+        const r = applyExtremeAction(s, who ? { ...chooseExtremeBotMove(getExtremeView(s, who), rng)!, playerId: who } : { type: 'startNextRound' });
+        assert.ok(r.ok);
+        s = r.state;
+        a = witness(a, { ...seen(s), id: `s${g}` }, past());
+      }
+    }
+    assert.deepEqual(achieved(a), there);
+  });
+
+  test('what is said about one says what to do, not where it counts (D-208)', () => {
+    const list: readonly { id: string; how: string; hint?: string; when?: string }[] = ACHIEVEMENTS;
+    for (const x of list) {
+      for (const t of [x.how, x.hint ?? '']) assert.doesNotMatch(t, /\bnot in\b|\bbut Sealed\b|any game|alone\b|by yourself|for yourself|does ?n.t count/i, x.id);
+      if (x.when) assert.match(x.when, /^[A-Z].{5,60}\.$/, x.id);
+    }
+  });
+
   test('all of them without anybody else and on any day: none asks for a friend, a connection, the daily deal or the week (D-199)', () => {
-    for (const x of ACHIEVEMENTS) assert.doesNotMatch(`${x.name} ${x.how}`, /online|friend|people|daily|week|day/i, x.id);
+    for (const x of ACHIEVEMENTS) {
+      assert.doesNotMatch(`${x.name} ${x.how}`, /online|friend|people|daily|week|day/i, x.id);
+      assert.ok(x.group === 'eggs' || (['story', 'free', 'road', 'sealed'] as const).some((w) => (x.where as readonly Where[]).includes(w)), x.id);
+    }
     // Five groups, each in one piece.
     assert.deepEqual([...new Set(ACHIEVEMENTS.map((x) => x.group))], Object.keys(HONOUR_GROUPS));
     assert.equal(ACHIEVEMENTS.filter((x, i, all) => x.group !== all[i - 1]?.group).length, 5);
