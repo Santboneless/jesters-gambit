@@ -10,8 +10,8 @@ using System.Text.Json;
 
 namespace JestersGambit.Engine;
 
-/// <summary>`Group`: on their page they stand in four. `How`: what it takes; {boss} is the boss's name, which goes with the theme. `Hint`: hidden until you have it, and this is all that is said before. `Boss`: it is about this one of the story.</summary>
-public sealed record Achievement(string Id, string Group, string Name, string How, string? Hint, string? Boss);
+/// <summary>`Group`: on their page they stand in five. `How`: what to do; {boss} is the boss's name, which goes with the theme. `Hint`: hidden until you have it, and this is all that is said before. `Boss`: it is about this one of the story. `Where`: the ways to play that bring it (D-208), none if it is found on a page; `When`: what the table has to be like for it.</summary>
+public sealed record Achievement(string Id, string Group, string Name, string How, string? Hint, string? Boss, string[] Where, string? When);
 /// <summary>A card back, a tablecloth, a coin, a frame or a title, and the achievement or the beaten boss that earns it (coverlist.ts, D-133, D-200). `Was`: one that is no longer on the list; whoever has it keeps what it had opened.</summary>
 public sealed record Earnable(string Kind, string Id, string Name, string? Achievement, string? Boss, string? Was);
 /// <summary>An easter egg (eggs.ts, D-195): who comes out, after how many taps (0: a word brings it), and what they say, one after the other.</summary>
@@ -54,8 +54,10 @@ public sealed class Achieved {
     // ---- the list -------------------------------------------------------------------------------------
     /// <summary>In the order they are shown.</summary>
     public static readonly Achievement[] All;
-    /// <summary>The four parts of their page, by name.</summary>
+    /// <summary>The five parts of their page, by name.</summary>
     public static readonly (string Id, string Name)[] Groups;
+    /// <summary>The ways to play, by the names of the menus.</summary>
+    public static readonly IReadOnlyDictionary<string, string> Places;
     /// <summary>The additional modes, by name.</summary>
     public static readonly (string Id, string Name)[] ExtraModes;
     public static readonly Earnable[] Covers;
@@ -66,7 +68,8 @@ public sealed class Achieved {
         using var s = typeof(Achieved).Assembly.GetManifestResourceStream("honours.json")!;
         using var doc = JsonDocument.Parse(s);
         static string? Text(JsonElement e, string name) => e.TryGetProperty(name, out var v) ? v.GetString() : null;
-        All = [.. doc.RootElement.GetProperty("achievements").EnumerateArray().Select(a => new Achievement(Text(a, "id")!, Text(a, "group")!, Text(a, "name")!, Text(a, "how")!, Text(a, "hint"), Text(a, "boss")))];
+        All = [.. doc.RootElement.GetProperty("achievements").EnumerateArray().Select(a => new Achievement(Text(a, "id")!, Text(a, "group")!, Text(a, "name")!, Text(a, "how")!, Text(a, "hint"), Text(a, "boss"), [.. a.GetProperty("where").EnumerateArray().Select(w => w.GetString()!)], Text(a, "when")))];
+        Places = doc.RootElement.GetProperty("where").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!);
         Groups = [.. doc.RootElement.GetProperty("groups").EnumerateObject().Select(m => (m.Name, m.Value.GetString()!))];
         ExtraModes = [.. doc.RootElement.GetProperty("modes").EnumerateObject().Select(m => (m.Name, m.Value.GetString()!))];
         Covers = [.. doc.RootElement.GetProperty("covers").EnumerateArray().Select(c => new Earnable(Text(c, "kind")!, Text(c, "id")!, Text(c, "name")!, Text(c.GetProperty("by"), "achievement"), Text(c.GetProperty("by"), "boss"), Text(c, "was")))];

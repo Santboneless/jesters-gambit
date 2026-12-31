@@ -59,9 +59,10 @@ public static class KeptGames {
         var (name, now) = (NameOf(origin), origin.Stands(k.State));
         return $"{name} ({origin.Level}), round {k.State.Round}. Life: you {now.YourLife}, {name} {now.BossLife}";
     }
-    /// <summary>For the Solo page.</summary>
-    public static string? FreeNote(App app) => Free(app) is { } k ? $"Your game is waiting: round {k.State.Round} of {k.State.Config.Rounds}" : null;
-    public static string? StoryNote(App app) => Battle(app) is { } k ? $"Your battle is waiting: {NameOf((StoryBattle)k.From)}, round {k.State.Round}" : null;
+    /// <summary>For the home page and the one of free play.</summary>
+    public static string? FreeNote(App app) => Free(app) is { } k ? $"Your game waits: round {k.State.Round} of {k.State.Config.Rounds}" : null;
+    public static string? SealedNote(App app) => Sealed(app) is { } k ? $"Your game waits: round {k.State.Round} of {k.State.Config.Rounds}" : null;
+    public static string? StoryNote(App app) => Battle(app) is { } k ? $"Your battle waits: {NameOf((StoryBattle)k.From)}, round {k.State.Round}" : null;
 
     // ---- on the pages ---------------------------------------------------------------------------------
     /// <summary>The game that waits, on the page where another one would be set up, with the button to go on with it. Is there one?</summary>

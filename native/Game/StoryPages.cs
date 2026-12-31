@@ -9,7 +9,7 @@ public sealed class Story : Page {
     static readonly Dictionary<string, Suit> suits = new() { ["goblin"] = Suit.Clubs, ["witch"] = Suit.Clubs, ["crusader"] = Suit.Diamonds, ["basilisk"] = Suit.Clubs, ["hydra"] = Suit.Spades, ["sphinx"] = Suit.Diamonds, ["dragon"] = Suit.Hearts, ["lich"] = Suit.Spades,
         ["queen"] = Suit.Hearts, ["golem"] = Suit.Diamonds, ["kraken"] = Suit.Spades, ["giant"] = Suit.Clubs, ["siren"] = Suit.Hearts, ["demon"] = Suit.Hearts, ["king"] = Suit.Diamonds };
     public static Card CardOf(Boss b) => b.Card == "wizard" ? Card.Wizard(1) : b.Card == "jester" ? Card.Jester(1) : Card.Number(suits.GetValueOrDefault(b.Id, Suit.Hearts), int.Parse(b.Card));
-    /// <summary>For the solo page: how far the story is, who comes next, and three faces for the picture.</summary>
+    /// <summary>For the home page: how far the story is, who comes next, and three faces for the picture.</summary>
     public static (int Beaten, Boss[] List, Boss? Next, Boss[] Faces) SoFar(Save s) {
         var way = s.Way;
         Boss[] list = [.. way.Listed.Select(Theme.Dress)];
@@ -45,7 +45,7 @@ public sealed class Story : Page {
         bool whole = list.Length > Journey.Stops.Length;
         var next = way.Next() is { } n ? Theme.Dress(n) : null;
         float right = X + Full;
-        float w = D.Text("Story mode", X, Top + 22, 40, Ink);
+        float at0 = Back(() => App.Go(new Home(App))), w = at0 - X + D.Text("Story mode", at0, Top + 22, 40, Ink);
         var tag = $"{list.Count(b => way.Of[b.Id].Stars.GetValueOrDefault(level) > 0)} of {list.Length} beaten on {level}";
         D.Sheet(new(X + w + 14, Top + 9, D.Width(tag, 18) + 20, 29), Light, 2, 0);
         D.Text(tag, X + w + 24, Top + 23, 18, Ink);
@@ -97,10 +97,9 @@ public sealed class Story : Page {
             if (hit) { if (boss.Secret && Waits) Then = () => { Told(); Entrance.Choose(App, boss); }; else Then = () => { Told(); Entrance.Choose(App, boss, card); }; }
         }
 
-        // Below it: the way back, and what there is to read and to watch.
+        // Below it: what there is to read and to watch.
         void Again() => App.Go(new Story(App));
-        Back(() => App.Go(new Solo(App)));
-        float at = X + 98;
+        float at = X;
         if (what != "begin") { float tw = Ui.Wide("The tale so far", 17); Press("tale", new(at, Bottom - 44, tw, 44), "The tale so far", () => { Told(); App.Go(new TaleBook(App)); }, Desktop.Look.Paper, 17); at += tw + 10; }
         float lesson = Ui.Wide("Play the lesson", 17);
         Press("learn", new(at, Bottom - 44, lesson, 44), "Play the lesson", () => Tutor.Start(App, Lessons.Battle.Id, Again), Desktop.Look.Paper, 17);
@@ -181,8 +180,8 @@ public sealed class TaleBook(App app) : Page(app) {
     float pos, want, tall;
     protected override float Full => 760;
     protected override void Inside() {
-        D.Text("The tale so far", X, Top + 14, 40, Ink);
-        var view = new Box(X, Top + 50, Full, Bottom - 58 - (Top + 50));
+        D.Text("The tale so far", Back(() => App.Go(new Story(App))), Top + 22, 40, Ink);
+        var view = new Box(X, Top + 62, Full, Bottom - (Top + 62));
         float far = Math.Max(0, tall - view.H);
         // The arrows scroll as long as there is more to see.
         if (want < far - 1 && Ui.Pressed(Key.Down)) want += 90;
@@ -211,7 +210,6 @@ public sealed class TaleBook(App app) : Page(app) {
         tall = y - (view.Y - pos);
         D.Unclip();
         if (far > 0 && Ui.Scrollbar("scroll", new(view.R - 14, view.Y, 14, view.H), pos, view.H, tall, false) is { } to) want = pos = to;
-        Back(() => App.Go(new Story(App)));
         Ui.First("back");
     }
 }

@@ -42,8 +42,9 @@ public sealed class Watch : ICoach<Table, Move>, ICoach<SealedTable, SealedMove>
     /// <summary>`close`: back to where it was opened. `leads`: the buttons at its end may lead to the game itself. `mine`: you are the hand.</summary>
     public static void Open(App app, string id, Action close, bool leads = false, bool mine = false) => (On = new(app, Showcases.ById(id), close, leads ? () => Play(app, id) : null, mine)).Go(0, first: true);
 
-    /// <summary>To the game that was shown.</summary>
-    static void Play(App app, string id) {
+    /// <summary>To the game that was shown. `alone`: with this mode and no other.</summary>
+    public static void Play(App app, string id, bool alone = false) {
+        if (alone) { app.Options.Mods = 0; if (id != "big") app.Options.Players = 4; }
         switch (id) {
             case "round": First(app); return;
             case "story": app.Go(new Story(app)); return;

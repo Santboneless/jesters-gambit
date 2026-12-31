@@ -236,12 +236,11 @@ public sealed class OnlineHome : OnlinePage {
     public OnlineHome(App app) : base(app) { name = app.Save.Name == "You" ? "" : app.Save.Name; } // that is nobody's name among friends
 
     protected override void Inside() {
-        Head("Online", "With friends at one table, whether they play in the browser or in this program.");
+        Head("Online", "With friends at one table, whether they play in the browser or in this program.", Net.Exit);
         if (Net.Returning) {
             D.Text(Net.Open ? "Back to your seat…" : "Your seat is kept. Waiting for the server…", D.W / 2, D.H / 2 - 40, 26, Ink, .5f);
             Press("give", Box.Mid(D.W / 2, D.H / 2 + 20, 260, 44), "Give up this seat", () => Net.MoveTo(Net.Server!, null), Desktop.Look.Paper);
             Ui.First("back");
-            Back(Net.Exit);
             return;
         }
         float y = Top + 92;
@@ -288,8 +287,7 @@ public sealed class OnlineHome : OnlinePage {
         D.Para(note, X, y + 80, Wide, 18, Muted, 1.15f);
         Wrong(Bottom - 66);
         Ui.First(!named ? "name" : Net.Server is null ? "link" : "create", atOnce: false);
-        Back(Net.Exit);
-        Press("guide", new(X + 98, Bottom - 44, 150, 44), "How to play", () => App.Go(new Guide(App, Net.Show)));
+        Press("guide", new(X, Bottom - 44, 150, 44), "How to play", () => App.Go(new Guide(App, Net.Show)));
     }
     void Go(Func<string, byte[]> wish) { App.Save.Name = name; Net.Send(wish(name.Trim())); }
 }
@@ -330,8 +328,8 @@ public sealed class Lobby : OnlinePage {
         if (Net.Room is not { } room || Net.Mine is not { } me) return;
         Look(room);
         bool host = me.Host;
-        float w = D.Text("Room", X, Top + 22, 40, Ink);
-        D.Text(room.Code, X + w + 14, Top + 22, 40, Crimson, gap: 4);
+        float at0 = Back(() => leaving = true, "Leave room"), w = D.Text("Room", at0, Top + 22, 40, Ink);
+        D.Text(room.Code, at0 + w + 14, Top + 22, 40, Crimson, gap: 4);
         string invite = Net.Invite, label = Ui.Now - copiedAt > 2000 ? "Copy invite link" : copied ? "Copied!" : "It could not be copied";
         D.Text(D.Cut(invite, Wide, 20), X, Top + 62, 20, Muted);
         if (Ui.Button("copy", new(X + Wide - 230, Top, 230, 44), label)) (copied, copiedAt) = (App.Copy(invite), Ui.Now);
@@ -384,7 +382,6 @@ public sealed class Lobby : OnlinePage {
             at += 314;
         }
         Press("guide", new(at, Bottom - 44, 150, 44), "How to play", () => App.Go(new Guide(App, Net.Show)));
-        if (Ui.Button("leave", new(at + 164, Bottom - 44, 150, 44), "Leave room", Desktop.Look.Paper) || Ui.Pressed(Key.Esc)) leaving = true;
         Ui.First(!me.Ready ? "ready" : host ? "start" : "copy", atOnce: false);
         if (more) more = sheet.Show();
         if (removing is { } gone && (!host || room.Players.All(p => p.Id != gone.Id))) removing = null; // they have left by themselves

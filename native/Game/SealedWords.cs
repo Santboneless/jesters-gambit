@@ -432,7 +432,7 @@ public sealed class SealedSetup(App app) : Page(app) {
 
     protected override void Inside() {
         var cfg = SealedConfig.For(bots + 1, low ? SealedConfig.Low : SealedConfig.Standard);
-        Head("Sealed Fate", "A game of its own: seals instead of bids, and the fewest points win.");
+        Head("Sealed Fate", "A game of its own: seals instead of bids, and the fewest points win.", () => App.Go(new FreeGames(App)));
         float y = Top + 88, right = X + 424;
         D.Text("Your name", X, y + 10, 20, Ink);
         Ui.Input("name", new(X, y + 24, 408, 43), ref name, Save.NameMax);
@@ -466,8 +466,6 @@ public sealed class SealedSetup(App app) : Page(app) {
         float lesson = Ui.Wide("Play the lesson", 18);
         Press("lesson", new(X + Wide - lesson, Top, lesson, 40), "Play the lesson", () => SealedTutor.Start(App, SealedLessons.All[0], Here), Desktop.Look.Paper, 18);
         Watch.Offer(App, Chapter, X + Wide - lesson - 10, Top + 20, Here, label: "Watch an example", high: 40);
-        Press("back", new(X + w + 174, Bottom - 44, 84, 44), "Back", App.Home);
-        if (Ui.Pressed(Key.Esc)) Then = App.Home;
         if (!waits) Ui.First("start");
     }
     void Start() {

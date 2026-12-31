@@ -29,6 +29,7 @@ function load(file, names, { first, done = [], look = 'medieval' } = {}) {
   };
   const read = (p) => {
     if (p === './art/Pixel.tsx') return module_({ SUIT_NAME: constant('art/Pixel.tsx', 'SUIT_NAME'), suitVars: (suit) => ({ suit }) });
+    if (p === './pagehead.tsx') return module_(run('pagehead.tsx', ['PageHead'], () => module_({})));
     if (p === './art/PixelCard.tsx') return module_({ SPECIAL_LETTERS: constant('art/PixelCard.tsx', 'SPECIAL_LETTERS') });
     return known[p] && p !== '@wizard/game-engine' ? module_(known[p]) : known[p] ?? module_({});
   };

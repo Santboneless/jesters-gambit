@@ -1,5 +1,5 @@
 // The weekly challenge (D-137, daily.tsx) on the screen: a daily deal (DailyDeal.cs) with the odd rules of its week, which are
-// explained before the first cards, and its panel on the solo page. How a week comes from its Monday: Engine/Weekly.cs.
+// explained on a page before the first cards (WeeklyStart). How a week comes from its Monday: Engine/Weekly.cs.
 namespace JestersGambit.Desktop;
 using Engine;
 using static Draw;
@@ -16,7 +16,6 @@ public sealed class WeeklyChallenge : DailyDeal {
     WeeklyChallenge(App app, Daily daily, bool counts) : base(app, daily, counts) {
         mix = Weekly.MixOf(daily.Date);
         extra = [.. mix.Extra.Select(e => new Tip(e.Title, e.Points))];
-        reading = counts && daily.Moves.Length == 0;
     }
 
     /// <summary>The week's game as it was left; a finished one shows its result again.</summary>
@@ -26,10 +25,10 @@ public sealed class WeeklyChallenge : DailyDeal {
         var saved = weeks.GetValueOrDefault(week);
         var d = Weekly.Resume(week, app.Save.Name, saved);
         // Has a result, but its moves can't be read any more: nothing to score a second time.
-        if (saved?.Result is not null && d.Game.Phase != Phase.GameOver) ForFun(app, week); else Show(app, d, true);
+        if (saved?.Result is not null && d.Game.Phase != Phase.GameOver) ForFun(app, week); else if (d.Moves.Length == 0) app.Go(new WeeklyStart(app, d)); else Show(app, d, true);
     }
     static void ForFun(App app, string week) => Show(app, Weekly.New(week, app.Save.Name), false);
-    static void Show(App app, Daily d, bool counts) {
+    internal static void Show(App app, Daily d, bool counts) {
         var deal = new WeeklyChallenge(app, d, counts);
         app.Go(new Table(app, d.Game, _ => (Daily.Level, null), $"Weekly challenge, {Weekly.Label(d.Date)}{(counts ? "" : ", without a score")}", deal.Again) { Deal = deal });
     }
@@ -42,40 +41,6 @@ public sealed class WeeklyChallenge : DailyDeal {
         counts ? "This game counts, once. If you leave, it goes on where you left it." : "This game doesn't count: you have your result for this week.");
     public override Tip[] Tips => [About, .. extra];
     public override Badge[] Badges => [new(counts ? "Weekly" : "No score", [About]), .. extra.Select(e => new Badge(e.Title, [e]))];
-
-    /// <summary>The odd rules of the week, before your first move.</summary>
-    bool reading;
-    public override bool Reading => reading;
-    public override void Read(Game g) {
-        var (d, ui) = (app.Draw, app.Ui);
-        using var _ = ui.Layer();
-        Tip[] tips = [.. extra, .. Words.Badges(new View(g, Array.FindIndex(g.Players, p => p.Id == Battle.You))).SelectMany(b => b.Tips)];
-        var about = $"The same cards and bots for everybody from {Weekly.Label(daily.Date)}, and rules that are a little odd. It counts once. If you leave, it goes on where you left it.";
-        const float wide = 600, text = wide - 60, size = 18, line = 1.25f;
-        float Tall(Tip t) => 30 + t.Points.Sum(p => d.Height(Theme.Say(p), size, text - 44, line) + 4) + 16;
-        float head = d.Height(about, size, text, line) + 14;
-        var f = new Flow();
-        foreach (var show in Shows(mix)) {
-            var label = $"Watch: {Theme.Say(Guide.Mode(show).Name)}";
-            float w = Watch.Wide(d, label, 17);
-            f.Add(w, 38, (x, y1) => { if (Watch.Button(app, $"watch:{show}", new(x, y1, w, 34), label, size: 17)) app.Then(() => Watch.Open(app, show, app.Here())); });
-        }
-        float watch = f.Size(text).H;
-        var b = ui.Panel(wide, 98 + head + tips.Sum(t => Tall(t) + 8) + watch + 58, "Weekly challenge");
-        d.Para(about, b.X, b.Y, b.W, size, Ink, line);
-        float y = b.Y + head;
-        foreach (var t in tips) {
-            var box = new Box(b.X, y, b.W, Tall(t));
-            d.Sheet(box, Light, 2, 0);
-            d.Text(Theme.Say(t.Title), box.X + 14, y + 20, 21, Crimson);
-            float at = y + 36;
-            foreach (var p in t.Points) { d.Fill(box.X + 17, at + 8, 5, 5, Ink); at += d.Para(Theme.Say(p), box.X + 32, at, text - 44, size, Ink, line) + 4; }
-            y += box.H + 8;
-        }
-        f.Draw(b.Cx, y + 2, text);
-        if (ui.Button("read", Box.Mid(b.Cx, b.B - 18, 190, 48), "Let's play", Desktop.Look.Gold, size: 22) || ui.Shut()) reading = false;
-        ui.First("read");
-    }
 
     // ---- the result -----------------------------------------------------------------------------------
     const float line = 23, sheet = 4 * line + 14;
@@ -103,7 +68,7 @@ public sealed class WeeklyChallenge : DailyDeal {
         }
         if (daily.Date != Weekly.MondayOf(app.Today())) press("today", "This week's challenge", () => Open(app), true, 0);
         press("again", "Play again without a score", Again, false, 0);
-        press("home", "Back to Solo", app.Home, false, 0);
+        press("home", "Main menu", app.Home, false, 0);
     }
     /// <summary>A bid that came true, or not: told apart by the sign as well, not only by green and red.</summary>
     void Mark(Box b, bool good) {
@@ -113,24 +78,33 @@ public sealed class WeeklyChallenge : DailyDeal {
     }
 }
 
-/// <summary>On the solo page: this week's odd rules, or this week's result. In a narrow box the button stands below the words.</summary>
-public sealed class WeeklyPanel(App app) {
-    string? today;
-    string week = "";
-    SavedDay? saved;
-    bool any;
-    /// <summary>Was its button pressed?</summary>
-    public bool Show(Box b) {
-        var now = app.Today();
-        // Read again only when midnight comes while this page is open.
-        if (now != today) {
-            var weeks = WeeklyChallenge.Load(app);
-            (today, week, any) = (now, Weekly.WeekToPlay(weeks, now), weeks.Count > 0);
-            saved = weeks.GetValueOrDefault(week);
+/// <summary>Before the week's game: what is odd about it.</summary>
+public sealed class WeeklyStart(App app, Daily daily) : Page(app) {
+    protected override void Inside() {
+        var mix = Weekly.MixOf(daily.Date);
+        Head("Weekly challenge", $"The same cards and bots for everybody from {Weekly.Label(daily.Date)}, and rules that are a little odd. It counts once. If you leave, it goes on where you left it.", App.Home);
+        var g = daily.Game;
+        Tip[] tips = [.. mix.Extra.Select(e => new Tip(e.Title, e.Points)), .. Words.Badges(new View(g, Array.FindIndex(g.Players, p => p.Id == Battle.You))).SelectMany(b => b.Tips)];
+        const float line = 1.25f, text = Wide - 60;
+        float Tall(Tip t, float size) => 44 + t.Points.Sum(p => D.Height(Theme.Say(p), size, text, line) + 6) + 14;
+        float y = Top + 112, size = 21;
+        while (size > 15 && y + tips.Sum(t => Tall(t, size) + 14) > Bottom - 58) size -= .5f;
+        foreach (var t in tips) {
+            var box = new Box(X, y, Wide, Tall(t, size));
+            D.Sheet(box, Light);
+            D.Text(Theme.Say(t.Title), box.X + 19, y + 26, 25, Crimson);
+            float at = y + 48;
+            foreach (var p in t.Points) { D.Fill(box.X + 22, at + size * .5f, 6, 6, Ink); at += D.Para(Theme.Say(p), box.X + 41, at, text, size, Ink, line) + 6; }
+            y += box.H + 14;
         }
-        var result = saved?.Result;
-        var label = result is { } r ? $"Week: {r.ToString().Split(", ")[0]}" : saved?.Moves.Length > 0 ? "Go on playing" : "Play this week's";
-        var mix = $"{(week == Weekly.MondayOf(now) ? "This week" : "Last week, still open")}: {Theme.Say(Weekly.MixOf(week).Title)}.";
-        return Solo.Small(app, b, "Weekly challenge", any ? null : "New", $"{(result is null ? "Odd rules, and only one try." : "Played! Other rules on Monday.")} {mix}", "weekly", label, result is null ? Desktop.Look.Gold : Desktop.Look.Wood, WeeklyChallenge.Shows(Weekly.MixOf(week)).FirstOrDefault());
+        Press("read", new(X, Bottom - 44, 170, 44), "Let's play", () => WeeklyChallenge.Show(App, daily, true), Desktop.Look.Gold, 22);
+        float left = X + 184;
+        foreach (var show in WeeklyChallenge.Shows(mix)) {
+            var label = $"Watch: {Theme.Say(Guide.Mode(show).Name)}";
+            float w = Watch.Wide(D, label, 19);
+            if (Watch.Button(App, $"watch:{show}", new(left, Bottom - 44, w, 44), label, size: 19)) Then = () => Watch.Open(App, show, () => App.Go(new WeeklyStart(App, daily)));
+            left += w + 14;
+        }
+        Ui.First("read");
     }
 }
