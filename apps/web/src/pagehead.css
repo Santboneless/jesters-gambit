@@ -1,0 +1,26 @@
+/* The head of every page (pagehead.tsx, D-207): Back at the top left, the name beside it. It stays at the top while the page scrolls. */
+.page-head {
+  position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: 6px var(--sp-4);
+  margin: 0 -8px; padding: 6px 8px 10px; background: var(--paper) var(--tex-speckle) 0 0 / 192px 192px; border-bottom: 3px solid var(--edge);
+}
+.page-head > .back { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 3px 15px 5px 11px; font-size: 19px; }
+.page-head > .back > svg { width: 18px; height: 18px; flex: none; fill: currentColor; }
+.setup .page-head > h1 { flex: 0 1 auto; min-width: 0; font-size: 34px; line-height: 1.05; text-wrap: balance; }
+.head-more { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--sp-4); }
+.head-more > p { margin: 0; }
+/* What the page is, in a line or two below its head. */
+.page-lead { margin: 0; color: var(--muted); }
+/* Whatever gets the focus, or is jumped to, stands clear of it. */
+html:has(.page-head) { scroll-padding-top: 76px; }
+
+@media (max-width: 1099px) { .page-head { padding-right: 46px; } } /* the speaker lies in this corner */
+@media (max-width: 640px) {
+  .page-head { gap: 4px 10px; padding-block: 4px 8px; }
+  .page-head > .back { min-height: 44px; padding-inline: 8px 11px; gap: 6px; font-size: 18px; }
+  .setup .page-head > h1 { font-size: 26px; }
+}
+@media (min-aspect-ratio: 13/10) and (max-height: 520px) {
+  .page-head { padding-block: 0 6px; }
+  .setup .page-head > h1 { font-size: 28px; }
+  html:has(.page-head) { scroll-padding-top: 62px; }
+}
