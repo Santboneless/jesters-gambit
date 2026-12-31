@@ -12,6 +12,8 @@ pixel grids (one character per pixel) defined in Python and exported to the web 
 | `clockwork_machines.py`, `clockwork_powers.py` and their `_scenes.py` | Its high cards 14 to 30 (17, 18, 21, 25 are in `clockwork.py`) |
 | `clockwork_skin.py` | Its table, page, chimneys and cogs: writes `skin.ts` and `textures.css` in `apps/web/src/themes/clockwork/` |
 | `export_cards.py` | Writes `apps/web/src/art/cards.ts` (characters and scenes); with a theme's name its `themes/<theme>/cards.ts` |
+| `places_kit.py`, `places.py` | The pictures of the story book (136×96, D-205), a back and a front layer with the boss between them. `places.py`: the Old Kingdom's 26, with tools of their own (`grade` for skies, `light`, `leafage`, `grass`, `card`, `candle`, `carved` for a character in stone). Every picture has a palette (`ramp`), one light and one mood; a boss stands before something of another colour than itself. Look: `python3 tools/pixel-art/places_kit.py out.png goblin,by 5` |
+| `export_places.py` | Writes `apps/web/src/art/places.ts`; then `node native/tools/bake.mjs` |
 | `kit32.py` | The older, simpler kit, still used by `scenery32.py` |
 | `scenery32.py` | Suit icons (18×18), card-back emblem, score shield and digits, bot and dealer badges, castle tower |
 | `kit.mjs` | The shapes and materials of `kit32.py` in JavaScript, for the files that end in `.mjs`: they run without installing anything |
@@ -32,6 +34,7 @@ Needs Python with `numpy`, `scipy` and `Pillow`. After changing a drawing, run:
 python3 tools/pixel-art/export_cards.py  # characters and scenes
 python3 tools/pixel-art/export_cards.py clockwork   # the same for the steampunk theme
 python3 tools/pixel-art/clockwork_skin.py           # its table, page and chimneys
+python3 tools/pixel-art/export_places.py # the pictures of the story book
 python3 tools/pixel-art/export_ts.py     # icons, shields, castle
 python3 tools/pixel-art/textures.py   # only if you changed textures
 ```

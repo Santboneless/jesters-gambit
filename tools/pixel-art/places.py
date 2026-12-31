@@ -120,6 +120,8 @@ def _(s, f):  # the kingdom at dusk: the castle before the sun, the dragon's mou
     s.hills(56, 'dusk', 2, 3, .09, 1); s.hills(61, 'crag', 2, 2, .13, 3)
     m = po((78, 80), (90, 52), (99, 34), (105, 20), (109, 17), (115, 17), (120, 26), (130, 48), (146, 84)); s.p(m, 'crag', d=5, b=-.7)
     s.f(m & po((78, 80), (90, 52), (99, 34), (105, 20), (109, 17), (107, 30), (111, 40), (103, 52), (107, 66), (98, 84)), 'crag', 3); s.f(m & po((90, 60), (99, 40), (104, 28), (101, 46), (96, 60), (92, 76)), 'crag', 4)
+    for x, y, w in ((84, 58, 12), (126, 50, 13)): k = po((x-w, 84), (x-w*.4, y+9), (x, y), (x+w*.5, y+11), (x+w, 84)); s.p(k, 'crag', d=3, b=-.8); s.f(k & po((x-w, 84), (x-w*.4, y+9), (x, y), (x+1, y+10), (x-3, y+18), (x-2, 84)), 'crag', 2 if x > 100 else 3)
+    for q in (((117, 24), (121, 36), (119, 46)), ((112, 42), (115, 54), (113, 64)), ((104, 30), (102, 42), (104, 54))): s.f(cv(1.2, *q), 'crag', 0 if q[0][0] > 105 else 2)
     s.f(el(112, 17.6, 4, 1.6), 'fire', 3)
     for q in (((111, 17), (109, 24), (112, 30)), ((114, 18), (117, 28), (115, 36))): s.f(cv(1.2, *q), 'fire', 2)
     for x, y, r in ((114, 12, 3.4), (118, 8, 4), (124, 5, 5), (132, 3, 6)): s.f(el(x, y, r, r*.7), 'dusk', 1); s.f(el(x-1, y+1, r*.6, r*.4), 'dusk', 2)
@@ -131,14 +133,13 @@ def _(s, f):  # the kingdom at dusk: the castle before the sun, the dragon's mou
         else: [s.f(re(i, y-2, i+1, y), 'crag', 1) for i in range(x-1, x+w+1, 2)]
     for x, y in ((41, 36), (41, 41), (30, 45), (54, 43), (36, 49), (49, 49)): s.f(re(x, y, x+2, y+3), 'fire', 3)
     s.f(re(41, 50, 46, 57) | el(43.5, 50, 2.5, 2), 'crag', 0); s.f(re(43, 51, 45, 57), 'fire', 2)
-    road = po((42.6, 57), (45, 57), (51, 61), (47, 66), (52, 70), (70, 75), (84, 82), (86, 96), (64, 96), (66, 85), (54, 77), (42, 71), (42, 65), (46, 61)); s.f(road, 'crag', 3); s.f(road & ~kit.nd.shift(road.astype(int), (0, 2), order=0).astype(bool), 'dusk', 3)
+    road = po((42.6, 57), (45, 57), (51, 61), (47, 66), (52, 70), (70, 75), (84, 82), (86, 96), (64, 96), (66, 85), (54, 77), (42, 71), (42, 65), (46, 61)); s.f(road, 'crag', 3); s.f(road & ~kit.nd.shift(road.astype(int), (0, 2), order=0).astype(bool), 'dusk', 3); [s.pine(x, y, h, 'moor', 0, 1) for x, y, h in ((74, 70, 11), (80, 72, 14), (87, 70, 12), (93, 74, 15), (100, 72, 11), (62, 63, 7), (66, 66, 8))]
     for x, y, w, h, r in ((4, 80, 13, 7, 'red'), (20, 77, 11, 6, 'fur'), (34, 82, 14, 7, 'red')): house(s, x, y, w, h, 'crag', r, b=-.3)
     bog = bl((88, 100), (92, 86), (104, 79), (122, 78), (140, 80), (140, 100)); s.p(bog, 'teal', d=2, b=-1.6, lo=0, hi=1); ripples(s, bog, 12, 'dusk', 2); ripples(s, bog, 7, 'dusk', 3, (2, 5))
     s.f(cv(3, (124, 90), (122, 72), (126, 60), w2=1.4) | cv(1.6, (123, 74), (116, 66), (117, 60), w2=.8) | cv(1.4, (125, 66), (131, 60), (131, 55), w2=.8) | cv(1.2, (118, 67), (112, 65), w2=.7), 'dusk', 0)
     for x in (104, 109): s.f(el(x, 87, 1.9, 1.5), 'gold', 4); s.f(re(x, 86, x+1, 89), 'ink', 0)
     s.f(re(101, 89, 113, 90), 'teal', 0); blades(s, 88, 98, 95, 13, 'moor', (0, 1, 2)); blades(s, 114, 136, 96, 11, 'moor', (0, 1, 1, 2)); [s.f(el(x, y, 1.3, 2.6), 'brown', 1) for x, y in ((92, 82), (118, 85), (131, 84))]
-    s.p(bl((-6, 100), (-4, 88), (12, 86), (34, 90), (58, 96), (60, 102)), 'moor', d=3, b=-.6); blades(s, 0, 40, 90, 5, 'moor', (1, 2, 3), 3)
-    for x, y in ((20, 90), (24, 91), (12, 89)): s.dots(((x, y),), 'dusk', 3)
+    s.p(bl((-6, 100), (-4, 88), (12, 86), (34, 90), (58, 96), (60, 102)), 'moor', d=3, b=-.9); grass(s, 0, 62, 94, 6, 'moor', 1)
 
 ramp('plaster', '#38222f', '#643b36', '#9c6044', '#d2925a', '#f6cb88')
 @place('world1', stand=None, air='dust', lights=((68, 24, 14),), cast=((3, 26, 98), (9, 110, 98, True)))
@@ -192,7 +193,7 @@ def _(s, f):  # a letter under every door; whoever brought them is just going ro
     s.f(cv(2, (5, 82), (4, 66), (9, 54), w2=1), 'brown', 0); leafage(s, 5, 60, 8, 12, 'autumn', 14, 3.4, -.6)
 
 ramp('night', '#14102a', '#241c43', '#3a2f63', '#5d518c', '#988ec0')
-@place('begin1', stand=None, air='dust', lights=((112, 32, 16),))
+@place('begin1', stand=None, air='dust', lights=((113, 35, 16),))
 def _(s, f):  # an empty card by candle light; the mirror shows its back, and the name on it
     s.f(re(0, 0, W, H), 'umber', 0); d = np.hypot(XX-112, (YY-36)*1.05)
     for r, t in ((86, 1), (52, 2), (25, 3)): s.f(d < r-7+14*DITHER, 'umber', t)
@@ -215,7 +216,7 @@ def _(s, f):  # an empty card by candle light; the mirror shows its back, and th
 
 ramp('dawn', '#4a4a78', '#8a6d94', '#d38f8f', '#f8c08d', '#fff0c2')
 ramp('field', '#2b2a3f', '#53443f', '#8d6a3e', '#c89a48', '#f1cf74')
-@place('begin2', stand=None, air='leaves', lights=((23, 42, 4),))
+@place('begin2', stand=None, air='leaves', lights=((123, 46, 5),))
 def _(s, f):  # leaving the village: the hills ahead, the windows close
     grade(s, T('dawn', 0, 1, 2, 3, 4), 0, 50); s.f(el(70, 42, 11), 'dawn', 4); s.f(el(70, 42, 7), 'white', 4); s.cloud(52, 16, 26, 'dawn', 3, 2); s.cloud(88, 24, 20, 'dawn', 4, 3); s.cloud(84, 9, 18, 'dawn', 2, 1)
     s.hills(43, 'dawn', 1, 4, .11, 2.4); s.hills(49, 'dawn', 0, 3, .15, .4); s.hills(55, 'field', 1, 2, .2, 1); s.f(re(0, 58, W, H), 'field', 2); s.hills(60, 'field', 2, 1, .2, 3)
@@ -235,6 +236,7 @@ def _(s, f):  # leaving the village: the hills ahead, the windows close
         else: s.f(re(x+w//2, y, x+w//2+1, y+h), 'ink', 0)
     shutter(4, 38, 14, 16); shutter(116, 38, 14, 16, 3); s.f(re(120, 44, 126, 49) & el(123, 47, 2.6), 'ink', 0); s.dots(((122, 46), (124, 46)), 'white', 4)
     shutter(35, 48, 7, 8); shutter(95, 48, 6, 8)
+    s.f(re(0, 60, 20, 63) | re(1, 63, 3, 92) | re(116, 60, 136, 63) | re(133, 63, 135, 92), 'brown', 0); s.f(re(0, 61, 20, 62) | re(116, 61, 136, 62), 'brown', 1)
     s.f(re(20, 52, 29, 86), 'ink', 0); s.p(re(21, 53, 28, 85), 'brown', d=1, b=-.3); s.f(re(26, 68, 27, 70), 'gold', 3)
     light(s, 123, 46, 9, 1, 1, on=('slate',))
     # you, small, with a long shadow
@@ -264,6 +266,7 @@ def _(s, f):  # the first milestone, a barrel, and coats that have changed their
     edge(f); grass(f, 0, 26, 93, 8, 'field', 2); grass(f, 102, 136, 93, 7, 'field', 2)
 
 ramp('chalk', '#4f3548', '#93685c', '#cd9d72', '#efcd98', '#fff0cc')
+ramp('lime', '#40455f', '#747d96', '#a8b0be', '#d3d7d9', '#f6f5ea')
 ramp('morn', '#6f86a6', '#9db3c0', '#c9d3cc', '#eee3c6', '#fff5dd')
 ramp('sprig', '#2a4438', '#4a7048', '#82a254', '#b9cd72', '#e9efae')
 def bloom(s, x, y, c, k=1):
@@ -275,13 +278,13 @@ def _(s, f):  # a pale morning in the quarry, and flowers for whoever sits there
     s.hills(36, 'morn', 0, 3, .12, 1)
     # steps cut into the rock, on both sides
     for x0, x1, y, b in ((-4, 62, 30, .3), (84, 140, 24, -.2), (-4, 50, 42, .5), (94, 140, 38, 0), (-4, 40, 55, .6), (104, 140, 53, .1)):
-        m = re(max(0, x0), y, min(W, x1), 74); s.p(m, 'chalk', d=2, b=b); s.f(m & (YY < y+2), 'chalk', 4); [s.f(re(x, y+3, x+1, y+14) & m, 'chalk', 1 if b < .4 else 2) for x in range(x0+9, x1, 11)]; speck(s, m & (YY > y+3), 14, 'chalk', 2 if b > 0 else 1, 3)
-    s.p(re(58, 40, 88, 74), 'chalk', d=2, b=-1.1); s.bricks(re(60, 44, 86, 74), 'chalk', 0, 8, 12)
+        m = re(max(0, x0), y, min(W, x1), 74); s.p(m, 'lime', d=2, b=b); s.f(m & (YY < y+2), 'lime', 4); [s.f(re(x, y+3, x+1, y+14) & m, 'lime', 1 if b < .4 else 2) for x in range(x0+9, x1, 11)]; speck(s, m & (YY > y+3), 14, 'lime', 2 if b > 0 else 1, 3)
+    s.p(re(58, 40, 88, 74), 'lime', d=2, b=-1.1); s.bricks(re(60, 44, 86, 74), 'lime', 0, 8, 12)
     # a wooden crane
-    s.f(cv(2.4, (24, 42), (36, 8)) | cv(2.4, (40, 42), (35, 8)) | cv(2, (28, 30), (39, 30)) | cv(2.4, (30, 12), (58, 5)), 'brown', 0); s.f(cv(1, (24, 42), (36, 8)) | cv(1, (30, 11.6), (58, 4.6)), 'brown', 2); s.f(re(56, 5, 57, 22), 'ink', 0); s.p(re(51, 22, 62, 30), 'chalk', d=1, b=.3); s.f(cv(.8, (51, 22), (56.5, 18)) | cv(.8, (62, 22), (56.5, 18)), 'ink', 0)
-    s.f(re(0, 72, W, H), 'sprig', 1); s.hills(73, 'sprig', 2, 1, .2, 1); s.f(po((40, 72), (92, 72), (110, 96), (16, 96)), 'chalk', 2); s.f(po((48, 72), (84, 72), (92, 96), (30, 96)), 'chalk', 3); speck(s, po((40, 72), (92, 72), (110, 96), (16, 96)), 20, 'chalk', 1, 3)
+    s.f(cv(2.4, (24, 42), (36, 8)) | cv(2.4, (40, 42), (35, 8)) | cv(2, (28, 30), (39, 30)) | cv(2.4, (30, 12), (58, 5)), 'brown', 0); s.f(cv(1, (24, 42), (36, 8)) | cv(1, (30, 11.6), (58, 4.6)), 'brown', 2); s.f(re(56, 5, 57, 22), 'ink', 0); s.p(re(51, 22, 62, 30), 'lime', d=1, b=.3); s.f(cv(.8, (51, 22), (56.5, 18)) | cv(.8, (62, 22), (56.5, 18)), 'ink', 0)
+    s.f(re(0, 72, W, H), 'sprig', 1); s.hills(73, 'sprig', 2, 1, .2, 1); s.f(po((40, 72), (92, 72), (110, 96), (16, 96)), 'lime', 2); s.f(po((48, 72), (84, 72), (92, 96), (30, 96)), 'lime', 3); speck(s, po((40, 72), (92, 72), (110, 96), (16, 96)), 20, 'lime', 1, 3)
     speck(s, re(0, 74, W, H), 40, 'sprig', 3, 2)
-    for x, y, r in ((9, 74, 7), (22, 79, 5), (98, 74, 5)): s.p(bl((x-r, y+r*.6), (x-r*.7, y-r*.5), (x+r*.2, y-r*.8), (x+r, y), (x+r*.8, y+r*.7)), 'chalk', d=3, b=-.1)
+    for x, y, r in ((9, 74, 7), (22, 79, 5), (98, 74, 5)): s.p(bl((x-r, y+r*.6), (x-r*.7, y-r*.5), (x+r*.2, y-r*.8), (x+r, y), (x+r*.8, y+r*.7)), 'lime', d=3, b=-.1)
     # tools somebody left behind
     s.f(cv(2.4, (15, 76), (27, 58)), 'ink', 0); s.f(cv(1, (15, 76), (27, 58)), 'brown', 3); s.p(cv(2.6, (20, 56), (27, 57), (32, 64), w2=1.2), 'iron', d=1, b=.4)
     for x, y, c in ((6, 85, 'red'), (14, 82, 'purple'), (22, 86, 'gold'), (30, 90, 'red'), (98, 83, 'gold'), (106, 80, 'red')): s.f(re(x, y, x+1, y+5), 'sprig', 0); bloom(s, x, y, c, 1.4)
@@ -290,7 +293,7 @@ def _(s, f):  # a pale morning in the quarry, and flowers for whoever sits there
 
 ramp('azure', '#1f5d9c', '#3a8bc8', '#6cb8e2', '#aadcf0', '#e8f7fb')
 ramp('mead', '#1c4a3a', '#2f7440', '#5ba23f', '#96cb4c', '#d6ee86')
-@place('giant', stand=(92, 98), lights=())
+@place('giant', stand=(92, 98))
 def _(s, f):  # wind and noon in the hills; the pond has five toes, and Pip waves from under the table
     grade(s, T('azure', 0, 1, 2, 3, 4), 0, 58); s.cloud(30, 11, 34, 'white', 4, 3); s.cloud(62, 24, 22, 'white', 4, 3); s.cloud(126, 14, 30, 'white', 4, 3); s.cloud(12, 30, 18, 'azure', 4, 3)
     s.peaks(((20, 34, 22), (44, 40, 20), (118, 36, 24)), 'azure', 1, 2, snow=('white', 4)); s.hills(52, 'mead', 1, 4, .09, 2); s.hills(58, 'mead', 2, 4, .07, 5, rim=3)
@@ -365,7 +368,7 @@ def _(s, f):  # the bog, and a pot as big as a cottage
     edge(f); [f.flame(x, 97, w, h) for x, w, h in ((14, 8, 13), (24, 7, 8), (60, 7, 9), (70, 8, 14))]; grass(f, 0, 12, 95, 6, 'mead', 1); grass(f, 74, 136, 94, 6, 'mead', 1)
 
 ramp('mist', '#2b2547', '#564b7a', '#8f7fa6', '#ccb4c4', '#f7e2d4')
-@place('hydra', stand=(92, 98), lights=((27, 30, 8),), air='fireflies')
+@place('hydra', stand=(92, 98), lights=((15, 31, 8),), air='fireflies')
 def _(s, f):  # where the bog ends: a signpost, and it has three arms already
     grade(s, T('mist', 0, 1, 2, 3, 4), 0, 60); s.stars(10, y1=20); s.f(el(66, 15, 9) & ~el(70, 12.4, 8.4), 'mist', 4)
     s.peaks(((108, 24, 26), (132, 32, 20)), 'mist', 1, 2); s.f(el(108, 25, 2.4, 1.2), 'fire', 2); s.hills(50, 'mist', 1, 3, .1, 2); s.cloud(70, 51, 40, 'mist', 4, 3); s.cloud(24, 47, 34, 'mist', 3, 2); s.cloud(122, 52, 36, 'mist', 4, 3)
@@ -383,7 +386,7 @@ def _(s, f):  # where the bog ends: a signpost, and it has three arms already
 
 ramp('cinder', '#160d18', '#2d1b2b', '#4d3040', '#7a4a50', '#b57862')
 ramp('blaze', '#4a1020', '#98241f', '#dd4e21', '#f99a35', '#ffdf83')
-@place('dragon', stand=(86, 98), air='embers', lights=((112, 60, 16), (56, 70, 10)), cast=((14, 17, 106),))
+@place('dragon', stand=(86, 98), air='embers', lights=((108, 74, 14),), cast=((14, 17, 106),))
 def _(s, f):  # the burnt mountain: nothing grows here, but it is nice and warm
     grade(s, T('blaze', 0, 1, 2, 3, 4), 0, 62)
     for x, y, w in ((14, 12, 40), (60, 7, 44), (112, 13, 46), (84, 20, 28), (38, 23, 22)): s.cloud(x, y, w, 'cinder', 3, 2)
@@ -419,7 +422,7 @@ def _(s, f):  # the black lake: it is ink; eight arms and no boat
 
 ramp('frost', '#1b2943', '#38546f', '#7096a4', '#b3cfc6', '#f4f0d2')
 ramp('brick', '#38203a', '#6b3f50', '#a5685f', '#d39c7a', '#f5d8aa')
-@place('crusader', stand=(74, 99), lights=(), cast=((5, 118, 104),))
+@place('crusader', stand=(74, 99), cast=((5, 118, 104),))
 def _(s, f):  # a cold dawn at the long bridge; the Queen's coach has to wait, too
     grade(s, T('frost', 1, 2, 3, 4), 0, 46); s.f(el(112, 38, 8), 'white', 4); s.f(el(112, 38, 12) & ~el(112, 38, 8) & (DITHER > .5), 'white', 4); s.cloud(26, 10, 34, 'frost', 3, 2); s.cloud(96, 14, 26, 'frost', 4, 3); s.cloud(62, 22, 18, 'frost', 4, 3)
     s.peaks(((16, 26, 20), (40, 32, 16), (92, 34, 18), (132, 26, 18)), 'frost', 1, 2, snow=('white', 4)); s.hills(46, 'frost', 2, 2, .1, 1); s.cloud(20, 49, 44, 'frost', 4, 3); s.cloud(66, 52, 40, 'frost', 4, 3)
@@ -465,7 +468,7 @@ def _(s, f):  # a garden full of people who came home from a game like this
 
 ramp('sun', '#0f6c86', '#2b9ca8', '#76cbc0', '#c9ead0', '#fdf6cf')
 ramp('sand', '#6a3524', '#b0693a', '#e0a354', '#f6cf83', '#fff0ba')
-@place('sphinx', stand=(84, 91), lights=(), air='dust')
+@place('sphinx', stand=(84, 91), air='dust')
 def _(s, f):  # nine days of sand; the King and Nell found the only shade
     grade(s, T('sun', 0, 1, 2, 3, 4), 0, 60); s.f(el(28, 18, 14) & (DITHER > .5), 'sun', 4); s.disc(28, 18, 9.5, 'white', (4, 4)); s.cloud(118, 12, 20, 'sun', 3, 2)
     for x, y, w in ((22, 38, 28), (124, 44, 22)): m = po((x-w, 66), (x, y), (x+w, 66)); s.f(m, 'sand', 1); s.f(m & po((x-w, 66), (x, y), (x+w*.35, 66)), 'sand', 2); [s.f(m & re(0, q, W, q+1) & ((XX+q) % 9 < 7), 'sand', 1) for q in range(y+5, 64, 5)]
@@ -486,7 +489,7 @@ def _(s, f):  # nine days of sand; the King and Nell found the only shade
     f.f(el(48, 88, 5, 1.8), 'brown', 2); f.dots(((46, 87), (49, 88)), 'white', 4); edge(f)
 
 ramp('ledger', '#0e2127', '#1a3a3c', '#2b5852', '#588a6c', '#a6c492')
-@place('demon', stand=(82, 98), air='embers', lights=((41, 72, 9), (68, 92, 20)), cast=((23, 20, 104),))
+@place('demon', stand=(82, 98), air='embers', lights=((41, 70, 9),), cast=((23, 20, 104),))
 def _(s, f):  # a small office with a very warm floor
     s.f(re(0, 0, W, 66), 'ledger', 1); [s.f(re(x, 0, x+3, 66), 'ledger', 2) for x in range(2, W, 8)]; s.p(re(0, 58, W, 68), 'brown', d=2, b=-.8); [s.f(re(x, 60, x+1, 67), 'brown', 0) for x in range(6, W, 12)]; s.f(re(0, 0, W, 3), 'brown', 0)
     # files, as far as one can see
@@ -506,7 +509,7 @@ def _(s, f):  # a small office with a very warm floor
     for i in range(6): f.f(re(106-(i*5) % 3, 80-i*2, 128-(i*7) % 4, 82-i*2), 'bone', 3+(i % 2)); f.f(re(106, 81-i*2, 128, 82-i*2), 'bone', 1)
     f.p(el(118, 67, 3, 2.4) | re(116, 62, 120, 67), 'copper', d=1, b=-.2); f.p(el(118, 61, 2.6), 'copper', d=1)
     p = po((54, 84), (74, 82), (80, 91), (57, 95)); f.g[ring(p)] = INK; f.f(p, 'bone', 4); [f.f(cv(1, (x0, y), (x1, y-1.4)), 'bone', 1) for x0, x1, y in ((58, 72, 85.4), (59, 74, 87.6), (60, 68, 90))]; f.f(cv(1, (69, 91), (71, 89.4), (72, 91.6), (75, 89)), 'red', 1)
-    f.p(re(44, 75, 51, 82), 'iron', d=2); f.f(re(45, 74, 50, 76), 'ink', 0); f.p(cv(3.4, (48, 74), (53, 62), (60, 55), w2=1), 'white', d=1, b=.4)
+    f.p(re(44, 75, 51, 82), 'iron', d=2); f.f(re(45, 74, 50, 76), 'ink', 0);
     candle(f, 40, 80, 8, 3); edge(f)
 
 ramp('wine', '#2a0d20', '#561a30', '#8f2a3c', '#c95a4e', '#f2a878')
@@ -533,7 +536,7 @@ def _(s, f):  # the perfect evening
 
 ramp('peach', '#3b3f78', '#7d5f9c', '#cf7f9d', '#f8b49a', '#ffe8bf')
 ramp('lagoon', '#15405a', '#1f6d80', '#38a39c', '#83d6b8', '#e0f8dc')
-@place('siren', stand=(92, 93), lights=(), air='stars')
+@place('siren', stand=(92, 93), air='stars')
 def _(s, f):  # every note comes back from the cliffs; no ship sails
     grade(s, T('peach', 0, 1, 2, 3, 4), 0, 58); s.stars(9, y1=14); s.disc(66, 50, 9, 'white', (4, 4)); s.f(el(66, 50, 13) & ~el(66, 50, 9) & (DITHER > .5), 'peach', 4)
     s.cloud(46, 13, 30, 'peach', 3, 2); s.cloud(84, 24, 28, 'peach', 4, 3); s.cloud(60, 34, 24, 'peach', 4, 3)
@@ -558,7 +561,7 @@ def _(s, f):  # every note comes back from the cliffs; no ship sails
     m = bl((10, 100), (10, 88), (22, 81), (44, 80), (58, 84), (64, 92), (62, 100)); f.p(m, 'crag', d=4, b=.5); f.f(ring(kit.nd.binary_dilation(m)) & (YY > 90), 'lagoon', 4); [card(f, x+o, y-o*.6, a, 7, 6.4, None, c) for x, y, a, c in ((20, 88, -10, 'red'), (34, 86, 0, ('teal', 1)), (48, 88, 10, 'red')) for o in (3, 0)]; edge(f)
 
 ramp('grave', '#0a1220', '#142b38', '#275059', '#568787', '#abd4bd')
-@place('lich', stand=(86, 98), air='stars', lights=((52, 72, 13),), cast=((10, 19, 104),))
+@place('lich', stand=(86, 98), air='stars', lights=((52, 67, 13),), cast=((10, 19, 104),))
 def _(s, f):  # one crypt, one table, one candle
     grade(s, T('grave', 0, 1, 2, 3), 0, 62); s.stars(26, y1=34); s.f(re(0, 56, W, H), 'grave', 1); ripples(s, re(0, 56, W, 70), 22, 'grave', 3, (4, 11)); s.f(re(0, 56, W, 57), 'grave', 4); s.disc(30, 18, 8, 'grave', (4, 4)); s.f(el(30, 18, 11) & ~el(30, 18, 8) & (DITHER > .5), 'grave', 3)
     s.cloud(20, 28, 30, 'grave', 2, 1); s.cloud(56, 12, 24, 'grave', 1, 0); [s.f(re(int(30-k), y, int(30+k), y+1), 'grave', 4) for y, k in ((58, 6), (60, 4), (62, 5), (65, 3))]
@@ -578,7 +581,7 @@ def _(s, f):  # one crypt, one table, one candle
     f.g[el(52, 67, 7.4, 10.4) & (f.g == INK) & (YY < 73)] = '.'
 
 ramp('tent', '#1e1030', '#3c1f56', '#6b3a86', '#a86bb8', '#e2b5de')
-@place('jester', stand=(72, 98), lights=((20, 64, 14), (118, 66, 14), (70, 10, 10)), cast=((27, 122, 103, True),))
+@place('jester', stand=(72, 98), lights=((20, 64, 14), (112, 66, 14), (99, 34, 4)), cast=((27, 122, 103, True),))
 def _(s, f):  # a thousand candles, one table, and the wheel
     c = (68, -14)
     for i in range(-1, 23): a, b = np.pi*i/22, np.pi*(i+1)/22; s.f(po(c, (68+190*np.cos(a), -14+190*np.sin(a)), (68+190*np.cos(b), -14+190*np.sin(b))), *(('tent', 1) if i % 2 else ('wine', 2)))
@@ -601,13 +604,13 @@ def _(s, f):  # a thousand candles, one table, and the wheel
     for x, y in ((106, 86), (106, 84), (30, 86)): f.p(el(x, y, 2.8, 1.5), 'gold', d=1, b=.4)
     edge(f)
 
-ramp('deep', '#0a1634', '#132c58', '#215288', '#4d8dbb', '#b4dcec')
-@place('wizard', stand=(68, 97), air='dust', lights=((68, 14, 18), (102, 80, 6)), cast=(('lich', 21, 104), ('jester', 115, 104)))
+ramp('deep', '#2b1846', '#5a2b5e', '#9a4867', '#dd7f6a', '#fbc98f')
+@place('wizard', stand=(68, 88), air='dust', lights=((68, 78, 18),), cast=(('lich', 21, 104), ('jester', 115, 104)))
 def _(s, f):  # the last tower room: the first table, and one lamp
-    s.f(re(0, 0, W, H), 'umber', 0); s.bricks(re(0, 0, W, H), 'night', 0, 8, 13); light(s, 68, 18, 64, 1, .85); light(s, 68, 16, 36, 1, .85)
+    s.f(re(0, 0, W, H), 'umber', 0); s.bricks(re(0, 0, W, H), 'night', 0, 8, 13); light(s, 68, 70, 74, 1, .85); light(s, 68, 74, 46, 1, .85)
     # the round window, the sea of stars, the road one has come
-    o = el(68, 36, 26, 27); s.f(kit.nd.binary_dilation(o, iterations=3), 'ink', 0); s.p(kit.nd.binary_dilation(o, iterations=2) & ~o, 'gold', d=1, b=-.4); grade(s, T('deep', 0, 1, 2, 3), 6, 60, o); st = [q for q in s.rand(60, 42, 8, 94, 50) if o[q[1], q[0]]]; s.dots(st, 'white', 4); s.dots(st[::3], 'deep', 4)
-    s.f(o & (YY > 52+2.6*np.sin(XX*.22)), 'night', 0); s.f(cv(1.4, (50, 62), (56, 56), (62, 58), (70, 53)) & o, 'night', 2); [s.dots(((x, y),), 'fire', 3) for x, y in ((52, 58), (60, 56), (80, 57), (86, 54))]
+    o = el(68, 36, 26, 27); s.f(kit.nd.binary_dilation(o, iterations=3), 'ink', 0); s.p(kit.nd.binary_dilation(o, iterations=2) & ~o, 'gold', d=1, b=-.4); grade(s, T('deep', 0, 1, 2, 3, 4), 2, 62, o); st = [q for q in s.rand(40, 42, 8, 94, 34) if o[q[1], q[0]]]; s.dots(st, 'white', 4); s.dots(st[::3], 'deep', 4)
+    s.f(o & (YY > 51+2.6*np.sin(XX*.22)), 'deep', 1); s.f(o & (YY > 55+2*np.sin(XX*.3+2)), 'deep', 0); [s.dots(((x, y),), 'fire', 3) for x, y in ((52, 58), (60, 56), (80, 57), (86, 54))]
     for q in (((68, 8), (68, 64)), ((42, 36), (94, 36))): s.f(cv(1.8, *q) & o, 'ink', 0)
     # shelves: ink, letters, and a small box for everybody
     for x0, x1 in ((2, 34), (102, 134)):
@@ -621,13 +624,11 @@ def _(s, f):  # the last tower room: the first table, and one lamp
                 else: s.p(re(x, y-10, x+2, y), ('wine', 'teal')[x % 2], d=1); s.p(re(x+2, y-9, x+4, y), 'umber', d=1, b=.4)
                 x += w+1
     s.f(re(0, 66, W, H), 'umber', 0)
-    # the lamp
-    s.f(re(67, 0, 69, 8), 'ink', 0); s.f(o & el(68, 16, 21, 17) & (DITHER > .7), 'deep', 4); s.f(el(68, 16, 12, 10) & (DITHER > .55), 'fire', 3); s.p(po((58, 12), (64, 6), (72, 6), (78, 12)), 'copper', d=2, b=.2); m = el(68, 14, 7, 6) & (YY > 11); s.g[ring(m)] = INK; s.f(m, 'fire', 3); s.f(el(68, 14, 4.6, 4) & (YY > 11), 'fire', 4); s.f(re(66, 12, 70, 15), 'white', 4)
     # the table: older than everything
-    f.p(re(0, 90, W, H), 'brown', d=1, b=-1); f.p(bl((-10, 88), (20, 83), (68, 81.6), (116, 83), (146, 88), (120, 92), (68, 93.6), (16, 92)), 'brown', d=2, b=.4); f.f(cv(1, (0, 88), (50, 85), (136, 88)), 'brown', 1); f.f(cv(1, (10, 91), (70, 90), (126, 91)), 'brown', 1)
-    [card(f, x, y, a, 7, 5.6, k) for x, y, a, k in ((30, 87, -16, 'purple'), (39, 86, 2, 'purple'), (96, 86, -4, 'purple'))]
-    f.f(el(68, 89, 13, 4) & (DITHER > .5), 'fire', 4); m = po((62, 84), (74, 84), (76, 93.6), (60, 93.6)); f.g[ring(m)] = INK; f.f(m, 'white', 4); f.f(m & ring(kit.nd.binary_erosion(m)), 'gold', 3)
-    f.p(re(105, 80, 113, 88), 'night', d=2, b=.3); f.p(re(107, 77, 111, 80), 'night', d=1, b=.8); f.p(cv(3, (110, 77), (115, 68), (122, 62), w2=1), 'white', d=1, b=.4); edge(f)
+    f.p(re(0, 90, W, H), 'brown', d=1, b=-1); f.p(bl((-10, 88), (20, 83), (68, 84), (116, 83), (146, 88), (120, 92), (68, 95), (16, 92)), 'brown', d=2, b=.4); light(f, 68, 84, 40, 1, .3); f.f(cv(1, (0, 88), (50, 85), (136, 88)), 'brown', 1); f.f(cv(1, (10, 91), (70, 90), (126, 91)), 'brown', 1)
+    [card(f, x, y, a, 7, 5.6, k) for x, y, a, k in ((23, 87, -16, 'purple'), (32, 86.4, 2, 'purple'), (96, 86, -4, 'purple'), (105, 87, 14, None))]
+    f.f(el(68, 91, 13, 4) & (DITHER > .5), 'fire', 4); m = po((62, 86.6), (74, 86.6), (76, 95), (60, 95)); f.g[ring(m)] = INK; f.f(m, 'white', 4); f.f(m & ring(kit.nd.binary_erosion(m)), 'gold', 3)
+    f.p(cv(3, (46, 78), (42, 68), (35, 62), w2=1), 'white', d=1, b=.4); f.p(re(43, 80, 51, 88), 'night', d=2, b=.5); f.p(re(45, 77, 49, 80), 'night', d=1, b=.9); edge(f)
 
 @place('by', stand=None, air='fireflies', lights=((103, 61, 9),))
 def _(s, f):  # the long way round, at night, with your shoes in your hand
@@ -685,14 +686,16 @@ def _(s, f):  # nine games lost in a row, and never such an evening; there is ca
     for x, y in ((106, 92), (110, 89), (107, 86)): m = re(x-8, y-4, x+8, y+4); f.g[ring(m)] = INK; f.f(m, 'white', 4); f.f((cv(1, (x-8, y-4), (x, y+1)) | cv(1, (x+7, y-4), (x, y+1))) & m, 'white', 2); f.f(el(x, y, 1.7), 'red', 2)
     edge(f)
 
-@place('end2', stand=None, air='dust', lights=((22, 66, 18), (74, 74, 8)))
+ramp('hat', '#0d0c1e', '#1b1c3a', '#30335c', '#565e94', '#a3b0dc')
+@place('end2', stand=None, air='dust', lights=((22, 66, 18), (74, 76, 7)))
 def _(s, f):  # at home: the hat on its nail, the empty card, a knock, and one more chair
     s.f(re(0, 0, W, 70), 'plaster', 2); light(s, 26, 58, 44, 1, .9); s.dk((XX > 96+10*DITHER) & (YY < 70), 1); s.p(re(0, 0, W, 6), 'brown', d=2, b=-.7); [s.p(re(x, 0, x+5, 70), 'brown', d=1, b=-.6) for x in (44, 92)]; s.f(re(0, 70, W, H), 'umber', 2); planks(s, 70, H, 'umber', 68, 18, 1); light(s, 24, 76, 40, 1, .4, on=('umber',))
     # the fireplace
     s.f(re(0, 30, 41, 78), 'ink', 0); m = re(0, 34, 40, 77); s.p(m, 'stone', d=2, b=0); s.bricks(m, 'stone', 1, 6, 9); s.p(re(0, 29, 43, 34), 'brown', d=1, b=.3); d = re(7, 52, 33, 77) | el(20, 52, 13, 8); s.f(kit.nd.binary_dilation(d), 'stone', 0); s.f(d, 'ink', 0); [s.flame(x, 76, w, h) for x, w, h in ((13, 9, 14), (26, 9, 13), (20, 12, 22))]; s.p(re(9, 73, 31, 77), 'brown', d=1, b=-.4)
     s.p(re(0, 0, 38, 29), 'plaster', d=2, b=-.2); s.p(bl((6, 29), (5, 23), (9, 20), (14, 22), (15, 29)), 'copper', d=2, b=.1); s.p(cv(1.4, (14, 24), (19, 21)), 'copper', d=1); candle(s, 33, 29, 7, 3)
     # the hat on its nail, over a shelf with the old pack and the card
-    s.f(re(68, 10, 70, 14), 'iron', 3); m = bl((52, 37), (59, 32), (62, 22), (66, 13), (74, 11), (81, 16), (82, 21), (76, 18), (77, 27), (80, 33), (87, 38), (70, 41)); s.g[ring(m)] = INK; s.p(m, 'purple', d=4, b=.1); s.p(cv(3, (60, 32), (69, 34.6), (79, 32)), 'gold', d=1, b=.2); s.f(re(68, 32, 72, 36), 'ink', 0); [s.f(cv(1, (69-a, 24-b), (69+a, 24+b)), 'gold', 4) for a, b in ((2.4, 0), (0, 2.4))]
+    s.f(re(68, 10, 70, 14), 'iron', 3); m = bl((50, 38), (57, 34.6), (69, 36), (81, 34.6), (89, 38), (69, 41)) | bl((58, 37), (61, 27), (64, 17), (68, 11), (73, 11), (76, 15), (74, 18), (77, 27), (81, 37), (69, 39)); s.g[ring(m)] = INK; s.p(m, 'hat', d=4, b=.3); s.p(bl((50, 38), (57, 35.6), (69, 37), (81, 35.6), (89, 38), (69, 41)), 'hat', d=2, b=.8)
+    card(s, 64, 27, -14, 6, 9, None, ('bone', 3)); card(s, 68.4, 26.4, 4, 6, 9); s.p(cv(3.4, (58.6, 33.6), (69, 35.6), (80, 33.6)), 'gold', d=1, b=0); s.p(re(73, 20, 77, 24), 'fur', d=1)
     s.f(re(49, 58, 91, 62), 'ink', 0); s.p(re(50, 58, 90, 61), 'brown', d=1, b=.5); [s.f(re(x, 61, x+2, 65), 'brown', 0) for x in (54, 84)]
     for i in range(4): m = re(54, 55-i*2, 65, 57-i*2); s.g[ring(m)] = INK; s.f(m, 'bone', 3)
     s.f(re(54, 48, 65, 50), 'teal', 2); s.g[ring(re(54, 48, 65, 50)) & (YY < 49)] = INK
