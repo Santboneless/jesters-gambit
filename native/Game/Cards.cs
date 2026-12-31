@@ -18,7 +18,7 @@ public sealed unsafe partial class Draw {
     readonly int[] scratch = new int[256 * 256];
 
     /// <summary>Sorcerers are all the same picture, and Jesters too. Every theme has its own.</summary>
-    static (int Kind, Suit Suit) Look(Card c) => c.IsCrown ? (Mine(-4), c.Suit) : c.IsNumber ? (Mine(c.Rank), c.Suit) : (Mine(c.Kind == Kind.Wizard ? -1 : -2), 0);
+    static (int Kind, Suit Suit) Look(Card c) => c.Boss > 0 ? (Mine(30 + c.Boss), 0) : c.IsCrown ? (Mine(-4), c.Suit) : c.IsNumber ? (Mine(c.Rank), c.Suit) : (Mine(c.Kind == Kind.Wizard ? -1 : -2), 0);
     const int PerTheme = 100;
     static int Mine(int kind) => kind + PerTheme * Art.On.Index;
     /// <summary>Draws cards as another theme has them.</summary>
@@ -34,7 +34,7 @@ public sealed unsafe partial class Draw {
     }
     Limb[] Limbs(Card c) {
         if (limbs.TryGetValue(Look(c), out var l)) return l;
-        return limbs[Look(c)] = [.. Art.Of(c).Parts.Select(p => { var px = Art.Paint(p.Px, p.W, c); fixed (int* q = px.Px) return new Limb(p, px, parts.Add(q, px.W * 4, px.W, px.H)); })];
+        return limbs[Look(c)] = [.. Art.PartsOf(c).Select(p => { var px = Art.Paint(p.Px, p.W, c, own: c.Boss > 0); fixed (int* q = px.Px) return new Limb(p, px, parts.Add(q, px.W * 4, px.W, px.H)); })];
     }
     void ForgetCards() { limbs.Clear(); portraits.Clear(); faces.Clear(); Array.Clear(bends); kept.Clear(); parts.Clear(lost: true); }
 
