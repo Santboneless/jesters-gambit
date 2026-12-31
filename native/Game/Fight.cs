@@ -26,8 +26,11 @@ public sealed class Fight {
 
     // What the bars show: so many rounds, and the numbers of the last blow.
     int shown, heard;
-    /// <summary>When it hit, both of you in the same moment.</summary>
-    double blowAt = -1e9;
+    /// <summary>When it hit, both of you in the same moment, and when everything goes after the world has stood still (D-209).</summary>
+    double hitAt = -1e9, blowAt = -1e9;
+    /// <summary>How hard it was (Force.cs), and the shaking of the table that comes of it.</summary>
+    double force;
+    Shaking shaking;
     /// <summary>The blow that is being made on the table (Blow.cs), how many there are with it, and since when that one is known.</summary>
     Blow? blow;
     int due;
@@ -88,7 +91,7 @@ public sealed class Fight {
                 blow = !app.Calm && Last(g) is { } made && Blow.Ms(made) > 0 ? new(app, made) : null;
             }
             // It hits when it lands, and at once if somebody has seen enough.
-            if (blow is null ? now - dueAt >= 250 : blow.Landed || Enough()) Hits(t, g);
+            if (blow is null ? now - dueAt >= 250 : blow.Landed || Enough()) Hits(g);
         }
         else if (road is not null && t.Settled && t.Decided && (state.YourLife, state.BossLife, state.Won) != (seen.YourLife, seen.BossLife, seen.Won)) { seen = state; if (Over) Speak(Won ? "lose" : "win", now + 250); } // you have left it at that: a candle burns, or it is over
         if (state.Draw && !Drawn && t.Settled) { Drawn = true; if (road is not null) t.Walk(road.At.Next()!); else t.Swap(Battle.Toss(g)); return; }
@@ -115,31 +118,44 @@ public sealed class Fight {
     /// <summary>The blow in the middle of the table. `home`: where a keepsake lies.</summary>
     public void Show(Func<string, Box?> home) => blow?.Show(app.Draw, home, Face, Bars().You);
     public (float Up, float Z) Hop(string id) => blow?.Hop(id) ?? (0, 1);
-    public (float X, float Y) Nudge => blow?.Nudge ?? (0, 0);
-    /// <summary>Both blows land.</summary>
-    void Hits(Table t, Game g) {
+    /// <summary>Darker before a huge blow.</summary>
+    public void Dim() { if (blow?.Dark is > 0 and var dark) app.Draw.Fill(16, 16, app.Draw.W - 32, app.Draw.H - 32, new Color(7, 4, 12).At(dark)); }
+    /// <summary>Where the table is just now, how far it shakes at most, and how much of that is left (1 to 0).</summary>
+    public (float X, float Y, float Far, float Room) Nudge {
+        get {
+            double since = app.Ui.Now - blowAt;
+            var (s, t) = since >= 0 && since < shaking.Ms ? (shaking, since) : blow?.Kick ?? default;
+            var (x, y, _, room) = Force.Tremor(s, t);
+            return ((float)x, (float)y, (float)s.Far, (float)room);
+        }
+    }
+    /// <summary>Both blows land. Whoever has seen enough has the results already: then nothing stands still, and nothing moves under the pointer.</summary>
+    void Hits(Game g) {
         double now = app.Ui.Now;
+        bool whole = blow is { Landed: true };
         var before = seen;
         shown = Past(g);
         seen = Now(g);
-        blowAt = now;
+        hitAt = blowAt = now;
+        (shaking, force) = (default, 0);
         if (seen.Blows.Count > 0 && seen.Blows[^1] is { } b) {
             if (app.Calm) { if (b.ToYou + b.ToBoss > 0) app.Sound.Play("chip", 120); }
             else {
+                double hurt = b.ToYou / (double)Boss.Life.You;
                 if (b.ToBoss > 0) {
-                    int power = Power(b.ToBoss);
-                    app.Sound.Play("blow", 0, .55 + .15 * power);
-                    app.Particles.Hit(Face, power);
-                    if (power == 3) { app.Sound.Play("crush", 0, Math.Min(1, .6 + b.ToBoss / (2.0 * Boss.Life.Boss))); t.Quake(); }
-                    if (b.Boss == 0 || b.Rose) app.Sound.Play("fall", 0, .8);
+                    bool last = b.Boss == 0 || b.Rose;
+                    force = Force.Of(b.ToBoss, b.ToBoss / (double)Boss.Life.Boss);
+                    if (whole) blowAt = now + Force.Stop(Force.Size(b.ToBoss));
+                    foreach (var h in Force.Landing(force, last)) app.Sound.Hit(h, h.After);
+                    app.Particles.Hit(Face, b.ToBoss, force, blowAt - now, last);
+                    if (whole) shaking = Force.Shake(force);
                 }
-                if (b.ToYou > 0) app.Sound.Play("hurt", 0, Math.Min(1, .6 + b.ToYou / (double)Boss.Life.You));
+                else if (whole && b.ToYou > 0) shaking = Force.Shake(Force.Pain(hurt));
+                if (b.ToYou > 0) app.Sound.Hit(Force.OnYou(hurt));
             }
         }
-        if (g.History.Count > heard || seen.Won is not null) { heard = g.History.Count; Speak(Remark(before, seen, g.History[^1], g.Players), now); }
+        if (g.History.Count > heard || seen.Won is not null) { heard = g.History.Count; Speak(Remark(before, seen, g.History[^1], g.Players), blowAt); }
     }
-    /// <summary>How hard it was: 1 to 3, by the share of his life.</summary>
-    int Power(long hit) => (double)hit / Boss.Life.Boss is > .3 ? 3 : (double)hit / Boss.Life.Boss > .12 ? 2 : 1;
     Box Face => Box.Mid(app.Draw.W / 2, 115, 72, 66);
     /// <summary>What a bar shows: it runs evenly to its new length.</summary>
     sealed class Life(long most, double at) {
@@ -180,21 +196,24 @@ public sealed class Fight {
         t.Point(coach?.Shows("lives") == true, b.Grow(5));
         float half = (b.W - 84) / 2;
         var blow = seen.Blows.Count > 0 && now - blowAt is > 0 and < 1900 ? seen.Blows[^1] : null;
-        double t1 = (now - blowAt) / 1900, shakes = (now - blowAt) / 300;
-        // Your bar shakes when it is hit.
-        float far = app.Calm || blow is not { ToYou: > 0 } || shakes > 1 ? 0 : Math.Min(9, 3 + 14f * blow.ToYou / Boss.Life.You) * (float)(1 - shakes) * MathF.Sin((float)shakes * 18);
+        double t1 = (now - blowAt) / 1900;
+        float much = (float)Force.Towards(force, 3);
+        // The bars shake when they are hit, the more the harder.
+        float Shaken(bool hit, float most) => app.Calm || !hit || (now - blowAt) / (300 + 8 * most) is not (< 1 and var s) ? 0 : most * (float)(1 - s) * MathF.Sin((float)s * 18);
+        float far = Shaken(blow is { ToYou: > 0 }, 4 + 15 * (float)Force.Towards(Force.Pain((blow?.ToYou ?? 0) / (double)Boss.Life.You), 2)), his_ = Shaken(blow is { ToBoss: > 0 }, 3 + 13 * much);
         Side(d, new(b.X + far, b.Y + 2 + Math.Abs(far) * .3f, half, 44), Titled(d, t.Game.Players[t.Me].Name, half), you.At(now), seen.YourLife, Boss.Life.You, "#5cb865", "#2f8f45", false, blow?.ToYou ?? 0, (blow as RoadBlow)?.Mended ?? 0, t1);
-        Side(d, new(b.R - half, b.Y + 2, half, 44), Boss.Name, his.At(now), seen.BossLife, Boss.Life.Boss, "#e2604c", "#b3281c", true, blow?.ToBoss ?? 0, blow?.Healed ?? 0, t1);
+        Side(d, new(b.R - half + his_, b.Y + 2 + Math.Abs(his_) * .3f, half, 44), Boss.Name, his.At(now), seen.BossLife, Boss.Life.Boss, "#e2604c", "#b3281c", true, blow?.ToBoss ?? 0, blow?.Healed ?? 0, t1);
         // Its face between them.
-        // He is thrown back when he is hit, and it hurts for a moment; if he wasn't, he lunges at your bar.
+        // He is pressed in for as long as the world stands still, then he is thrown back, and it hurts for a moment; if he wasn't hit, he lunges at your bar.
         var face = Face;
         Color? tone = null;
-        if (!app.Calm && blow is { ToBoss: > 0 }) {
-            int power = Power(blow.ToBoss);
-            double u = (now - blowAt) / (380 + 90 * power);
-            if (u < 1) {
-                float k = (float)((1 - u) * (1 - u)), z = 4 + 5 * power;
-                face = Box.Mid(face.Cx + z * .7f * MathF.Sin((float)u * 15 + .6f) * k, face.Cy - z * MathF.Cos((float)u * 11) * k, 72 * (1 - .05f * power * k), 66 * (1 - .05f * power * k));
+        if (!app.Calm && force > 0 && now >= hitAt) {
+            float z = 8 + 26 * much;
+            double u = (now - blowAt) / (400 + 320 * much);
+            if (u < 0) (face, tone) = (Box.Mid(face.Cx + z * .4f, face.Cy - z * .7f, 72 * (1 - .2f * much), 66 * (1 - .28f * much)), "#ff7a55");
+            else if (u < 1) {
+                float k = (float)((1 - u) * (1 - u));
+                face = Box.Mid(face.Cx + z * .7f * MathF.Sin((float)u * 15 + .6f) * k, face.Cy - z * MathF.Cos((float)u * 11) * k, 72 * (1 + .1f * much * k), 66 * (1 + .1f * much * k));
                 tone = White.Mix("#ff7a55", Math.Min(1, 1.5 * k));
             }
         }

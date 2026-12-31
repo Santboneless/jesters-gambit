@@ -3,6 +3,7 @@
 // burn through a row of colours. There are two such grids, one behind the character that is out of its card and one before it.
 // Only the part of a grid that changed is painted and sent to the graphics card.
 namespace JestersGambit.Desktop;
+using Engine;
 using static Sdl;
 
 /// <summary>What a particle is; painted in this order.</summary>
@@ -39,10 +40,13 @@ public sealed unsafe class Particles(Draw d) {
         if (d.Flying < 1 && p.Is is Bit.Puff or Bit.Spark or Bit.Sprite && dice.NextSingle() > d.Flying) return;
         live.Add(p);
     }
-    public void Clear() { live.Clear(); Out = 0; }
+    public void Clear() { live.Clear(); slow.Clear(); Out = 0; }
+    /// <summary>Between these two moments everything in the air moves this fast: a blow stops the world for a moment (D-209).</summary>
+    readonly List<(double From, double To, float Rate)> slow = [];
 
     public void Update(double time) {
-        float dt = (float)Math.Clamp((time - last) / 1000, 0, .05);
+        slow.RemoveAll(x => x.To <= time);
+        float dt = (float)Math.Clamp((time - last) / 1000, 0, .05) * (slow.Find(x => x.From <= time) is { Rate: > 0 } still ? still.Rate : 1);
         (now, last) = (time, time);
         next.Clear();
         foreach (var p in live) {
@@ -320,23 +324,55 @@ public sealed unsafe class Particles(Draw d) {
 
     // ---- a blow (D-181) -------------------------------------------------------------------------------
     static readonly Color[] hot = ["#fffbe0", "#ffd95e", "#f08a24", "#b3281c"];
-    /// <summary>Sparks from the number of a blow that has just been multiplied; `n`: how often by now.</summary>
-    public void Embers(Box b, int n) {
+    /// <summary>From a million on it is hotter than fire, from a billion on it comes from the stars.</summary>
+    static readonly Color[] molten = ["#ffffff", "#fff0a0", "#ff9a2e", "#d2301c"], night = ["#ffffff", "#bfe4ff", "#7f9dff", "#5b3fd0"], dawn = ["#ffffff", "#ffe9b0", "#ff9fc0", "#9a7bff"];
+    static Color[] Heat(double n) => Force.Heat(n) switch { 7 => dawn, 6 => night, 5 => molten, _ => hot };
+    /// <summary>Sparks from the number of a blow that has just been multiplied; `n`: what it stands at now.</summary>
+    public void Embers(Box b, double n, double force) {
         Stage(2);
-        for (int i = 0, many = Math.Min(46, 10 + 6 * n); i < many; i++) {
+        var ramp = Heat(n);
+        float wild = 60 + 240 * (float)Force.Towards(force, 5);
+        for (int i = 0, many = Force.Embers(force); i < many; i++) {
             int side = i % 2 == 0 ? -1 : 1;
-            Add(new() { Is = Bit.Spark, X = (b.Cx + side * Rnd(.1f, .55f) * b.W) / Cell, Y = Rnd(b.Y + b.H * .2f, b.B) / Cell, Vx = side * Rnd(20, 90 + 26 * n) / Cell, Vy = Rnd(-190 - 24 * n, -40) / Cell, G = 520 / Cell, Max = Rnd(.3f, .6f), Size = Rnd(6, 11) / Cell, Ramp = hot, Outline = false });
+            Add(new() { Is = Bit.Spark, X = (b.Cx + side * Rnd(.1f, .55f) * b.W) / Cell, Y = Rnd(b.Y + b.H * .2f, b.B) / Cell, Vx = side * Rnd(20, 40 + wild) / Cell, Vy = Rnd(-150 - wild, -40) / Cell, G = 520 / Cell, Max = Rnd(.3f, .6f), Size = Rnd(6, 11) / Cell, Ramp = ramp, Outline = false });
         }
     }
-    /// <summary>It lands on the boss: a ring, and splinters. `power`: 1 to 3.</summary>
-    public void Hit(Box b, int power) {
+    /// <summary>Before a huge one: light runs into the number from all around, for `ms`.</summary>
+    public void Gather(Box b, double n, double force, double ms) {
         Stage(2);
-        float x = b.Cx / Cell, y = (b.Y + b.H * .6f) / Cell, z = b.W / Cell;
-        Add(new() { Is = Bit.Ring, X = x, Y = y, R0 = z * .3f, R1 = z * (.7f + .25f * power), W = z * .06f * power, Ramp = hot, Max = .34f, Flat = .85f });
-        for (int i = 0; i < 14 + 12 * power; i++) {
-            float a = Rnd(0, Tau), v = Rnd(90, 190 + 90 * power) / Cell, c = MathF.Cos(a) * v, s = MathF.Sin(a) * v;
-            if (i % 3 != 0) Add(new() { Is = Bit.Spark, X = x, Y = y, Vx = c * 1.4f, Vy = s - 40 / Cell, G = 300 / Cell, Drag = 2.4f, Max = Rnd(.25f, .5f), Size = Rnd(9, 16) / Cell, Ramp = hot, Outline = false });
-            else Add(new() { Is = Bit.Sprite, Im = Sprite("chip", lives[1].Main, lives[1].Light, lives[1].Pale), X = x, Y = y, Vx = c, Vy = s - 120 / Cell, G = 640 / Cell, Max = Rnd(.5f, .95f), Rot = Rnd(0, Tau), Vr = Rnd(-11, 11), Size = Rnd(1.6f, 3) / Cell });
+        Color[] ramp = [.. Heat(n).Reverse()];
+        for (int i = 0; i < 12 * force; i++) {
+            float a = Rnd(0, Tau), far = Rnd(150, 200 + 26 * (float)force) / Cell, late = Rnd(0, .45f) * (float)ms / 1000, max = (float)ms / 1000 - late, c = MathF.Cos(a) * far, s = MathF.Sin(a) * far * .7f;
+            Add(new() { Is = Bit.Spark, X = b.Cx / Cell + c, Y = b.Cy / Cell + s, Vx = -c / max, Vy = -s / max, Life = -late, Max = max, Size = Rnd(16, 34) / Cell, Ramp = ramp, Outline = false });
+        }
+    }
+    /// <summary>
+    /// It lands on the boss (D-209): rings, cracks, splinters, coins, and stars from a million on, more and further the harder it is
+    /// (Force.Bursts). For `stop` ms they hang in the air just where they have burst out. `end`: it was the last of his life.
+    /// </summary>
+    public void Hit(Box b, double n, double force, double stop, bool end) {
+        Stage(2);
+        float x = b.Cx / Cell, y = (b.Y + b.H * .6f) / Cell, z = b.W / Cell, late6 = (float)Force.Towards(force, 6), strong = (float)force;
+        var (ring, width, rings, sparks, fast, chips, cracks, coins, stars) = Force.Bursts(force);
+        var ramp = Heat(n);
+        float speed = (float)fast;
+        double t = now;
+        if (stop > 20) slow.Add((t + 34, t + 34 + stop, .04f));
+        if (end && force > 2) slow.Add((t + 34 + stop, t + 34 + stop + 420, .5f));
+        Burst(0, 1);
+        if (end) Burst(.42f, .7f); // he breaks once more when he falls
+        void Burst(float late, float k) {
+            if (force > 2.5) Add(new() { Is = Bit.Glow, Back = true, X = x, Y = y, R0 = z, R1 = (float)ring * .9f * k / Cell, W = .2f + .14f * late6, Ramp = [ramp[2]], Life = -late, Max = 1.1f });
+            for (int i = 0; i < cracks * k; i++) Add(new() { Is = Bit.Crack, X = x + Rnd(-2, 2), Y = y + z * .2f, Rot = i / (cracks * k) * Tau + Rnd(-.2f, .2f), Size = Rnd(.7f, 1.2f) * (9 + 34 * late6) / Cell, W = 1.6f + 2.6f * late6, Flat = .75f, Ramp = ramp, Life = -late, Max = Rnd(.5f, .8f) + .05f * strong });
+            for (int i = 0; i < rings; i++) Add(new() { Is = Bit.Ring, X = x, Y = y, R0 = z * .3f, R1 = (float)ring * k * (1 - .3f * i) / Cell, W = (float)width * (1 - .25f * i) / Cell, Ramp = ramp, Life = -late - .09f * i, Max = .34f + .5f * late6, Flat = .85f });
+            for (int i = 0; i < sparks * k; i++) { float a = Rnd(0, Tau), v = Rnd(.3f, 1) * speed * 1.4f / Cell; Add(new() { Is = Bit.Spark, X = x, Y = y, Vx = MathF.Cos(a) * v, Vy = MathF.Sin(a) * v * .8f - 40 / Cell, G = 300 / Cell, Drag = 2.4f, Life = -late, Max = Rnd(.25f, .5f) + .04f * strong, Size = Rnd(9, 16 + 2 * strong) / Cell, Ramp = ramp, Outline = false }); }
+            Thrown("chip", chips * k, 2.3f, 120);
+            Thrown("coin", coins * (late > 0 ? 1.5f : 1) * k, 2.2f, 200, 1.4f);
+            Thrown("star", stars * k, 2.1f, 160, 1.2f);
+            void Thrown(string name, float many, float size, float up, float far = 1) {
+                var im = Sprite(name, lives[1].Main, lives[1].Light, lives[1].Pale);
+                for (int i = 0; i < MathF.Round(many); i++) { float a = Rnd(0, Tau), v = Rnd(.35f, 1) * speed * far / Cell; Add(new() { Is = Bit.Sprite, Im = im, X = x, Y = y, Vx = MathF.Cos(a) * v, Vy = MathF.Sin(a) * v * .7f - up / Cell, G = 640 / Cell, Drag = .5f, Life = -late, Max = Rnd(.55f, 1) + .05f * strong, Rot = Rnd(0, Tau), Vr = Rnd(-11, 11), Size = Rnd(.8f, 1.4f) * size / Cell }); }
+            }
         }
     }
 

@@ -202,7 +202,7 @@ public sealed class SettingsPage : Page {
         if (One("most", Row("Most pictures per second", "Fewer keep the computer cool and quiet"), [.. Prefs.Rates.Select(r => ($"{r}", r == 0 ? "No limit" : $"{r}"))], Array.IndexOf(Prefs.Rates, p.Most)) is { } m) p.Most = Prefs.Rates[m];
         if (One("bits", Row("What flies about", "Fire, sparks and smoke of the cards"), [("all", "All"), ("fewer", "Less"), ("none", "Nothing")], p.Bits) is { } n) { p.Bits = n; D.Flying = p.Flying; App.Particles.Clear(); }
         yes = p.Shake;
-        if (Turn("shake", Row("The table shakes", "When a heavy card lands"), ref yes)) p.Shake = yes;
+        if (Turn("shake", Row("The table shakes", "When a heavy card or a blow lands"), ref yes)) p.Shake = yes;
         yes = p.Count;
         if (Turn("count", Row("Show pictures per second", "At the top left"), ref yes)) p.Count = yes;
     }

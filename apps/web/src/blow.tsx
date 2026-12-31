@@ -36,7 +36,7 @@ function fly(e: HTMLElement, a: Point, b: Point, ms: number, { size = 0, grow = 
   setTimeout(gone, all + 400);
 }
 /** The number, as hot as it is; `data-n`: what glows in it from a million on is painted over it. */
-const number = (n: number, className = ''): HTMLElement => { const e = Object.assign(document.createElement('b'), { className: `blow-flies number ${className || `hot${heatOf(n)}`}`, textContent: `−${big(n)}` }); e.dataset['n'] = e.textContent!; return e; };
+const number = (n: number, className = ''): HTMLElement => { const e = Object.assign(document.createElement('b'), { className: `blow-flies number ${className || `hot${heatOf(n)}`}`, textContent: `−${big(n)}` }); e.dataset['n'] = e.textContent!; e.style.setProperty('--wide', '18px'); return e; };
 /** A keepsake with what it does, as it stands in the results. */
 function thing(of: Element): HTMLElement {
   const e = Object.assign(document.createElement('ul'), { className: 'deeds blow-flies' });
@@ -142,7 +142,7 @@ export function BlowStage({ blow, children, onLand, onDone }: { blow: RoundBlow;
     <div className="blow-stage" ref={root} onClick={done} aria-hidden="true">
       <i className="blow-dark" />
       <span className={`blow-word ${thrown ? 'thrown' : ''}`} key={at}>{turn?.name ?? blow.word ?? 'Your damage'}</span>
-      <b ref={sum} className={`sum hot${heatOf(shown)} ${thrown ? 'thrown' : ''}`} style={{ '--grow': growth(sizeOf(shown)).toFixed(3) } as CSSProperties} data-n={big(shown)}>{big(shown)}</b>
+      <b ref={sum} className={`sum hot${heatOf(shown)} ${thrown ? 'thrown' : ''}`} style={{ '--grow': growth(sizeOf(shown)).toFixed(3), '--wide': `${Math.round(6 * Math.max(0, sizeOf(shown) - 4) ** 0.8 + 6)}px` } as CSSProperties} data-n={big(shown)}>{big(shown)}</b>
       <ul className="deeds blow-parts" ref={list}>{children}</ul>
     </div>
   );

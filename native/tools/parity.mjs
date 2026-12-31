@@ -3,6 +3,7 @@
 //   node native/tools/parity.mjs [games] [views.txt] > games.txt        node native/tools/parity.mjs --show 12 34   (game 12, step 34)
 import { closeSync, openSync, writeSync } from 'node:fs';
 import { applyAction, battleBot, battleDuel, battleStars, battleState, bossAt, BOSSES, cardsPlayedThisRound, chooseBotMove, countGame, createBattle, createConfig, createGame, createRng, currentPlayerId, DIFFICULTIES, freeAdvice, gameWinner, getPlayerView, LESSONS, nextBattleRound, noStats, roundSeed, startLesson } from '../../packages/game-engine/src/index.ts';
+import { blowLines } from './blow.mjs';
 import { dailyLines } from './daily.mjs';
 import { roadLines } from './road.mjs';
 import { weeklyLines } from './weekly.mjs';
@@ -170,3 +171,5 @@ if (!show) for (const line of await wayLines({ hash })) console.log(line);
 if (!show) for (const line of sealedLines({ hash })) console.log(line);
 // The examples that play by themselves (D-158): how the table stands after every step of them.
 if (!show) for (const line of showLines({ describe, hash })) console.log(line);
+// Blows in a fight (D-209): their time, their sounds and what flies.
+if (!show) for (const line of blowLines()) console.log(line);
