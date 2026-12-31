@@ -14,10 +14,11 @@
 .story-words .primary { margin-top: 6px; }
 .story-now.secret { background: #2c1d4d; color: #ffe9a8; box-shadow: 0 0 0 3px #b18af0; }
 .story-now.secret h2 { color: #ffe27a; }
+.story-now.secret .muted { color: #d9c4f5; }
 .story-now.secret .now-nth { color: #d9c4f5; }
 
 /* The way: to the right, down, and back to the left (--at6, --x6 …: where a stop lies, and where the next step goes). */
-.boss-grid.story-way { --cut-w: 56; --cut-h: 48; --px: 2px; --pic: calc(var(--cut-h) * var(--px) + 6px); --gx: 14px; --gy: 26px; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--gy) var(--gx); }
+.boss-grid.story-way { --cut-w: 116; --cut-h: 88; --px: 1px; --pic: calc(var(--cut-h) * var(--px) + 6px); --gx: 14px; --gy: 26px; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--gy) var(--gx); }
 .story-way > li { --x: var(--x6); --y: var(--y6); position: relative; grid-area: var(--at6); }
 .story-way > li.goes-on::after {
   content: ''; position: absolute; width: 16px; height: 6px; pointer-events: none; z-index: 1;
@@ -58,13 +59,13 @@ button.boss-card { zoom: 1; min-width: 0; }
 .figure > canvas { position: absolute; max-width: none; pointer-events: none; image-rendering: pixelated; }
 
 @media (max-width: 1100px) { .meet-scene { zoom: 2.5; } }
-@media (max-width: 860px) { .meet-side { justify-self: stretch; } .meet-side > .boss-card { justify-self: center; } .meet-scene { zoom: 2; } .now-pic .meet-scene, .now-pic > .place-pic { zoom: 2; } .boss-grid.story-way { --cut-w: 48; --cut-h: 40; } }
+@media (max-width: 860px) { .meet-side { justify-self: stretch; } .meet-side > .boss-card { justify-self: center; } .meet-scene { zoom: 2; } .now-pic .meet-scene, .now-pic > .place-pic { zoom: 2; } .boss-grid.story-way { --cut-w: 96; --cut-h: 80; } }
 @media (max-width: 640px) {
   .meet-scene { overflow-x: clip; }
   .story-now { grid-template-columns: minmax(0, 1fr); justify-items: center; padding: 12px; }
   .story-words { width: 100%; gap: 4px; } .story-words h2 { font-size: 26px; } .story-words p { font-size: 18px; }
   .story-words .primary { justify-self: stretch; }
-  .boss-grid.story-way { --cut-w: 46; --cut-h: 40; --gx: 12px; --gy: 22px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .boss-grid.story-way { --cut-w: 92; --cut-h: 80; --gx: 12px; --gy: 22px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .story-way > li { --x: var(--x3); --y: var(--y3); grid-area: var(--at3); }
   .story-way > li.goes-on::after { width: 16px; }
   .story-way .boss-tile-name { font-size: 16px; }
@@ -73,7 +74,7 @@ button.boss-card { zoom: 1; min-width: 0; }
 @media (max-width: 359px) {
   .now-pic .meet-scene, .now-pic > .place-pic { zoom: 1.5; }
   .now-find { display: none; }
-  .boss-grid.story-way { --cut-w: 38; --cut-h: 34; }
+  .boss-grid.story-way { --cut-w: 76; --cut-h: 72; }
 }
 /* Phones on their side. */
 @media (min-aspect-ratio: 13/10) and (max-height: 520px) {
@@ -81,7 +82,7 @@ button.boss-card { zoom: 1; min-width: 0; }
   .now-pic .meet-scene, .now-pic > .place-pic { zoom: 1.5; }
   .story-words { gap: 2px; } .story-words h2 { font-size: 23px; } .story-words p { font-size: 16.5px; line-height: 1.2; } .story-words .now-nth { font-size: 15px; }
   .story-words .primary { margin-top: 2px; min-height: 40px; padding-block: 4px; }
-  .boss-grid.story-way { --cut-w: 38; --cut-h: 32; --gx: 14px; --gy: 20px; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .boss-grid.story-way { --cut-w: 76; --cut-h: 64; --gx: 14px; --gy: 20px; grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .story-way > li.goes-on::after { width: 16px; }
   .story-way .boss-tile-name { font-size: 16px; }
   .stop-place, .stop-passed { font-size: 14px; }
