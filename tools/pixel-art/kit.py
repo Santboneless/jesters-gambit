@@ -61,6 +61,11 @@ ST = {'K': ('ink', 0), 'W': ('white', 4), 'w': ('white', 2), 'V': ('white', 3), 
       'h': ('skin', 1), 'k': ('skin', 2), 'j': ('skin', 3), 'a': ('skin', 4), 'H': ('skin', 0), 'E': ('bone', 4), 'e': ('bone', 2), 'x': ('bone', 1), 'M': ('steel', 4), 'm': ('steel', 2), 'n': ('steel', 1),
       'B': ('brown', 2), 'b': ('brown', 1), 'c': ('brown', 0), 'D': ('dark', 2), 'd': ('dark', 1), 'f': ('dark', 3), 'T': ('green', 4), 't': ('green', 2), 'U': ('green', 1), 'A': ('arc', 3), 'i': ('arc', 2), 'I': ('arc', 1), 'u': ('teal', 3), 'P': ('purple', 3)}
 
+def ramp(name, *tones):
+    """Another material, of five colours from deep to highlight (figures.py, places.py)."""
+    RAMPS[name] = tones
+    for t, h in enumerate(tones): ch = next(POOL); LET[name, t] = ch; PAL[ch] = h; TONE[ch] = (name, t)
+
 def _img(): im = Image.new('L', (W*Z, H*Z)); return im, ImageDraw.Draw(im)
 def _m(im): return np.asarray(im.resize((W, H), Image.BOX)) > 127
 def _q(x, y): return (x+M)*S*Z, (y+M)*S*Z
@@ -166,8 +171,8 @@ class Art:
             y0, y1, x0, x1 = ys.min(), ys.max()+1, xs.min(), xs.max()+1
             res.append(dict(name=n, x=q['x'], y=q['y'], on=q['on'], tip=q['tip'], alt=q['alt'], x0=int(x0), y0=int(y0), rows=[''.join(r) for r in g[y0:y1, x0:x1]]))
         return res
-FIG = {}
+FIG, FN = {}, {}  # FN: how a character is drawn, for figures that begin with it (figures.py)
 def fig(k, name):
     """Registers a character: FIG[k] = (name, parts), back to front."""
-    def w(fn): a = Art(); fn(a); FIG[k] = (name, a.out()); return fn
+    def w(fn): a = Art(); fn(a); FIG[k] = (name, a.out()); FN[k] = fn; return fn
     return w

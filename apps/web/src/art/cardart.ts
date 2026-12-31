@@ -6,6 +6,7 @@ import { mix, suitColours } from './Pixel.tsx';
 import { FIG, SCENE } from './cards.ts';
 import { FACE_ELSE, FACES, PORTRAIT } from './portraits.ts';
 import type { Part } from './cards.ts';
+import { FIGURES } from './figures.ts';
 import { PACKS, activeLook } from './theme.ts';
 import type { LookId, Pack } from './theme.ts';
 
@@ -17,7 +18,7 @@ const SUIT_TONES = 13;
 
 type RGB = readonly [number, number, number];
 const rgb = (hex: string): RGB => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as unknown as RGB;
-const fixedOf = new Map<Pack, RGB[]>();
+const fixedOf = new Map<Paints, RGB[]>();
 
 /** Same maths as suit_tones() in tools/pixel-art/kit.py. */
 function suitTones({ main, dark, light, tint }: { main: string; dark: string; light: string; tint: string }): string[] {
@@ -29,6 +30,9 @@ function suitTones({ main, dark, light, tint }: { main: string; dark: string; li
 /** The Sorcerer and the Jester have no suit: their few suit tones are the jester's purple. */
 const NO_SUIT = { main: '#7a55b0', dark: '#3a2566', light: '#cfb3f3', tint: '#e6dcf2' };
 
+/** The boss a card belongs to (bossCard() in story.ts). */
+const bossOn = (card: Card): BossId | null => (card.id.startsWith('boss-') ? (card.id.slice(5) as BossId) : null);
+
 /**
  * Which character is on a card: its rank, "wizard" or "jester", with the look in front unless it is the old kingdom
  * ("clockwork:7"). A card that a look has no picture of yet is the old kingdom's. Moves, effects and sounds go by it too.
@@ -37,13 +41,20 @@ export function artKey(card: Card, look: LookId = activeLook()): string {
   // The Crown (the Road, D-157) is a trump with a number of its own, and looks like nothing but itself.
   const id = card.id === CROWN ? CROWN : card.kind === 'number' ? String(card.rank) : card.kind;
   // A boss without a costume in this look comes as itself, from the old kingdom.
-  if (card.id.startsWith('boss-') && !PACKS[look]?.bosses?.[card.id.slice(5) as BossId]) return id;
+  const boss = bossOn(card);
+  if (boss && !PACKS[look]?.bosses?.[boss]) return id;
   return look !== 'medieval' && PACKS[look]?.cards[id] ? `${look}:${id}` : id;
 }
-function art(key: string): { pack: Pack; card: Pack['cards'][string] } {
+type Paints = Pick<Pack, 'codes' | 'fixed'>;
+/** `paints`: the colours of its parts. Those of a boss are its own (D-204): it isn't the card in another colour. */
+function art(key: string, card?: Card): { pack: Pack; card: Pack['cards'][string]; paints: Paints } {
   const [look, id] = key.includes(':') ? (key.split(':') as [LookId, string]) : (['medieval', key] as const);
   const pack = PACKS[look]!;
-  return { pack, card: pack.cards[id]! };
+  const own = pack.cards[id]!;
+  const boss = card && bossOn(card);
+  const figures = look === 'medieval' ? FIGURES : pack.figures;
+  const parts = boss && figures?.of[boss];
+  return parts ? { pack, card: { ...own, parts }, paints: figures! } : { pack, card: own, paints: pack };
 }
 /** The name on the ribbon. */
 export const artName = (card: Card, look?: LookId): string => art(artKey(card, look)).card?.name ?? '';
@@ -90,14 +101,14 @@ function canvas(w: number, h: number): HTMLCanvasElement {
 function memo<T>(make: (card: Card, look?: LookId) => T): (card: Card, look?: LookId) => T {
   const cache = new Map<string, T>();
   return (card, look) => {
-    const k = `${artKey(card, look)}|${suitKey(card)}`;
+    const k = `${artKey(card, look)}|${bossOn(card) ?? suitKey(card)}`;
     let v = cache.get(k);
     if (v === undefined) cache.set(k, (v = make(card, look)));
     return v;
   };
 }
 
-function paint(card: Card, pack: Pack, code: string, w: number, h: number, haze: number): ImageData {
+function paint(card: Card, pack: Paints, code: string, w: number, h: number, haze: number): ImageData {
   const tones = suitTones(card.kind === 'number' ? suitColours(card.suit) : NO_SUIT);
   const over = rgb(card.kind === 'number' ? tones[SUIT_TONES - 5]! : '#2a1a4a');
   let fixed = fixedOf.get(pack);
@@ -116,9 +127,9 @@ function paint(card: Card, pack: Pack, code: string, w: number, h: number, haze:
 
 /** A character's parts, painted for its suit, back to front. */
 export type Limb = Omit<Part, 'px'> & { h: number; data: ImageData; image: HTMLCanvasElement };
-export const limbs = memo((card, look): Limb[] => art(artKey(card, look)).card.parts.map(({ px, ...p }) => {
+export const limbs = memo((card, look): Limb[] => art(artKey(card, look), card).card.parts.map(({ px, ...p }) => {
   const h = lengthOf(px) / p.w;
-  const data = paint(card, art(artKey(card, look)).pack, px, p.w, h, 0);
+  const data = paint(card, art(artKey(card, look), card).paints, px, p.w, h, 0);
   const image = canvas(p.w, h);
   image.getContext('2d')!.putImageData(data, 0, 0);
   return { ...p, h, data, image };
@@ -143,5 +154,14 @@ function picture(card: Card, look: LookId | undefined, x: number, y: number, w: 
 }
 /** The whole picture. */
 export const cardURL = memo((card, look) => picture(card, look, 0, 0, SCENE.w, SCENE.h));
-/** Only the face, for a small square. */
-export const faceURL = memo((card, look) => picture(card, look, ...(FACES[artKey(card, look)] ?? FACE_ELSE), PORTRAIT.w, PORTRAIT.h));
+/** Only the face, for a small square. A boss may hold its head elsewhere than its card does: "boss-goblin", "clockwork:boss-goblin". */
+export const faceURL = memo((card, look) => picture(card, look, ...(FACES[artKey(card, look).replace(/[^:]+$/, card.id)] ?? FACES[artKey(card, look)] ?? FACE_ELSE), PORTRAIT.w, PORTRAIT.h));
+/** Somebody without a card, a scene or a frame: the figure at rest, cut to its size, and where its unit 0 lies in the picture (for story mode). */
+export const figureURL = memo((card, look): { url: string; w: number; h: number; x: number; y: number } => {
+  const drawn = limbs(card, look).filter((p) => !p.alt);
+  const [x0, y0] = [Math.min(...drawn.map((p) => p.x0)), Math.min(...drawn.map((p) => p.y0))];
+  const c = canvas(Math.max(...drawn.map((p) => p.x0 + p.w)) - x0, Math.max(...drawn.map((p) => p.y0 + p.h)) - y0);
+  const g = c.getContext('2d')!;
+  for (const p of drawn) g.drawImage(p.image, p.x0 - x0, p.y0 - y0);
+  return { url: c.toDataURL(), w: c.width, h: c.height, x: FIG.o - x0, y: FIG.o - y0 };
+});
