@@ -70,7 +70,7 @@ test('knows no such games (D-143): the first trick is won after five clicks, and
   await page.goBack();
   await expect(button(page, /^Story mode/)).toBeVisible();
   await page.goForward();
-  await expect(page.getByRole('heading', { name: /Free play/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Set up a game' })).toBeVisible();
 });
 
 test('knows such games (D-143): a first card after four clicks, against two easy bots, and you never wait for the others first', { tag: '@quick' }, async ({ browser }) => {
