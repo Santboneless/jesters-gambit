@@ -1,4 +1,4 @@
-// The Settings: everything a player can choose for themselves on this computer, in six calm groups. Opened from the Solo page
+// The Settings: everything a player can choose for themselves on this computer, in six calm groups. Opened from the home page
 // and from the Menu at a table, whose game waits meanwhile. What is chosen counts at once and stays in the save file.
 namespace JestersGambit.Desktop;
 using static Draw;

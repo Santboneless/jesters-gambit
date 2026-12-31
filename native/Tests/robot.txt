@@ -17,9 +17,12 @@ shot 1-title-tickled
 # With the keyboard alone: into free play, and a first round.
 key enter
 wait 600
-# Your statistics: nothing yet, and back again. (Past the button that shows a battle, and beside "Play online".)
-key up
-key up
+shot 1-home
+# Your statistics: nothing yet, and back again. (Below the Road, past How to play and the achievements.)
+key down
+key down
+key down
+key right
 key right
 key enter
 wait 300
@@ -27,10 +30,14 @@ on StatsPage
 shot 2-no-statistics
 key esc
 wait 300
-# (past the Road)
-key right
-key right
+# Free play: the game itself is the first thing there.
+key down
 key enter
+on FreeGames
+wait 200
+shot 2-free-play
+key enter
+on FreePlay
 wait 200
 key enter
 until bid:*
@@ -57,8 +64,9 @@ key q
 forget
 # With a controller alone: free play, a line to type in that holds nobody, a round, the Menu.
 until story
-pad stick-right
-pad stick-right
+pad stick-down
+pad bottom
+until setup
 pad bottom
 until start
 pad l
@@ -78,9 +86,12 @@ pad d-up
 pad bottom
 shot 8-controller-setup
 pad right
+until setup
+pad right
 until story
-pad d-right
-pad d-right
+pad d-down
+pad bottom
+until setup
 pad bottom
 until start
 # Held while the next screen comes up: it presses nothing there.
@@ -124,6 +135,7 @@ forget
 # Everything at once, six players.
 # A short game with one click, and back.
 click free
+click setup
 click length:short
 wait 100
 shot 14-short-game
@@ -170,6 +182,7 @@ key q
 forget
 # The fullest table there is: twelve players, everything on. The robot watches that all of it has its place.
 click free
+click setup
 click bots+
 click bots+
 click bots+
@@ -196,6 +209,7 @@ key q
 forget
 # The longest words there are: three players, nineteen cards, a side bet and every line that can come with it.
 click free
+click setup
 click more
 click reset
 click mod:HalfBlind
@@ -226,6 +240,7 @@ key q
 forget
 # Stacked decks: two cards lie before everybody, with six players and with twelve.
 click free
+click setup
 click more
 click reset
 click mod:Stacked
@@ -255,6 +270,7 @@ wait 100
 key q
 forget
 click free
+click setup
 click bots+
 click bots+
 click bots+
@@ -275,6 +291,7 @@ key q
 forget
 # (back to three players)
 click free
+click setup
 click bots-
 click bots-
 click bots-
@@ -285,8 +302,10 @@ click bots-
 click bots-
 click bots-
 key esc
+key esc
 # As the later visits expect it: everything on again, six players.
 click free
+click setup
 click more
 click reset
 click mod:Wheel
@@ -299,6 +318,7 @@ click done
 click bots+
 click bots+
 click bots+
+key esc
 key esc
 # A whole battle.
 click story
@@ -451,6 +471,7 @@ click group:animations
 click set:calm:on
 key esc
 click free
+click setup
 click start
 play 1
 wait 1200
@@ -470,6 +491,8 @@ key down
 key down
 key down
 key right
+key right
+key right
 key enter
 on SettingsPage
 wait 300
@@ -486,6 +509,11 @@ wait 200
 key esc
 wait 200
 shot 48-clockwork
+click honours
+wait 200
+hover honour:comeback
+shot 48-clockwork-achievements
+key esc
 click story
 wait 300
 shot 49-its-story
@@ -580,6 +608,7 @@ key esc
 wait 300
 # From a game and back: nobody plays meanwhile.
 click free
+click setup
 click start
 until bid:*
 key esc
@@ -627,7 +656,7 @@ key q
 wait 100
 key q
 forget
-# The Road: which of the four, what there is to find, a first keepsake with the keyboard, the boss that enters, "Start over?", and how it stands on the solo page.
+# The Road: which of the four, what there is to find, a first keepsake with the keyboard, the boss that enters, "Start over?", and how it stands on the home page.
 seed 5
 until road
 click road
@@ -827,7 +856,12 @@ click today
 until read
 wait 2500
 shot w6-next-week
+# Back to the home page and in again: it hasn't begun yet.
 key esc
+on Home
+click weekly
+until read
+key enter
 until bid:*
 key q
 wait 100
@@ -879,6 +913,7 @@ key esc
 key esc
 # A round with them, quickly, and with fewer things that fly. In the middle of it the usual keys come back, and the game goes on where it was.
 click free
+click setup
 click start
 until bid:*
 key x
@@ -941,7 +976,8 @@ click back
 key q
 key q
 forget
-until sealed
+until free
+click free
 click sealed
 on SealedSetup
 wait 300
@@ -975,13 +1011,14 @@ key q
 key q
 forget
 # The most players, with less motion, in the other theme, to the end, and again.
-until sealed
+until free
 click settings
 click group:look
 until look:clockwork
 click look:clockwork
 wait 500
 key esc
+click free
 click sealed
 click bots+
 calm
@@ -1010,7 +1047,8 @@ key q
 key q
 forget
 # Its two lessons, and its place in How to play.
-until sealed
+until free
+click free
 click sealed
 click lesson
 learn
@@ -1023,13 +1061,22 @@ shot f-sealed-in-guide
 key esc
 on SealedSetup
 key esc
-on Solo
+on FreeGames
+key esc
+on Home
 # Achievements: the page to its end, then the place in the Settings where card backs and tablecloths are chosen, and back again.
 until honours
 click honours
 wait 400
 on HonoursPage
 shot h-honours
+hover honour:comeback
+shot h-honours-where
+click honours:story
+key down
+key down
+wait 400
+shot h-honours-where-keys
 key end
 wait 600
 shot h-honours-end
@@ -1111,9 +1158,10 @@ see w
 shot w-extreme-end
 click show:end
 key esc
-on Solo
+on Home
 # From where a game is set up, and back to what was chosen there. At the end of an example comes the game itself.
 click free
+click setup
 click more
 click mod:Chaos
 click watch:chaos
@@ -1191,8 +1239,9 @@ key q
 wait 200
 forget
 # Games against bots go on after the program was closed (KeptGames.cs). Free play with stacked decks, killed in the middle of a trick: back with a controller, to the end, and counted once.
-on Solo
+on Home
 click free
+click setup
 gone go-on
 click more
 click reset
@@ -1257,6 +1306,7 @@ restart
 once
 click play
 click free
+click setup
 wait 300
 gone go-on
 # (closed at the results it was counted, and isn't there any more)
@@ -1353,6 +1403,7 @@ gone go-on
 click back
 key esc
 # Sealed Fate, killed while you choose a seal or play, and at the results of a round.
+click free
 click sealed
 gone go-on
 click start
@@ -1370,6 +1421,7 @@ wait 700
 mark
 restart
 click play
+click free
 click sealed
 wait 300
 shot k-sealed-setup
@@ -1383,6 +1435,7 @@ play 1
 mark
 restart
 click play
+click free
 click sealed
 click start
 wait 300
@@ -1395,6 +1448,7 @@ shot k-sealed-results
 play
 restart
 click play
+click free
 click sealed
 wait 300
 gone go-on
@@ -1414,6 +1468,7 @@ click story
 wait 300
 gone go-on
 key esc
+click free
 click sealed
 wait 300
 gone go-on

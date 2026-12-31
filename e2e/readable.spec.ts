@@ -383,8 +383,8 @@ for (const look of LOOKS) test(`the focus frame (${look}) can be seen on parchme
   };
   await go(page, '');
   await page.keyboard.press('Tab');
-  await page.getByRole('button', { name: 'Play solo' }).focus();
-  await frame('Play solo, on parchment');
+  await page.getByRole('button', { name: /^Story mode/ }).focus();
+  await frame('Story mode, on parchment');
   await freeGame(page);
   await playUntil(page, '.hand .legal');
   await page.keyboard.press('Tab');
@@ -411,7 +411,7 @@ const tooWide = (page: Page) => page.evaluate(() => {
 for (const height of [384, 325]) test(`the browser's zoom at 200 % on a laptop (683 x ${height}): everything is in reach, from the home page to the results`, async ({ browser }) => {
   const page = await openPage(browser, { width: 683, height });
   const wrong: string[] = [];
-  for (const [hash, asks] of [['', ['Play solo', 'Create room', 'Achievements', 'Statistics', 'Settings']], ['#solo', ['Back']], ['#free', ['Back']], ['#story', ['Back']], ['#stats', ['Back']], ['#achievements', ['Back']]] as const) {
+  for (const [hash, asks] of [['', ['Story mode', 'Daily deal', 'Create room', 'Achievements', 'Statistics', 'Settings']], ['#solo', ['Back']], ['#free', ['Back']], ['#story', ['Back']], ['#stats', ['Back']], ['#achievements', ['Back']]] as const) {
     await go(page, hash);
     wrong.push(...(await tooWide(page)).map((w) => `${hash || 'home'}: ${w}`));
     for (const name of asks) {

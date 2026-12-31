@@ -44,15 +44,15 @@ const DAMAGED = [
 ];
 /** Every page, and what stands on it if it isn't empty. */
 const PAGES = (page: Page): [hash: string, sign: Locator][] => [
-  ['', page.getByRole('button', { name: 'Play solo' })],
-  ['#solo', page.getByRole('heading', { name: /^Daily deal/ })],
+  ['', page.getByRole('button', { name: /^Weekly challenge/ })],
+  ['#solo', page.getByRole('button', { name: 'Set up a game' })],
   ['#stats', page.getByRole('heading', { name: 'Statistics' })],
   ['#achievements', page.locator('.achievements li').first()],
   ['#story', page.locator('.boss-tile').first()],
   ['#free', page.getByRole('button', { name: /^Start: you vs/ })],
   ['#extreme', page.getByRole('button', { name: /^Start: you vs/ })],
   ['#daily', page.locator('.round')],
-  ['#weekly', page.locator('.round')],
+  ['#weekly', page.locator('.round').or(page.getByRole('button', { name: "Let's play" }))],
   ['#road', page.getByRole('button', { name: 'Set out', exact: true }).or(page.getByRole('button', { name: 'Fight', exact: true })).or(page.locator('.offer').first()).or(page.locator('.round'))],
 ];
 async function allOpen(page: Page, why: string) {
@@ -126,23 +126,25 @@ const OLD = {
   'jg-road': { run: null, best: { bosses: 4, damage: 512 }, last: { bosses: 2, damage: 180, began: 5 } },
 };
 for (const [width, height] of [[1366, 768], [1366, 650], [390, 844]] as const) {
-  test(`Solo, the statistics and the achievements at ${width} x ${height}: Back is in sight without scrolling`, { tag: '@quick' }, async ({ browser }) => {
+  test(`free play, the statistics and the achievements at ${width} x ${height}: Back is in sight without scrolling`, { tag: '@quick' }, async ({ browser }) => {
     const page = await openPage(browser, OLD, width, height);
     for (const hash of ['#solo', '#stats', '#achievements']) {
       await page.goto(`${server.url}/${hash}`);
       await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeInViewport({ ratio: 1 });
     }
     if (height !== 768) return;
-    // All four ways to play as well, with everything that can stand in their panels.
-    await page.goto(`${server.url}/#solo`);
-    await expect(page.getByText('Best (Medium): 4 of 9 bosses')).toBeVisible();
-    for (const name of ['Continue the story', 'Set up a game', 'Set out', "Play today's deal", "This week's challenge"]) await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+    // All ways to play on the home page as well, with everything that can stand in their lines.
+    await page.goto(server.url);
+    await expect(page.getByText('Your best on Medium: 4 of 9 bosses')).toBeVisible();
+    const all = async () => { for (const name of [/^Story mode/, /^Free play/, /^The Road/, /^Daily deal/, /^Weekly challenge/, /^Ranked play/, /^Settings/]) await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 }); };
+    await all();
     // The week with the longest name, for somebody with a streak.
     await page.clock.setFixedTime(new Date(2027, 1, 24, 21, 0));
     await page.addInitScript(() => localStorage.setItem('jg-daily-played', '{"2026-11-02":5,"2027-02-21":3}'));
     await page.reload();
     await expect(page.getByText('Half-blind bidding and the double-edged sword')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText('4 days in a row').or(page.getByText('3 days in a row'))).toBeVisible();
+    await all();
   });
 }
 
@@ -150,6 +152,6 @@ test('the home page fits the smallest phone', async ({ browser }) => {
   const page = await openPage(browser, {}, 320, 568);
   await page.goto(server.url);
   const right = (sel: string) => page.locator(sel).first().evaluate((e) => e.getBoundingClientRect().right);
-  await expect(page.getByRole('button', { name: 'Play solo' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Story mode/ })).toBeVisible();
   expect(await right('.panel.choice')).toBeLessThanOrEqual(await right('.setup.home'));
 });

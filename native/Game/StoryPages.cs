@@ -9,13 +9,12 @@ public sealed class Story : Page {
     static readonly Dictionary<string, Suit> suits = new() { ["goblin"] = Suit.Clubs, ["witch"] = Suit.Clubs, ["crusader"] = Suit.Diamonds, ["basilisk"] = Suit.Clubs, ["hydra"] = Suit.Spades, ["sphinx"] = Suit.Diamonds, ["dragon"] = Suit.Hearts, ["lich"] = Suit.Spades,
         ["queen"] = Suit.Hearts, ["golem"] = Suit.Diamonds, ["kraken"] = Suit.Spades, ["giant"] = Suit.Clubs, ["siren"] = Suit.Hearts, ["demon"] = Suit.Hearts, ["king"] = Suit.Diamonds };
     public static Card CardOf(Boss b) => b.Card == "wizard" ? Card.Wizard(1) : b.Card == "jester" ? Card.Jester(1) : Card.Number(suits.GetValueOrDefault(b.Id, Suit.Hearts), int.Parse(b.Card));
-    /// <summary>For the home page: how far the story is, who comes next, and three faces for the picture.</summary>
-    public static (int Beaten, Boss[] List, Boss? Next, Boss[] Faces) SoFar(Save s) {
+    /// <summary>For the home page: how far the story is, and who comes next.</summary>
+    public static (int Beaten, Boss[] List, Boss? Next) SoFar(Save s) {
         var way = s.Way;
         Boss[] list = [.. way.Listed.Select(Theme.Dress)];
         var next = way.Next();
-        int i = Array.FindIndex(Journey.Stops, b => b.Id == next?.Id), mid = Math.Clamp(i < 0 ? Journey.Stops.Length - 2 : i, 1, Journey.Stops.Length - 2);
-        return (list.Count(b => way.Of[b.Id].Beaten), list, next is null ? null : Theme.Dress(next), Journey.Stops[(mid - 1)..(mid + 2)]);
+        return (list.Count(b => way.Of[b.Id].Beaten), list, next is null ? null : Theme.Dress(next));
     }
 
     /// <summary>What is told now, on which page, since when, and whether the reader was faster.</summary>

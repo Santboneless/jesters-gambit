@@ -266,11 +266,22 @@ smaller with distance and fade into haze, the table throws a shadow on the floor
 | ≤ 400 wide | Menu shows only its icon (its accessible name stays "Menu") |
 | ≤ 360 wide | smallest cards (0.43 / 0.38); smaller round label, the trump chip without its mini card |
 
-Menus keep the castle frame. Home: hero, then "Solo" (left) and "Multiplayer" (right) side by
-side, stacked below 640 px, where an invited player gets Multiplayer first (D-073). "Play solo" opens two more panels of
-the same kind: "Story mode" and "Free play", with the daily deal as a strip below them. Solo setup and lobby: two columns down to 860 px; on phones the Start row
-sticks to the bottom of the screen (focused fields scroll clear of it). Lobby: your name and "I'm ready"
-come first, then the players and "Add a computer player", then the rules.
+Menus keep the castle frame.
+
+## The menus (D-207)
+
+- **Home** (`online.tsx`, `homepanels.tsx`; in C# `Home.cs`): the hero, then three squares side by side: *Solo* (story mode, free play, the Road), *Today* (daily deal,
+  weekly challenge) and *Multiplayer*. A line is a sign, a name and how it stands there: who comes next, the run under way, played or not, how long until the next
+  one (`nextdeal.ts`). The lines of a square share its height. Without scrolling from 667 × 331 up; below 640 px one square under the other. The daily deal and the
+  week stand here and nowhere else. With an invite link there is only a name and one button (D-143).
+- **Free play** (`solomenu.tsx`, still `#solo`): the game, Sealed Fate, and the eight twists with their words; each leads to where it is set up.
+- **Every page begins with `PageHead`** (`pagehead.tsx`; in C# `Head` and `Back` in `Screens.cs`): Back at the top left with an arrow, the name of the page beside it, then at most a few
+  short things. It stays at the top while the page scrolls. Never a Back at the bottom. Esc and a controller's B do the same; the page says so itself, because it can mean more ("stop looking").
+  Sentences about the page go below it (`.page-lead`); a short one in the head disappears where there is no room.
+- What starts something is the one golden button, at the lower left; on setting-up pages its row stays in sight (`.setup-actions`).
+- Setting up a game and the lobby have two columns down to 860 px. Lobby: your name and "I'm ready" come first, then the players and "Add a computer player", then the rules.
+- **Achievements** (D-208): the text says what to do and nothing else. Where one can be had is data (`where`, `when` in `achievements.ts`), proven by tests, and stands in a small
+  display beside the tile you point at, choose or tap (`TipItem` in `ruletips.tsx`). A secret one doesn't say where. The arrows go from one to the next; left and right on the parts turn the page.
 
 ## Future ideas (not done)
 

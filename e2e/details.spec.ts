@@ -273,7 +273,7 @@ test('320 px: nothing is wider than its place on the home page, in the story and
   for (const look of LOOKS) {
     const page = await openPage(browser, [320, 568], { look });
     await page.goto(server.url);
-    await expect(page.getByRole('button', { name: 'Play solo' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Story mode/ })).toBeVisible();
     await shot(page, `narrow-home-${look}`);
     const [paper, panel] = [await box(page, '.screen'), await box(page, '.panel.choice')];
     expect.soft(Math.abs(panel.x + panel.width / 2 - paper.x - paper.width / 2), 'home is in the middle').toBeLessThan(2);

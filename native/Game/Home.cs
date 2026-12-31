@@ -18,7 +18,7 @@ public sealed class Home : Page {
 
     public Home(App app) : base(app) {
         runs = RoadWay.Load(app);
-        var (beaten, list, next, _) = Story.SoFar(app.Save);
+        var (beaten, list, next) = Story.SoFar(app.Save);
         story = KeptGames.StoryNote(app) ?? (next is null ? $"All {list.Length} beaten!" : next.Secret ? "All sixteen beaten. But someone else is waiting…" : $"{(beaten == 0 ? "First up" : "Next")}: {next.Name} {next.Title}");
         free = KeptGames.FreeNote(app) ?? $"Against bots, with {FreeGames.Twists.Length} twists to choose from";
         // The hardest road you have been on says the most.
@@ -91,7 +91,7 @@ public sealed class Home : Page {
             ("quit", "Quit the game", App.Quit, null),
         ];
         void Icon(string sign, string label, Box b, Color c) { Guide.Sign(D, sign, new(b.X + 13, b.Cy - 14, 28, 28)); D.Text(label, b.X + 50, b.Cy, 20, c); }
-        const float each = 176, between = 14;
+        const float each = 192, between = 14;
         float x = D.W / 2 - (foot.Length * (each + between) - between) / 2;
         foreach (var (id, label, go, icon) in foot) { Press(id, new(x, Bottom - 44, each, 44), icon is null ? label : "", go, inside: icon); x += each + between; }
         Ui.First("story");

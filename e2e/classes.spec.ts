@@ -97,7 +97,7 @@ test('no page changes the look of the table: every phase, all modes at once, Sea
   await ctx.close();
 });
 
-for (const [name, hash] of [['the home page', ''], ['solo', '#solo'], ['a free game', '#free'], ['the Road', '#road'], ['story', '#story'], ['Sealed Fate', '#extreme'], ['statistics', '#stats'], ['the daily deal', '#daily'], ['the weekly challenge', '#weekly']] as const) {
+for (const [name, hash] of [['the home page', ''], ['the games of free play', '#solo'], ['a free game', '#free'], ['the Road', '#road'], ['story', '#story'], ['Sealed Fate', '#extreme'], ['statistics', '#stats'], ['the daily deal', '#daily'], ['the weekly challenge', '#weekly']] as const) {
   test(`no page changes the look of another one: ${name}`, async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' });
     await ctx.addInitScript(quietly, 'medieval');

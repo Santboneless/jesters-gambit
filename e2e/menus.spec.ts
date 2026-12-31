@@ -58,7 +58,7 @@ test('achievements and statistics are two pages, each with its own button on the
   let there = 0;
   for (let i = 0; i < await parts.count(); i++) { await parts.nth(i).click(); there += await page.locator('.achievements li[data-id]').count(); }
   expect(there).toBe(ACHIEVEMENTS.length);
-  await expect(page.getByText(`0 of ${ACHIEVEMENTS.length}`)).toBeVisible();
+  await expect(page.locator('.achievements .have:visible')).toHaveText(`0 of ${ACHIEVEMENTS.length}`);
   await button(page, 'Back').click();
   await button(page, 'Statistics').click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Statistics');
@@ -273,27 +273,68 @@ test('"How to play" from a running game opens at the card for a quick look, and 
 });
 
 // ---- the modes, and setting up a game --------------------------------------------------------------------
-test('pointing at a mode says what it is, without starting anew at the next one; a click leads to the setup with it', async ({ browser }) => {
+test('free play: every mode says what it is, and a click leads to the setup with it; Back stands at the top left there and leads here', async ({ browser }) => {
   const page = await openPage(browser, '#solo', { speed: 1, calm: false });
-  const tip = page.locator('.tip-pop');
-  const point = async (name: string) => { const r = (await button(page, name).boundingBox())!; await page.mouse.move(r.x + 20, r.y + 20); await page.mouse.move(r.x + r.width / 2, r.y + 30, { steps: 3 }); };
-  await point('Half-blind bidding');
-  await expect(tip).toContainText('Bid without seeing half of your cards.');
-  const top = (await tip.boundingBox())!.y;
-  for (const [name, words] of [['Side bets', 'in secret'], ['Absolute chaos', 'every hand moves on'], ['Double-edged sword', 'Yours moves twice as far.']] as const) {
-    await point(name);
-    await expect(tip).toHaveCount(1);
-    await expect(tip).toContainText(words);
-    await expect(tip).toHaveClass(/goes-on/);
+  for (const [name, words] of [['Half-blind bidding', 'Bid without seeing half of your cards.'], ['Side bets', 'in secret'], ['Absolute chaos', 'every hand moves on'], ['Double-edged sword', 'Yours moves twice as far.']] as const) {
+    await expect(button(page, name).getByText(words)).toBeVisible();
   }
-  expect(Math.abs((await tip.boundingBox())!.y - top), 'it stays at its height').toBeLessThan(30);
   await button(page, 'Double-edged sword').click();
   await expect(page).toHaveURL(/#free$/);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('checkbox', { name: /^Double-edged sword/ })).toBeChecked();
   await expect(button(page, 'Watch an example: Double-edged sword')).toBeInViewport({ ratio: 1 });
   await expect(button(page, 'Play the lesson: Double-edged sword')).toBeInViewport({ ratio: 1 });
+  await button(page, 'Back').click();
+  await expect(page).toHaveURL(/#solo$/);
 });
+
+for (const [width, height, touch] of [[1366, 768, false], [1366, 625, false], [844, 390, true], [667, 331, true], [390, 844, true], [320, 568, true]] as const) {
+  test(`every page at ${width} x ${height}: Back at the top left before its name, also far down, and it covers nothing that is chosen (D-207)`, { tag: height === 625 ? '@quick' : [] }, async ({ browser }) => {
+    const page = await openPage(browser, '', { width, height, touch });
+    for (const [hash, name] of [['#solo', 'Free play'], ['#free', 'Set up a game'], ['#extreme', 'Sealed Fate'], ['#road', 'The Road'], ['#weekly', 'Weekly challenge'], ['#achievements', 'Achievements'], ['#stats', 'Statistics'], ['how', 'How to play'], ['ranked', 'Ranked play']] as const) {
+      await page.goto('about:blank');
+      await page.goto(`${server.url}/${hash.startsWith('#') ? hash : ''}`);
+      if (!hash.startsWith('#')) await button(page, name).click();
+      const [back, title] = [button(page, 'Back'), page.getByRole('heading', { level: 1 })];
+      await expect(title, hash).toHaveText(name);
+      const where = async () => { const [b, t] = [(await back.boundingBox())!, (await title.boundingBox())!]; return { b, t }; };
+      const { b, t } = await where();
+      expect(b.x, `${hash}: at the left`).toBeLessThan(width * 0.3);
+      expect(b.x + b.width, `${hash}: before the name`).toBeLessThanOrEqual(t.x + 1);
+      expect(b.y, `${hash}: at the top`).toBeLessThan(height * 0.25);
+      expect(b.height, hash).toBeGreaterThanOrEqual(touch ? 34 : 40);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${hash}: not wider than the window`).toBeLessThanOrEqual(0);
+      await page.evaluate(() => scrollTo({ top: 1e6, behavior: 'instant' }));
+      await expect(back, `${hash}: at the end of the page`).toBeInViewport({ ratio: 1 });
+      expect((await where()).b.y, hash).toBeLessThan(height * 0.25);
+      await back.click();
+      await expect(back, hash).toHaveCount(hash === '#free' || hash === '#extreme' ? 1 : 0);
+      if (hash === '#free' || hash === '#extreme') await expect(title).toHaveText('Free play');
+    }
+  });
+
+  test(`the home page at ${width} x ${height}: three squares, nothing over anything${width > height ? ', and everything in sight' : ''} (D-207)`, async ({ browser }) => {
+    for (const look of ['medieval', 'clockwork']) {
+      const page = await openPage(browser, '', { width, height, touch, look });
+      await expect(button(page, 'Create room')).toBeVisible();
+      const tops = await page.locator('.choices > section').evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().top)));
+      expect(tops).toHaveLength(3);
+      if (width > height) {
+        expect(new Set(tops).size, 'side by side').toBe(1);
+        for (const name of [/^Story mode/, /^Free play/, /^The Road/, /^Daily deal/, /^Weekly challenge/, 'Create room', 'Join', 'Ranked play', 'How to play', 'Settings']) await expect(button(page, name), String(name)).toBeInViewport({ ratio: 0.99 });
+      }
+      const wrong = await page.evaluate(() => {
+        const all = [...document.querySelectorAll<HTMLElement>('.home button, .home input')].map((e) => [e, e.getBoundingClientRect()] as const);
+        const over = all.flatMap(([a, x], i) => all.slice(i + 1).filter(([, y]) => x.right > y.left + 1 && x.left < y.right - 1 && x.bottom > y.top + 1 && x.top < y.bottom - 1).map(([b]) => `${a.textContent} and ${b.textContent}`));
+        // No words that stick out of their line.
+        const out = all.filter(([e]) => e.scrollWidth > e.clientWidth + 1 && !e.matches('input, :has(.new-tag)')).map(([e]) => `${e.textContent} is cut`);
+        return [...over, ...out];
+      });
+      expect(wrong).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    }
+  });
+}
 
 test('with a finger the words of the modes stand on the page, and the first tap already leads to the setup', async ({ browser }) => {
   // (Playwright's phones: a screen without a mouse.)
@@ -349,7 +390,7 @@ const places = (page: Page) => page.evaluate(() => {
   const stood = scrollY;
   scrollTo({ top: 0, behavior: 'instant' });
   const at = (e: Element) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((n) => Math.round(n)).join(' '); };
-  const all = [...document.querySelectorAll('.game-setup :is(h1, h2, legend, .opt, .opt-row, .chip, .game-facts > div, .rule-toggle, .rule-toggle input, .rule-text > *, .opt-row > *, .watch, .exp-toggle, .setup-actions > button, .you-box, .panel, .length-ways)')]
+  const all = [...document.querySelectorAll('.game-setup :is(h1, h2, legend, .opt, .opt-row, .chip, .game-facts > div, .rule-toggle, .rule-toggle input, .rule-text > *, .opt-row > *, .watch, .exp-toggle, .setup-actions > button, .page-head > *, .you-box, .panel, .length-ways)')]
     .map((e) => `${e.className || e.tagName} ${e.closest<HTMLElement>('[data-option]')?.dataset.option ?? e.textContent!.slice(0, 24).replace(/\d+/g, 'n')}: ${at(e)}`);
   scrollTo({ top: stood, behavior: 'instant' });
   return all;
