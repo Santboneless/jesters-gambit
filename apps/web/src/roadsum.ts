@@ -46,9 +46,10 @@ export function timing(blow: Sum): { at: number[]; rolls: number[]; draws: numbe
   });
   const { base = 0, total = 0, last = false } = blow;
   const all = sums({ base, parts: blow.parts, total });
-  // It stands again before the next one comes, and the last one before it flies.
-  const rolls = at.map((t, i) => Math.min(rollOf(all[i]!, all[i + 1]!), Math.max(40, (at[i + 1] ?? t + HANG_MS) - t - 20)));
   const size = sizeOf(total);
+  // It stands again before the next one comes, and the last one long enough to be read before it flies.
+  const room = (t: number, next = t + HANG_MS + breathOf(size)) => next - t - (next - t > 200 ? 80 : 20);
+  const rolls = at.map((t, i) => Math.min(rollOf(all[i]!, all[i + 1]!), Math.max(40, room(t, at[i + 1]))));
   const goes = now + HANG_MS + breathOf(size);
   return { at, rolls, draws: now, goes, lands: goes + STRIKE_MS, stop: total ? stopOf(size) : 0, ends: goes + STRIKE_MS + SETTLE_MS + calmOf(size, last) };
 }

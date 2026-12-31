@@ -87,8 +87,9 @@ public static class Force {
         var at = new double[b.Parts.Count];
         for (int i = 0; i < at.Length; i++) { if (i > 0 || b.Parts[i].Times > 0) now += b.Parts[i].Times > 0 ? times : adds; at[i] = now; }
         var all = Sums(b);
-        double[] rolls = [.. at.Select((t, i) => Math.Min(Roll(all[i], all[i + 1]), Math.Max(40, (i + 1 < at.Length ? at[i + 1] : t + Hang) - t - 20)))];
         double size = Size(b.Total), goes = now + Hang + Breath(size);
+        double Room(double gap) => Math.Max(40, gap - (gap > 200 ? 80 : 20));
+        double[] rolls = [.. at.Select((t, i) => Math.Min(Roll(all[i], all[i + 1]), Room(i + 1 < at.Length ? at[i + 1] - t : Hang + Breath(size))))];
         return new(at, rolls, now, goes, goes + Strike, b.Total > 0 ? Stop(size) : 0, goes + Strike + Settle + Calm(size, b.Last));
     }
     /// <summary>Everything that is heard until it lands: the number has a note, and the bigger it gets the higher that is.</summary>

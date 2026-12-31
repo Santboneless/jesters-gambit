@@ -275,14 +275,14 @@ public sealed partial class Table : IScreen {
             if (Tossing) Toss(); else Summary();
             if (tutor is not null) Coach(ms);
         }
+        TopBar();
+        fight?.Dim();
+        fight?.Bar(this);
         // (The frame stays where it is when the table shakes.)
         var (dx, dy) = (d.Dx, d.Dy);
         (d.Dx, d.Dy) = (0, 0);
         d.TornEdge(new(16, 16, d.W - 32, d.H - 32), 16);
         (d.Dx, d.Dy) = (dx, dy);
-        TopBar();
-        fight?.Dim();
-        fight?.Bar(this);
         fight?.Show(id => id.StartsWith("seat:", StringComparison.Ordinal) ? PlateOf(Array.FindIndex(g.Players, p => p.Id == id[5..])) : bag.TryGetValue(id, out var b) ? b : null);
         if (fight is { Making: true }) Parts.Add(("blow", Box.Mid(d.W / 2, d.H / 2, 300, 120)));
         app.Particles.Show(false);
