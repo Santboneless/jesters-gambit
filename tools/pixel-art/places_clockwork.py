@@ -14,6 +14,44 @@ nd = kit.nd
 CHECK = np.indices((H, W)).sum(0) % 2 == 0
 sin, cos, rad = np.sin, np.cos, np.radians
 
+# ---- the colours of the journey: five tones each, from deep to bright
+ramp('night', '#0c1024', '#161f3f', '#26365f', '#40578a', '#7490b4')
+ramp('eve', '#1d2c4a', '#3a4c68', '#74778a', '#c79a80', '#f8cd8c')      # a foggy evening sky
+ramp('town', '#1a1f38', '#2b3553', '#46526e', '#6d7485', '#a59a94')     # houses in it
+ramp('parl', '#231422', '#4a2830', '#7d4638', '#b87a4a', '#eab978')     # a room where it is always about five
+ramp('murk', '#141b24', '#26343c', '#46585c', '#74887f', '#b3bfa6')    # fog between houses, after dark
+ramp('dusk', '#1b1a3c', '#3d3363', '#7d5480', '#d77f74', '#fbbf80')      # the last light over the roofs
+ramp('slate', '#15162b', '#272a48', '#3f4568', '#666d8e', '#9da3b8')
+ramp('clay', '#3a1d20', '#6d3a2b', '#a5673b', '#d29a56', '#f0cd8b')      # the ground under the city
+ramp('soil', '#160f18', '#2a1b24', '#45292b', '#694136', '#926046')
+ramp('leaf', '#173b35', '#2c6646', '#5a9a4e', '#a5cd62', '#e6f2a0')      # a garden in the morning
+ramp('mist', '#6f9ba0', '#93bdb4', '#b9d9c4', '#dcecd0', '#fbfae0')
+ramp('pane', '#2f6d78', '#5aa3a4', '#93cfc4', '#cdeedd', '#ffffff')
+ramp('cream', '#8a5a62', '#c48c80', '#e8bf9f', '#f8e2bf', '#fff8e4')     # five o'clock
+ramp('rose', '#5c2440', '#a0425a', '#d8727a', '#f2a8a0', '#ffdccb')
+ramp('mint', '#24524e', '#4b8a7c', '#84bea2', '#bfe2c4', '#ecfae2')
+ramp('acid', '#0f2b2a', '#1c5043', '#3d8a4c', '#8fcf4a', '#e9ff9a')     # a green light nobody has explained yet
+ramp('lab', '#101a26', '#1a2c38', '#2c4852', '#527374', '#93b3a0')
+ramp('storm', '#151b26', '#2a3743', '#4b5e6a', '#7b8e93', '#b4c0ba')    # rain on iron
+ramp('oil', '#0b0b16', '#171b2d', '#272d49', '#474d75', '#8c88b0')      # water that is mostly something else
+ramp('sulf', '#17241f', '#2c4238', '#5a6f4e', '#a19d5e', '#e6d38a')     # fog over a harbour
+ramp('deep', '#06202f', '#0e3a4e', '#1a6070', '#3b9793', '#a0dcbc')     # daylight that has come a long way down
+ramp('coral', '#4a1a3a', '#8f2f56', '#d6566a', '#f58f7e', '#ffd0b0')
+ramp('rust', '#1c0c1b', '#3d1631', '#6d2742', '#ac4a4c', '#efa274')     # warm, damp, and somewhere it hisses
+ramp('verd', '#0f2a30', '#1f4f50', '#3c8072', '#79b594', '#c4e6bc')     # copper that has been wet for a hundred years
+ramp('dusty', '#17132c', '#2a2147', '#453667', '#6f5a8c', '#a994b4')   # the inside of a tower that nobody airs
+ramp('dial', '#8a5428', '#c98a3c', '#f0c060', '#fbe39a', '#fff8d8')
+ramp('coal', '#120a10', '#26141b', '#432029', '#6e3232', '#a85a40')     # bricks that are never cold
+ramp('velvet', '#0c2621', '#13403a', '#1d5c4e', '#3c8566', '#8cc48e')   # the best restaurant in the city
+ramp('ember', '#2a1630', '#5e2a48', '#a84a4e', '#e8854e', '#ffcf82')    # sundown over iron
+ramp('plush', '#1d0c22', '#3c1534', '#6e2246', '#a63a52', '#e07a6e')     # curtains that have not moved for years
+ramp('gloom', '#120e22', '#221a38', '#3a2e54', '#5f5078', '#a294ae')
+ramp('fair', '#0b1826', '#12283a', '#1f4256', '#3a6876', '#7fa8a4')     # a fair long after closing time
+ramp('attic', '#191226', '#2f2140', '#4e3556', '#7e5866', '#b98f7c')    # wood under a roof, at night
+ramp('lampl', '#5c3a34', '#96603f', '#cf9a55', '#f3cf83', '#fff3c4')    # the same wood in the light of her lamp
+ramp('lilac', '#191a2c', '#31354f', '#575d7c', '#8a8fa6', '#c8c8d0')   # fog with nobody in it
+ramp('dawn', '#2c2752', '#6a4684', '#c26a8c', '#f7a586', '#ffe2ac')    # the morning after
+
 # ---- light and air
 def bands(s, m, y0, y1, *tones):
     """A sky or a wall in flat bands from y0 down to y1; two rows of dithering hide each seam. tones: (material, tone)."""
@@ -118,9 +156,6 @@ def floor(s, y, mat, t, line, vx, step=16, rows=(0, 3, 7, 13, 21)):
     for x in range(-6*W, 7*W, step*4): s.f(cv(1, (vx+(x-vx)*.16, y), (x, H+20)) & m, mat, line)
 
 # ---- the world
-ramp('night', '#0c1024', '#161f3f', '#26365f', '#40578a', '#7490b4')
-ramp('eve', '#1d2c4a', '#3a4c68', '#74778a', '#c79a80', '#f8cd8c')      # a foggy evening sky
-ramp('town', '#1a1f38', '#2b3553', '#46526e', '#6d7485', '#a59a94')     # houses in it
 @place('world0', stand=None, air='steam', lights=((96, 27, 15), (45, 57, 9), (122, 43, 8)))
 def _(s, f):  # the whole city: chimneys, a steam tram on its viaduct, a house that goes for a walk, an airship, the clock tower
     bands(s, ALL(), 0, 66, ('eve', 0), ('eve', 1), ('eve', 1), ('eve', 2), ('eve', 3), ('eve', 4)); disc(s, 72, 46, (17, 'eve', 4), (10, 'fire', 4))
@@ -165,9 +200,125 @@ def _(s, f):  # the whole city: chimneys, a steam tram on its viaduct, a house t
         s.f(re(xm-6, y, xm+7, y+1), 'town', 3)
     for x, y in ((20, 70), (79, 77)): ob(s, re(x, y, x+8, 96), 'copper', d=2, b=-.7); s.bricks(re(x, y+3, x+8, 96), 'copper', 0, 4, 5); ob(s, re(x-1, y-1, x+9, y+2), 'copper', d=1, b=-.2); ob(s, re(x+2, y-5, x+6, y-1), 'copper', d=1, b=-.1)
 
+@place('world1', stand=None, air='steam', lights=((68, 17, 13), (68, 78, 8)), cast=((9, 25, 105), (12, 112, 105, True)))
+def _(s, f):  # everything ticks, and two who quarrelled say how many tricks they will win
+    s.f(ALL(), 'parl', 2)
+    for x in range(0, W, 8): s.f(re(x, 0, x+4, 70), 'parl', 1)
+    # the window: fog, chimneys, tea time
+    m = re(47, 12, 90, 58) | el(68.5, 13, 21.5, 12); ob(s, nd.binary_dilation(m, iterations=3), 'brown', d=2, b=.1); bands(s, m, 2, 58, ('eve', 1), ('eve', 2), ('eve', 3), ('eve', 4))
+    for x, y, w in ((48, 40, 8), (57, 34, 6), (64, 42, 9), (74, 36, 6), (81, 41, 9)): s.f(re(x, y, x+w, 58), 'eve', 1); s.f(po((x-1, y), (x+w/2, y-5), (x+w+1, y)) & m, 'eve', 1); s.f(re(x+2, y+3, x+3, y+5) | re(x+w-3, y+6, x+w-2, y+8), 'fire', 3)
+    [plume(s, x, y, 7, -7, 4, 1, 2.6, 'eve', 4, x) for x, y in ((60, 26), (78, 28))]; s.f(re(68, 1, 69, 58), 'brown', 2); s.f(re(47, 30, 90, 31), 'brown', 2)
+    # clocks, and no two agree
+    for x, y, r, h, mi, c in ((14, 15, 10, 4, 57, 'gold'), (34, 8, 6, 5, 5, 'copper'), (33, 25, 5, 4, 40, 'steel'), (103, 12, 7, 5, 0, 'copper'), (122, 14, 10, 5, 2, 'gold'), (104, 29, 5, 4, 55, 'gold'), (128, 34, 6, 5, 10, 'steel'), (6, 34, 6, 5, 20, 'copper')): clock(s, x, y, r, h, mi, c)
+    s.p(re(-2, 62, 138, 66), 'brown', d=1, b=.2); s.f(re(0, 66, W, H), 'parl', 0)
+    # a lamp over the table
+    shine(s, 68, 20, 30, 20, clip=np.isin(s.g, [LET['parl', k] for k in range(5)])); s.f(cv(1, (68, -1), (68, 8)), 'ink', 0); ob(s, po((56, 18), (62, 9), (75, 9), (81, 18)), 'red', d=2, b=.1); s.f(re(56, 17, 81, 18), 'gold', 3); s.f(el(68.5, 18.4, 7, 3) & re(0, 18, W, 30), 'fire', 4)
+    # in front: green cloth, tea, two hands of cards, a trick that somebody just won
+    m = el(68, 97, 74, 19); f.p(m, 'brown', d=2, b=.2); c = el(68, 99, 68, 18); f.f(c, 'verd', 1); f.f(c & el(68, 96, 46, 12), 'verd', 2)
+    fan(f, 27, 90, 5, 74, 11, 8, ('red', 2)); fan(f, 109, 90, 5, 74, 11, 8, ('water', 1))
+    for x, y, a, c in ((60, 88, -14, 'red'), (70, 87, 9, 'verd'), (78, 91, 24, 'water')): u = rad(a); q = po(*[(x+dx*cos(u)-dy*.7*sin(u), y+dx*sin(u)+dy*.7*cos(u)) for dx, dy in ((-4.4, -6), (4.4, -6), (4.4, 6), (-4.4, 6))]); f.f(ring(q), 'ink', 0); f.f(q, 'bone', 4); f.p(el(x, y, 1.8, 1.8), c, d=1)
+    f.p(el(68, 72.5, 9, 7.4), 'steel', d=3, b=.3); f.p(cv(3, (61, 75), (55, 72), (53, 67), w2=2), 'steel', d=1, b=.3); f.p(cv(1.8, (76, 68), (82, 70), (76, 77)), 'steel', d=1); f.p(el(68, 65, 4.6, 1.8), 'gold', d=1, b=.2); f.p(el(68, 62, 1.7), 'gold', d=1); f.p(cog(68, 73, 3.6, 8, 0, 1, 1), 'gold', d=1, b=.1); f.f(re(56, 79, 80, 81), 'gold', 1)
+    cup(f, 48, 87, 7); cup(f, 90, 85, 7)
+    f.p(el(123, 90, 8, 2), 'white', d=1, b=.2); f.p(re(119, 85, 128, 89), 'brown', d=1); f.flame(123, 86, 7, 11)      # whatever happens to be on fire
+    ink(f)
+
+# ---- the letter
+@place('begin0', stand=None, air='dust', lights=((112, 45, 15), (54, 44, 3)))
+def _(s, f):  # a room at night, and the telegraph rattles
+    s.f(ALL(), 'night', 1)
+    for x in range(0, W, 10): s.f(re(x, 0, x+5, 74), 'night', 2); s.dots([(x+7, y) for y in range(5, 72, 11)], 'night', 3)
+    # the window: fog outside, and a light in every house, for it rattles there, too
+    m = re(12, 8, 60, 62); ob(s, nd.binary_dilation(m, iterations=3), 'brown', d=2, b=-.6); bands(s, m, 6, 62, ('eve', 0), ('eve', 0), ('eve', 1), ('eve', 1), ('eve', 2)); s.f(el(24, 18, 6) & m, 'bone', 3); s.f(el(23, 17.4, 5) & m, 'bone', 4)
+    for x, y, w, t in ((10, 38, 9, 1), (20, 32, 8, 1), (30, 40, 10, 1), (41, 34, 8, 1), (50, 39, 12, 1)):
+        q = (re(x, y, x+w, 62) | po((x-1, y), (x+w/2, y-6), (x+w+1, y))) & m; s.f(q, 'town', t); s.f(q & ~moved(q, 1, 0), 'town', t+1); [win(s, i, j, 2, 3, 'fire', 3) for i in range(x+2, x+w-2, 4) for j in (y+3, y+10)]
+    s.f(fog(s, 55, 'eve', 2, 4, 9, 3) & ~m, 'night', 2); fog(s, 60, 'eve', 2, 8, 9, 3, 14, 58, 12, m)
+    s.f(re(35, 8, 37, 62), 'brown', 1); s.f(re(12, 33, 60, 35), 'brown', 1); s.f(re(35, 8, 36, 62) | re(12, 33, 60, 34), 'brown', 2); ob(s, re(5, 63, 67, 67), 'brown', d=1, b=0)
+    # curtains, a coat on its hook, a picture
+    for x, d in ((2, 1), (70, -1)): q = po((x, 2), (x+d*15, 2), (x+d*11, 30), (x+d*5, 46), (x+d*8, 72), (x, 72)); ob(s, q, 'plush', d=3, b=-.5); [s.f(cv(1, (x+d*k, 2), (x+d*k*.8, 28), (x+d*k*.4, 46), (x+d*k*.6, 72)) & q, 'plush', 0) for k in (5, 10)]
+    ob(s, re(-2, 0, 76, 4), 'gold', d=1, b=-.7); ob(s, re(80, 14, 90, 17), 'brown', d=1); [ob(s, po((85+d*5, 21), (85+d*10, 25), (85+d*13, 54), (85+d*8, 55)), 'fur', d=2, b=-1) for d in (-1, 1)]; ob(s, po((79, 20), (91, 20), (94, 74), (76, 74)), 'fur', d=3, b=-.6); s.f(cv(1, (85, 30), (85, 74)), 'brown', 0); s.f(po((80, 20), (90, 20), (85, 32)), 'brown', 1); s.f(cv(1, (80, 20), (85, 32), (90, 20)), 'fur', 3); [s.dots(((87, y),), 'gold', 3) for y in (36, 43, 50)]; ob(s, el(85, 14, 9, 2) | re(80, 6, 90, 14), 'dark', d=2, b=-.1); s.f(re(80, 11, 90, 13), 'red', 1)
+    s.f(re(0, 74, W, H), 'night', 0)
+    # the lamp, and everything warm around it
+    q = np.isin(s.g, [LET['night', k] for k in range(5)]); swap(s, soft(el(112, 46, 34, 40), 2) & q, night='attic'); shine(s, 112, 44, 34, 24, 15, clip=q); shine(s, 112, 44, 30, clip=re(76, 0, 98, 74) & ~q)
+    ob(s, re(110, 50, 115, 78), 'gold', d=1.4); ob(s, po((98, 46), (105, 32), (119, 32), (126, 46)), 'verd', d=3, b=.3); s.f(re(98, 45, 126, 47), 'gold', 3); s.f(el(112, 48, 8, 2.6) & re(0, 47, W, 60), 'fire', 4)
+    # in front: the desk and on it the machine, its paper strip runs down to the floor
+    f.p(re(-2, 78, 138, 84), 'brown', d=2, b=.2); f.f(re(0, 84, W, H), 'brown', 0); f.f(re(6, 87, 58, 95) | re(66, 87, 128, 95), 'brown', 1); f.p(el(32, 91, 2), 'gold', d=1); f.p(el(97, 91, 2), 'gold', d=1)
+    f.p(el(112, 78, 9, 2.4), 'gold', d=1, b=.1); f.p(re(110, 66, 115, 78), 'gold', d=1.4)
+    f.p(re(38, 72, 88, 79), 'brown', d=2, b=.5); f.p(re(36, 78, 90, 81), 'brown', d=1, b=.2); f.f(re(40, 75, 86, 76), 'gold', 2)
+    for x in (52, 62):
+        f.p(re(x-4, 56, x+5, 72), 'copper', d=2, b=.1); [f.f(re(x-4, y, x+5, y+1), 'copper', 0) for y in range(58, 72, 2)]; f.p(re(x-5, 54, x+6, 57), 'gold', d=1, b=.2); f.p(re(x-5, 70, x+6, 73), 'gold', d=1)
+    f.p(cv(3, (47, 49), (74, 51)), 'steel', d=1, b=.4); f.p(re(70, 46, 74, 72), 'gold', d=1.4, b=.1); f.p(el(47, 48, 2.8), 'steel', d=1.4, b=.4); f.p(el(57, 41, 6, 5) & re(0, 0, W, 43), 'gold', d=2, b=.4); f.f(re(56, 43, 58, 50), 'gold', 1)
+    f.p(el(80, 58, 11), 'bone', d=2, b=.1); [f.f(el(80, 58, r) & ~el(80, 58, r-1), 'bone', 2) for r in (8.6, 6)]; f.p(el(80, 58, 3), 'gold', d=1, b=.1)
+    strip = [(70, 64), (58, 67), (42, 68), (30, 66), (22, 71), (26, 78), (20, 83), (10, 81), (4, 87), (12, 92), (20, 97)]; m = cv(5, *strip); f.f(m, 'bone', 4); f.f(m & moved(~m, 0, -1), 'bone', 2); P = kit.spline(strip); [f.f(re(int(P[k][0]), int(P[k][1]), int(P[k][0])+(3 if k % 3 else 1), int(P[k][1])+1), 'ink', 0) for k in range(20, len(P)-8, 13)]
+    for q in (((66, 36), (69, 33)), ((68, 41), (72, 40)), ((48, 36), (45, 33)), ((46, 41), (42, 40)), ((57, 34), (57, 30))): f.f(cv(1, *q), 'fire', 3)
+    ink(f)
+
+@place('begin1', stand=None, air='dust', lights=((20, 26, 14), (66, 72, 5)))
+def _(s, f):  # the Automaton at the old fair has opened its own back and changes the wires
+    s.f(ALL(), 'plush', 1)
+    for x in range(-60, 200, 18): s.f(po((68+(x-68)*.3, -20), (68+(x+9-68)*.3, -20), (x+9, 98), (x, 98)), 'plush', 0)
+    # thirty years of lost evenings, scratched into the boards
+    b = re(84, 8, 136, 66); ob(s, b, 'attic', d=1, b=-.2); [s.f(re(84, y, 136, y+1), 'attic', 0) for y in range(17, 66, 10)]
+    for j, y in enumerate(range(11, 64, 10)):
+        for x in range(87, 134, 13): [s.f(re(x+k*2, y, x+k*2+1, y+5), 'attic', 3) for k in range(4)]; s.f(cv(1, (x-2, y+4), (x+9, y+1)), 'attic', 4)
+    # the lantern
+    q = np.isin(s.g, [LET[m, k] for m in ('plush', 'attic') for k in range(5)]); shine(s, 20, 28, 58, 40, 24, clip=q); s.f(cv(1, (20, -1), (20, 17)), 'ink', 0); ob(s, re(14, 17, 27, 38), 'iron', d=1); s.f(re(16, 20, 25, 36), 'fire', 4); s.f(re(16, 33, 25, 36), 'fire', 3); s.f(re(20, 20, 21, 36), 'iron', 1); ob(s, po((13, 18), (17, 13), (24, 13), (28, 18)), 'iron', d=1, b=.4)
+    # the mirror: its face, and for the first time it isn't smiling for anybody
+    ob(s, el(109, 37, 21, 24), 'gold', d=3, b=0); s.f(el(109, 37, 17, 20), 'ink', 0); m = el(109, 37, 16, 19); s.f(m, 'gloom', 2); s.f(po((92, 30), (108, 10), (116, 10), (92, 42)) & m, 'gloom', 3)
+    [s.p(cv(6, (109+d*4, 32), (109+d*11, 25), (109+d*16, 33), w2=3) & m, c, d=2) for d, c in ((-1, 'teal'), (1, 'bone'))]; h = el(109, 43, 11, 12) & m; s.f(ring(h) & m, 'ink', 0); s.p(h, 'teal', d=3, b=-.4); s.p(h & re(109, 0, W, H), 'bone', d=3, b=0)
+    s.f(cv(2.4, (98, 36), (109, 32), (120, 36)) & m, 'red', 2); ob(s, el(104, 42, 2.6), 'ink', d=1); s.f(re(104, 41, 105, 43), 'gold', 3); s.f(el(114, 42, 2.6), 'gold', 3); s.f(re(114, 40, 115, 45), 'ink', 0); s.p(el(109, 47, 2), 'red', d=1, b=.3); s.f(re(105, 52, 114, 53), 'ink', 0)
+    # its back: cap, head, barrel of a body
+    for d, c in ((-1, 'teal'), (1, 'bone')): ob(s, cv(13, (54+d*6, 26), (54+d*18, 14), (54+d*28, 26), (54+d*29, 34), w2=5), c, d=4, b=-.1); ob(s, cog(54+d*29, 37, 4.4, 8, 0, 1.4, 1.2), 'gold', d=1, b=.1)
+    ob(s, el(54, 34, 15, 15), 'bone', d=5, b=-.3); s.p(el(54, 34, 15, 15) & re(0, 0, 54, H), 'teal', d=5, b=-.5); ob(s, cv(4, (39, 31), (54, 26), (69, 31)), 'red', d=1.4, b=.2); [s.dots(((x, y),), 'gold', 3) for x, y in ((44, 28), (51, 26), (58, 26), (65, 28))]; s.p(po((70, 17), (78, 17), (82, 25), (74, 27)), 'red', d=1.4, b=.1); ob(s, re(49, 46, 60, 54), 'steel', d=1.4, b=-.2)
+    ob(s, bl((28, 98), (25, 70), (36, 53), (54, 50), (72, 53), (83, 70), (80, 98)), 'teal', d=7, b=-.2); [ob(s, el(54+k*7, 53+abs(k)*1.2, 4, 3.4), ('bone', 'teal', 'red')[k % 3], d=1.4, b=.1) for k in (-3, 3, -2, 2, -1, 1, 0)]
+    # the little door, and what is behind it
+    ob(s, po((39, 61), (25, 58), (23, 92), (39, 90)), 'teal', d=1.4, b=.4); s.f(po((37, 64), (27, 62), (26, 88), (37, 87)), 'teal', 1); s.dots(((26, 75),), 'gold', 4)
+    q = re(39, 60, 71, 92); s.f(nd.binary_dilation(q), 'gold', 1); s.f(q, 'ink', 0); s.f(re(40, 61, 70, 91), 'soil', 1); gears(s, (47, 69, 7, 'gold', 2, 3, 10, 0), (58, 66, 5, 'copper', 2, 3, 9, 8), (49, 83, 6, 'copper', 2, 3, 9, 4), (62, 85, 7, 'gold', 1, 2, 10, 5))
+    for c, *p in (('red', (40, 78), (50, 76), (56, 80), (66, 74)), ('teal', (44, 91), (50, 86), (56, 74), (57, 61)), ('fire', (70, 66), (62, 72), (54, 72), (52, 62)), ('arc', (64, 91), (60, 82), (64, 78), (70, 80))): s.f(cv(2.4, *p), 'ink', 0); s.f(cv(1.2, *p), c, 3 if c != 'red' else 2)
+    # an arm that can do what no other arm can: elbow out, hand in its own back
+    for w, *p in ((9, (79, 62), (95, 70)), (8, (95, 71), (76, 76))): ob(s, cv(w, *p), 'teal', d=3, b=.1)
+    ob(s, el(95, 70, 5.4), 'gold', d=2); ob(s, re(76, 71, 81, 81), 'bone', d=1); ob(s, el(71, 75, 5.6, 5), 'white', d=2, b=.2); ob(s, cv(3, (68, 73), (64, 72), (62, 74)), 'white', d=1, b=.3); ob(s, cv(3, (69, 78), (65, 78), (63, 76)), 'white', d=1)
+    for x, y in ((59, 70), (56, 75), (60, 79), (64, 69)): s.dots(((x, y),), 'fire', 4)
+    # in front: the old wires, pennies, a screwdriver
+    f.p(re(-2, 89, 138, 98), 'brown', d=2, b=.1); f.f(re(0, 94, W, H), 'brown', 0)
+    for x, y, c in ((12, 87, 'red'), (19, 88, 'teal')): f.p(el(x, y, 8, 4) & ~el(x, y-.5, 5, 2), c, d=1, b=.2)
+    f.p(cv(1.6, (24, 90), (30, 86), (34, 92)), 'red', d=1); f.p(cv(3.4, (88, 91), (99, 88)), 'red', d=1, b=.2); f.p(cv(1.6, (99, 88), (108, 86)), 'steel', d=1, b=.4)
+    for x, n in ((118, 5), (125, 3), (131, 6)): [f.p(el(x, 90-i*2, 4, 1.6), 'copper', d=1, b=.5) for i in range(n)]
+    ink(f)
+
+def shutter(s, x, y, w, h, down, lit=True):
+    """A window whose shutter comes down: `down` of 1 is shut."""
+    s.f(re(x-1, y-2, x+w+1, y+h+2), 'ink', 0); s.f(re(x, y, x+w, y+h), 'fire', 3); s.f(re(x, y+h-2, x+w, y+h), 'fire', 4); d = int(h*down); s.f(re(x, y, x+w, y+d), 'verd', 1); [s.f(re(x, j, x+w, j+1), 'verd', 2) for j in range(y, y+d, 2)]; s.f(re(x-1, y-2, x+w+1, y), 'verd', 0); s.f(re(x-1, y+h, x+w+1, y+h+1), 'murk', 3)
+@place('begin2', stand=None, air='steam', lights=((41, 24, 11), (70, 34, 7), (13, 48, 6)))
+def _(s, f):  # a small brass key, fog in the street, and the shutters come down
+    bands(s, ALL(), 0, 66, ('murk', 1), ('murk', 1), ('murk', 2), ('murk', 2), ('murk', 3), ('murk', 3)); s.f(re(0, 60, W, H), 'murk', 2)
+    # the street loses itself in the fog, and behind it all stands the big wheel
+    s.f(el(74, 34, 15) & ~el(74, 34, 14), 'murk', 4) ; [s.f(cv(1, (74, 34), (74+14*cos(rad(i*30)), 34+14*sin(rad(i*30)))), 'murk', 4) for i in range(12)]; fog(s, 46, 'murk', 3, 3, 8, 5, 50, 96, 18)
+    for x, y, w, t in ((46, 26, 10, 2), (92, 28, 10, 2), (54, 34, 7, 3), (86, 36, 7, 3)): s.f(re(x, y, x+w, 66), 'murk', t); s.f(po((x-1, y), (x+w/2, y-7), (x+w+1, y)), 'murk', t); [s.f(re(i, j, i+2, j+3), 'fire', 3) for i in range(x+2, x+w-2, 4) for j in range(y+5, 56, 9) if s.r.random() < .5]
+    fog(s, 62, 'murk', 3, 4, 10, 3, 40, 104, 16)
+    # houses left and right
+    for q, t in ((((102, 8), (120, -4), (140, -8), (140, 98), (102, 74)), 1), (((-2, -4), (18, -4), (36, 6), (36, 74), (-2, 98)), 1)):
+        m = po(*q); s.f(m, 'murk', t); s.bricks(m, 'murk', 0, 5, 9); s.f(ring(m), 'ink', 0)
+    s.f(re(34, 6, 37, 73), 'murk', 2); s.f(re(101, 8, 104, 73), 'murk', 2); s.p(po((-2, -2), (20, -6), (40, 5), (40, 9), (18, -1), (-2, 3)), 'copper', d=1, b=-.6); s.p(po((98, 8), (118, -4), (140, -8), (140, -3), (120, 1), (98, 12)), 'copper', d=1, b=-.6)
+    shutter(s, 5, 12, 10, 16, .8); shutter(s, 22, 16, 8, 14, 1); shutter(s, 4, 40, 12, 18, .55); shutter(s, 23, 41, 8, 15, .75); shutter(s, 108, 15, 8, 14, .7); shutter(s, 123, 11, 10, 17, .4); shutter(s, 109, 40, 8, 15, 1)
+    s.dots(((8, 53), (12, 53)), 'ink', 0); s.f(re(6, 51, 15, 58) & el(10, 58, 4, 6), 'fire', 2); s.dots(((8, 55), (12, 55)), 'ink', 0)
+    # lamps
+    for x, y, r, y1 in ((41, 24, 13, 78), (70, 36, 7, 64)): disc(s, x+.5, y, (r, 'murk', 3), (r*.62, 'murk', 4), (r*.36, 'fire', 4)); s.f(re(x, y+int(r*.36), x+(2 if r > 9 else 1), y1), 'ink', 0); s.f(po((x-r*.36, y-r*.3), (x+.5, y-r*.72), (x+r*.36+1, y-r*.3)), 'ink', 0)
+    s.f(re(38, 76, 46, 78), 'ink', 0)
+    # wet stones
+    g = po((36, 73), (102, 73), (140, 98), (-4, 98)); s.f(g, 'murk', 1)
+    for j, y in enumerate((75, 79, 84, 90, 96)):
+        w = 5+j*2
+        for x in range(-w*(j % 2)//2, W, w): s.f(el(x+w/2, y, w*.42, 1+j*.35) & g, 'murk', 2); s.f(el(x+w/2-1, y-.6, w*.22, .7) & g, 'murk', 3)
+    for y in (77, 82, 88, 94): s.f(re(38, y, 46, y+1) & g, 'fire', 3)
+    fog(s, 72, 'murk', 3, 11, 9, 2, 30, 110, 16)
+    # in front: your hand, and the key
+    k = key(f, 90, 63, -141, 45, 'gold', b=.15, w=6, d=2); f.f(cv(1, (84, 57), (62, 39)), 'gold', 4)
+    f.p(cv(1.4, (95, 66), (88, 76), (84, 82)), 'bone', d=1); f.p(po((77, 80), (87, 77), (93, 89), (83, 93)), 'bone', d=1.2, b=.3); f.f(cv(1, (82, 84), (87, 82)) | cv(1, (84, 88), (88, 86)), 'brown', 1); f.f(el(82.6, 80.6, 1), 'brown', 0)
+    f.p(po((112, 78), (128, 70), (142, 78), (142, 100), (112, 100)), 'fur', d=4, b=-.6); f.p(po((108, 77), (120, 68), (126, 76), (113, 88)), 'fur', d=2, b=.2)
+    f.p(bl((99, 66), (108, 62), (118, 68), (118, 80), (108, 86), (99, 80)), 'brown', d=4, b=.2); [f.p(cv(5.4, (108, 64+i*5.4), (98, 63+i*5.4), (94+i, 66+i*5), w2=4.4), 'brown', d=1.6, b=.3-.12*i) for i in (3, 2, 1)]; f.p(cv(6, (112, 66), (103, 58), (94, 58), w2=4.6), 'brown', d=2, b=.5)
+    ink(f)
+
 # ---- the way
-ramp('dusk', '#1b1a3c', '#3d3363', '#7d5480', '#d77f74', '#fbbf80')      # the last light over the roofs
-ramp('slate', '#15162b', '#272a48', '#3f4568', '#666d8e', '#9da3b8')
 def tiles(s, m, mat, line, h=4, w=7, light=None):
     """Roof tiles: rows of small bows."""
     for y in range(0, H, h):
@@ -178,7 +329,7 @@ def stack(s, x, y, w, y1, pots=2, mat='copper', b=-.4, h=4):
     """A chimney of bricks with its pots."""
     ob(s, re(x, y, x+w, y1), mat, d=2.4, b=b); s.bricks(re(x, y+4, x+w, y1), mat, 0, h, 6); ob(s, re(x-2, y, x+w+2, y+4), mat, d=1, b=b+.5)
     for i in range(pots): c = x+w*(i+.5)/pots; ob(s, po((c-2.6, y), (c-2, y-6), (c+2, y-6), (c+2.6, y)), 'copper', d=1, b=.2); s.f(re(int(c-2), y-6, int(c+2), y-5), 'copper', 0)
-@place('goblin', stand=(100, 100), air='steam', lights=((36, 65, 9),), cast=((3, 20, 108), (1, 66, 118)))
+@place('goblin', stand=(105, 100), air='steam', lights=((56, 68, 9),), cast=((3, 45, 105), (1, 13, 112)))
 def _(s, f):  # Chimney Row: on the roofs, above the fog; two are playing behind a chimney, one has all the buttons
     bands(s, ALL(), 0, 48, ('dusk', 0), ('dusk', 0), ('dusk', 1), ('dusk', 1), ('dusk', 2), ('dusk', 3), ('dusk', 4)); s.stars(16, y1=15, tones=(3, 4, 2)); s.f(el(118, 13, 8), 'bone', 3); s.f(el(116.8, 12, 6.8), 'bone', 4); s.f(el(120, 16, 1.6), 'bone', 3); s.f(el(115, 10, 1.2), 'bone', 3)
     for x, y, w, t in ((20, 14, 30, 1), (66, 9, 24, 1), (100, 22, 34, 2), (40, 28, 30, 2)): s.cloud(x, y, w, 'dusk', t+1, t)
@@ -196,14 +347,12 @@ def _(s, f):  # Chimney Row: on the roofs, above the fog; two are playing behind
     stack(s, 82, 50, 10, 96, 1, b=-.9)
     # in front: a chimney pot full of buttons, the ridge
     m = po((-6, 90), (142, 90), (142, 100), (-6, 100)); f.f(m, 'slate', 0); tiles(f, m, 'slate', 1); f.p(re(0, 87, W, 91), 'slate', d=1, b=.4); [f.f(re(x, 87, x+1, 91), 'slate', 0) for x in range(6, W, 13)]
-    stack(f, 34, 73, 17, 96, 0, b=0); [f.f(m, 'bone', 4) or f.f(ring(m) & re(0, 60, W, 74), 'ink', 0) for m in (po((38, 73), (40, 64), (45, 65), (44, 73)), po((43, 73), (47, 65), (51, 68), (47, 74)))]; f.f(el(41, 69, 1.2), 'red', 2); f.p(re(35, 67, 37, 74), 'bone', d=1); f.f(el(36, 65, 1.4, 2), 'fire', 4)
-    stack(f, 122, 72, 16, 96, 1)
-    for x, y, c in ((76, 86, 'gold'), (80, 87, 'teal'), (72, 87, 'red'), (83, 86, 'bone')): f.f(el(x, y, 2), c, 3); f.f(re(x, y, x+1, y+1), c, 0)
+    stack(f, 54, 77, 16, 96, 0, b=0); [f.f(m, 'bone', 4) or f.f(ring(m) & re(0, 60, W, 78), 'ink', 0) for m in (po((58, 77), (60, 68), (65, 69), (64, 77)), po((63, 77), (67, 69), (71, 72), (67, 78)))]; f.f(el(61, 73, 1.2), 'red', 2); f.p(re(54, 71, 56, 78), 'bone', d=1); f.f(el(55, 69, 1.4, 2), 'fire', 4)
+    stack(f, 129, 74, 12, 96, 0)
+    for x, y, c in ((26, 86, 'gold'), (30, 87, 'teal'), (22, 87, 'red'), (34, 86, 'bone')): f.f(el(x, y, 2), c, 3); f.f(re(x, y, x+1, y+1), c, 0)
     ink(f)
 
-ramp('clay', '#3a1d20', '#6d3a2b', '#a5673b', '#d29a56', '#f0cd8b')      # the ground under the city
-ramp('soil', '#160f18', '#2a1b24', '#45292b', '#694136', '#926046')
-@place('golem', stand=(88, 97), air='dust', lights=((17, 46, 12), (105, 5, 6)), cast=((9, 13, 114), (1, 53, 108)))
+@place('golem', stand=(90, 97), air='dust', lights=((17, 46, 12), (105, 5, 6)), cast=((9, 9, 113), (1, 47, 107)))
 def _(s, f):  # the Big Hole: a slice through everything that lies under a street
     bands(s, ALL(), 0, 16, ('eve', 0), ('eve', 1), ('eve', 2))
     for x, y, w in ((4, 4, 14), (24, 7, 10), (40, 2, 12), (66, 6, 10), (84, 3, 14), (112, 6, 12), (128, 2, 12)):
@@ -214,13 +363,13 @@ def _(s, f):  # the Big Hole: a slice through everything that lies under a stree
     s.hills(22, 'clay', 2, 1.4, .13, 1, rim=1); s.dots(s.rand(60, 0, 25, W, 38), 'clay', 1); s.dots(s.rand(24, 0, 25, W, 38), 'clay', 3)
     s.hills(40, 'clay', 1, 2.6, .09, 2, rim=3); s.hills(43, 'clay', 1, 2.6, .09, 2, rim=0); s.dots(s.rand(50, 0, 47, W, 60), 'clay', 0)
     s.hills(62, 'soil', 2, 2.4, .11, 0, rim=4); s.hills(76, 'soil', 1, 2, .1, 2, rim=3)
-    for x, y, r in ((30, 31, 3), (57, 33, 2.4), (72, 29, 3), (122, 33, 3.4), (46, 55, 3), (116, 58, 2.6), (62, 70, 3)): s.p(el(x, y, r*1.4, r), 'stone', d=2, b=-.3)
+    for x, y, r in ((30, 31, 3), (57, 33, 2.4), (72, 29, 3), (122, 33, 3.4), (46, 55, 3), (108, 58, 2.6), (62, 70, 3)): s.p(el(x, y, r*1.4, r), 'stone', d=2, b=-.3)
     # what the city forgot down there: pipes, a fossil that is a cogwheel, a cellar full of keys
     for x, y in ((126, 27), (0, 33)): s.p(re(x, y, x+12, y+6), 'copper', d=2, b=-.3); s.p(re(x if x else 9, y-1, (x or 9)+3, y+7), 'gold', d=1, b=-.4)
-    s.f(re(12, 39, 13, 45), 'water', 3); s.f(re(125, 34, 126, 44), 'water', 3)
+    s.f(re(12, 39, 13, 45), 'water', 3); s.f(re(126, 34, 127, 38), 'water', 3)
     m = cog(48, 46, 8.6, 12, 8, 2.2); s.f(ring(m), 'clay', 0); s.p(m, 'bone', d=1.4, b=-.5); s.f(el(48, 46, 5)&~el(48, 46, 4), 'bone', 1); s.f(el(48, 46, 1.6), 'clay', 0); s.f(cv(1, (48, 42), (51, 45), (48, 49), (45, 47)), 'bone', 1)
-    m = re(112, 66, 130, 84) | el(121, 67, 9, 7); s.f(nd.binary_dilation(m, iterations=2), 'stone', 1); s.f(nd.binary_dilation(m, iterations=1), 'stone', 2); s.f(m, 'soil', 0); s.f(el(121, 72, 6, 7), 'gold', 0)
-    for x, y in ((115, 66), (119, 64), (123, 65), (127, 67), (117, 74), (121, 73), (125, 74)): s.f(re(x, y-3, x+1, y), 'soil', 3); s.f(el(x+.5, y+1, 1.5), 'gold', 3); s.f(re(x, y+1, x+1, y+6), 'gold', 3); s.dots(((x+1, y+5),), 'gold', 2); s.dots(((x, y+1),), 'gold', 0)
+    m = re(113, 45, 131, 60) | el(122, 46, 9, 6); s.f(nd.binary_dilation(m, iterations=2), 'stone', 1); s.f(nd.binary_dilation(m, iterations=1), 'stone', 2); s.f(m, 'soil', 0); s.f(el(122, 50, 6, 7), 'gold', 0)
+    for x, y in ((116, 45), (120, 43), (124, 44), (128, 46), (118, 53), (122, 52), (126, 53)): s.f(re(x, y-3, x+1, y), 'soil', 3); s.f(el(x+.5, y+1, 1.5), 'gold', 3); s.f(re(x, y+1, x+1, y+6), 'gold', 3); s.dots(((x+1, y+5),), 'gold', 2); s.dots(((x, y+1),), 'gold', 0)
     # the way down
     for x in (68, 76): s.f(cv(2.4, (x, 12), (x-3, 98)), 'soil', 0); s.f(cv(1.2, (x, 12), (x-3, 98)), 'fur', 3)
     for y in range(17, 96, 6): u = (y-12)/86*3; s.f(re(int(68-u), y, int(77-u), y+2), 'soil', 0); s.f(re(int(68-u), y, int(77-u), y+1), 'fur', 3)
@@ -229,14 +378,11 @@ def _(s, f):  # the Big Hole: a slice through everything that lies under a stree
     s.f(re(16, 38, 18, 42), 'iron', 2); s.f(cv(1, (17, 38), (22, 36)), 'iron', 1); shine(s, 17, 46, 27, 18, 10, clip=re(0, 24, W, H)); ob(s, re(14, 42, 21, 51), 'iron', d=1); s.f(re(15, 44, 20, 50), 'fire', 4); s.f(re(15, 49, 20, 50), 'fire', 3)
     # in front: heaps, a bucket (Mouse No. 9 sits on it), a spanner that did not help
     f.p(bl((-8, 100), (2, 88), (18, 86), (34, 93), (40, 102)), 'clay', d=4, b=-.5); f.p(bl((70, 104), (84, 90), (104, 87), (124, 86), (144, 92), (144, 104)), 'clay', d=4, b=-.4)
-    m = po((40, 84), (65, 84), (62, 100), (43, 100)); f.p(m, 'steel', d=4, b=-.2); f.p(el(52.5, 84.5, 13, 2.4), 'steel', d=1, b=.5); f.f(re(42, 91, 63, 92), 'steel', 1)
-    f.p(cv(3, (24, 96), (32, 80)), 'steel', d=1, b=.3); f.p(el(33, 77, 4.6) & ~po((31, 77), (31, 68), (39, 68), (35, 77)), 'steel', d=1.4, b=.4)
+    m = po((35, 84), (60, 84), (57, 100), (38, 100)); f.p(m, 'steel', d=4, b=-.2); f.p(el(47.5, 84.5, 13, 2.4), 'steel', d=1, b=.5); f.f(re(37, 91, 58, 92), 'steel', 1)
+    f.p(cv(3, (17, 96), (25, 80)), 'steel', d=1, b=.3); f.p(el(26, 77, 4.6) & ~po((24, 77), (24, 68), (32, 68), (28, 77)), 'steel', d=1.4, b=.4)
     for x, y, r in ((12, 90, 2), (26, 93, 2), (96, 92, 2.4), (108, 95, 2), (130, 93, 3)): f.p(el(x, y, r*1.3, r), 'stone', d=1)
     f.dots(f.rand(26, 72, 91, W, H), 'clay', 1); ink(f)
 
-ramp('leaf', '#173b35', '#2c6646', '#5a9a4e', '#a5cd62', '#e6f2a0')      # a garden in the morning
-ramp('mist', '#6f9ba0', '#93bdb4', '#b9d9c4', '#dcecd0', '#fbfae0')
-ramp('pane', '#2f6d78', '#5aa3a4', '#93cfc4', '#cdeedd', '#ffffff')
 def foot(s, x, y, r, water=None):
     """A footprint in the lawn: a sole and three toes, pressed deep; the far edge is in shadow, the near one catches the light."""
     q = el(x, y, r, r*.42)
@@ -276,9 +422,6 @@ def _(s, f):  # the Glass Gardens: yesterday greenhouses, today footprints
     for x, h in ((112, 12), (118, 17), (124, 10), (130, 15), (135, 20)): f.p(cv(2.6, (x, 98), (x+2, 98-h*.6), (x+5, 98-h), w2=1), 'leaf', d=1, b=-.3)
     ink(f, 'leaf', 0)
 
-ramp('cream', '#8a5a62', '#c48c80', '#e8bf9f', '#f8e2bf', '#fff8e4')     # five o'clock
-ramp('rose', '#5c2440', '#a0425a', '#d8727a', '#f2a8a0', '#ffdccb')
-ramp('mint', '#24524e', '#4b8a7c', '#84bea2', '#bfe2c4', '#ecfae2')
 def cake(f, x, y, w, h, mat, top, cherry='red'):
     """A cake: sponge with a layer of cream, icing that runs down, a cherry."""
     f.p(re(x-w, y-h, x+w, y), mat, d=2, b=.1); f.f(re(x-w, y-h//2, x+w, y-h//2+1), 'cream', 4); f.p(el(x, y-h, w+1, 2.4) | re(x-w-1, y-h, x+w+1, y-h+2), top, d=1.4, b=.3)
@@ -320,8 +463,6 @@ def _(s, f):  # the terrace of the Tea Room: cream and roses, and far away someb
     cup(f, 27, 92, 9); cup(f, 101, 94, 7, 'rose'); f.p(el(78, 92, 9, 2), 'white', d=1, b=.2); f.p(el(78, 90, 6, 2.6), 'fur', d=1, b=.1); f.p(el(77, 88.6, 5, 1.4), 'rose', d=1, b=.2); f.p(el(83, 88, 1.8), 'red', d=1, b=.3)
     ink(f)
 
-ramp('acid', '#0f2b2a', '#1c5043', '#3d8a4c', '#8fcf4a', '#e9ff9a')     # a green light nobody has explained yet
-ramp('lab', '#101a26', '#1a2c38', '#2c4852', '#527374', '#93b3a0')
 def flask(s, x, y, r, mat, t, h=.6, neck=5):
     """A round flask on the table, filled to h."""
     m = el(x, y-r, r) | re(int(x-r*.3), int(y-2*r-neck), int(x+r*.3)+1, int(y-r)); s.f(m, 'pane', 2); q = m & re(0, int(y-2*r*h), W, H); s.f(q, mat, t); s.f(q & ~moved(q, 0, 1), mat, min(4, t+1)); s.f(q & ~moved(q, 1, 0) & el(x, y-r, r), mat, min(4, t+1))
@@ -354,7 +495,6 @@ def _(s, f):  # the Laboratory: the half that is left. The other half's door sti
     flask(f, 42, 88, 5, 'acid', 3, .7); flask(f, 9, 88, 6.4, 'purple', 2, .6); tube(f, 19, 88, 4, 11, 'fire', 2); tube(f, 26, 88, 3, 8, 'teal', 3); f.p(re(81, 79, 87, 88), 'steel', d=1.4); f.f(re(82, 81, 86, 85), 'red', 2)
     ink(f)
 
-ramp('storm', '#151b26', '#2a3743', '#4b5e6a', '#7b8e93', '#b4c0ba')    # rain on iron
 @place('hydra', stand=(74, 99), air='rain', lights=((118, 40, 7), (9, 66, 10)))
 def _(s, f):  # the Old Fort in the rain; the rails end here since somebody shot them away
     bands(s, ALL(), 0, 60, ('storm', 1), ('storm', 2), ('storm', 2), ('storm', 3), ('storm', 4))
@@ -412,13 +552,11 @@ def _(s, f):  # the Night Express on its way to the harbour, or the sea; first c
     f.p(re(8, 36, 11, 98), 'iron', d=1, b=.3); m = po((7, 40), (26, 33), (28, 38), (9, 46)); f.p(m, 'red', d=1, b=.2); f.f(m & cv(3, (20, 30), (24, 44)), 'white', 4); f.p(el(9.5, 53, 3.6), 'iron', d=1); f.f(el(9.5, 53, 2.3), 'red', 3); f.dots(((8, 52), (9, 52)), 'white', 4); f.p(el(9.5, 35, 2), 'gold', d=1)
     ink(f)
 
-ramp('oil', '#0b0b16', '#171b2d', '#272d49', '#474d75', '#8c88b0')      # water that is mostly something else
-ramp('sulf', '#17241f', '#2c4238', '#5a6f4e', '#a19d5e', '#e6d38a')     # fog over a harbour
 def crane(s, x, y, h, d, mat, t):
     """A harbour crane that looks to the side d."""
     s.f(po((x-7, y), (x-2, y-h), (x+2, y-h), (x+7, y)) & ~po((x-4, y), (x, y-h*.75), (x+4, y)), mat, t); s.f(re(x-5, y-h//2, x+6, y-h//2+1), mat, t); s.f(re(x-4, y-h-7, x+4, y-h+1), mat, t); s.f(re(x-6 if d > 0 else x+4, y-h-5, x-4 if d > 0 else x+7, y-h), mat, t)
     s.f(cv(2, (x+d*3, y-h-2), (x+d*24, y-h-15)), mat, t); s.f(cv(1, (x, y-h-14), (x+d*24, y-h-15)), mat, t); s.f(re(x-1, y-h-14, x+1, y-h), mat, t); k = int(x+d*23); s.f(re(k, y-h-15, k+1, y-h+3), mat, t); s.f(re(k-2, y-h+3, k+4, y-h+8), mat, t); s.f(re(x-2, y-h-5, x+2, y-h-3), 'fire', 3)
-@place('kraken', stand=(88, 97), air='bubbles', lights=((53, 39, 9), (121, 42, 6)), cast=((3, 25, 99),))
+@place('kraken', stand=(92, 97), air='bubbles', lights=((53, 39, 9), (121, 42, 6)), cast=((3, 25, 99),))
 def _(s, f):  # the harbour: cranes in yellow fog, and black water in five colours
     bands(s, ALL(), 0, 58, ('sulf', 0), ('sulf', 1), ('sulf', 2), ('sulf', 3), ('sulf', 4)); s.cloud(24, 7, 40, 'sulf', 1, 0); s.cloud(100, 5, 44, 'sulf', 1, 0)
     for x, y, w in ((30, 49, 14), (48, 52, 18), (68, 48, 12), (84, 52, 16)): s.f(re(x, y, x+w, 62), 'sulf', 3); [s.f(po((i, y), (i, y-4), (i+5, y)), 'sulf', 3) for i in range(x, x+w-3, 5)]; s.f(re(x+w-3, y-9, x+w-1, y), 'sulf', 3)
@@ -437,13 +575,12 @@ def _(s, f):  # the harbour: cranes in yellow fog, and black water in five colou
     # in front: the quay with a bollard, waves of oil, the Captain's hat
     for y, t, p in ((86, 2, 0), (90, 1, 2), (94, 0, 4)):
         x = np.arange(W); h = y+1.5*np.sin(x*.32+p)+.6*np.sin(x*.8); m = (np.arange(H)[:, None] > h[None, :]) & re(36, 0, W, H); f.f(m, 'oil', t); f.f(m & ~moved(m, 0, 1), 'oil', 3 if y < 94 else 2)
-    for x, c in ((48, 'red'), (56, 'fur'), (64, 'teal'), (112, 'purple'), (120, 'teal'), (128, 'fur')): f.f(re(x, 91+x % 3, x+7, 92+x % 3) & (f.g != '.'), c, 2)
+    for x0, x1, y0, p in ((102, 140, 88, 1), (58, 84, 91, 3)):
+        for i, (c, t) in enumerate((('red', 2), ('fur', 2), ('green', 2), ('teal', 2), ('purple', 2))): f.f(cv(1.2, *[(x, y0+i*1.4+1.4*sin(x*.2+p)) for x in np.linspace(x0+abs(i-2)*4, x1-abs(i-1)*3, 7)]) & (f.g != '.'), c, t)
     f.p(el(55, 86.5, 11, 2.6), 'iron', d=1, b=.2); f.p(re(48, 77, 62, 85) | el(55, 77, 7.6, 3), 'dark', d=3, b=.4); f.f(re(48, 82, 62, 84), 'gold', 2); f.f(el(55, 82.5, 1.6), 'gold', 4)
     f.p(po((-2, 82), (40, 82), (37, 98), (-2, 98)), 'stone', d=2, b=-.6); f.bricks(po((-2, 86), (40, 86), (37, 98), (-2, 98)), 'stone', 0, 5, 11); f.p(re(-2, 81, 42, 85), 'stone', d=1, b=0); f.p(re(0, 71, 7, 82), 'iron', d=2, b=.2); f.p(el(3.5, 71, 5.4, 2.4), 'iron', d=1, b=.5); f.p(cv(2, (-1, 78), (8, 78)), 'fur', d=1); f.p(cv(2, (8, 78), (13, 86), (24, 90), (38, 87), (48, 97)), 'fur', d=1, b=-.2)
     ink(f)
 
-ramp('deep', '#06202f', '#0e3a4e', '#1a6070', '#3b9793', '#a0dcbc')     # daylight that has come a long way down
-ramp('coral', '#4a1a3a', '#8f2f56', '#d6566a', '#f58f7e', '#ffd0b0')
 def weed(s, x, y, h, p, mat='leaf', b=0, w=3.4):
     """A ribbon of seaweed."""
     q = [(x+3*sin(p+i*1.1)*(i/5), y-h*i/5) for i in range(6)]; s.p(cv(w, *q, w2=1), mat, d=1, b=b); s.f(cv(.8, *q), mat, 3 if b >= 0 else 1)
@@ -479,8 +616,6 @@ def _(s, f):  # the Sea Bed: the tunnel stands behind the Captain like a frame
     f.p(el(112, 91, 6, 5), 'steel', d=2, b=.1); f.p(cv(2, (107, 90), (103, 88), (102, 84)), 'steel', d=1); f.p(cv(1.6, (117, 88), (121, 90), (117, 94)), 'steel', d=1); f.p(el(112, 86, 3, 1.4), 'steel', d=1, b=.4); f.p(ov(78, 94, 4, 2.4, 0), 'coral', d=1, b=.5)
     ink(f)
 
-ramp('rust', '#1c0c1b', '#3d1631', '#6d2742', '#ac4a4c', '#efa274')     # warm, damp, and somewhere it hisses
-ramp('verd', '#0f2a30', '#1f4f50', '#3c8072', '#79b594', '#c4e6bc')     # copper that has been wet for a hundred years
 def tubes(s, *q):
     """Pipes with a dark contour: (width, brightness, material, points...)."""
     for w, b, mat, *p in q: m = cv(w, *p); s.f(ring(m), 'ink', 0); s.p(m, mat, d=w*.42, b=b, line=False)
@@ -511,8 +646,6 @@ def _(s, f):  # the Steam Pipes: warm, damp, no way out, and something above you
     tubes(f, (13, -.1, 'copper', (40, 104), (42, 88), (50, 82), (64, 81), (100, 81), (144, 80)), (8, -.3, 'verd', (62, 100), (74, 95), (90, 94), (144, 95)))
     cuff(f, 70, 73, 5, 16); cuff(f, 111, 72, 5, 16); cuff(f, 96, 89, 4, 12); [puff(f, 126+i*4, 68-i*6, 2+i*1.2, 'white', 3, 4, i+3) for i in range(3)]; valve(f, 54, 82, 6)
 
-ramp('dusty', '#17132c', '#2a2147', '#453667', '#6f5a8c', '#a994b4')   # the inside of a tower that nobody airs
-ramp('dial', '#8a5428', '#c98a3c', '#f0c060', '#fbe39a', '#fff8d8')
 @place('sphinx', stand=(98, 98), air='dust', lights=((50, 34, 30),), cast=((5, 21, 113), (11, 58, 121)))
 def _(s, f):  # the Clock Tower from inside: it is four minutes to eight, and the evening shines through the glass
     s.f(ALL(), 'dusty', 1); s.bricks(ALL(), 'dusty', 0, 6, 12); s.f(soft(el(50, 34, 52, 50), 2), 'dusty', 2); s.bricks(el(50, 34, 52, 50), 'dusty', 1, 6, 12)
@@ -534,7 +667,6 @@ def _(s, f):  # the Clock Tower from inside: it is four minutes to eight, and th
     f.p(po((36, 88), (36, 80), (40, 78), (40, 76), (46, 76), (46, 78), (50, 80), (50, 88)), 'copper', d=2, b=.1); f.p(cv(2, (48, 80), (55, 76), (60, 70), w2=1), 'copper', d=1, b=.3)
     ink(f)
 
-ramp('coal', '#120a10', '#26141b', '#432029', '#6e3232', '#a85a40')     # bricks that are never cold
 def papers(f, x, y, n, w=11, seed=0):
     """A stack of forms that nobody has read."""
     q = np.random.default_rng(seed)
@@ -565,7 +697,6 @@ def _(s, f):  # the office of Cinder & Partners: an oven with a desk in it
     f.f(po((38, 84), (50, 84), (51, 88), (37, 88)), 'bone', 4); f.f(el(44, 86, 2.6, 1), 'red', 2)
     ink(f)
 
-ramp('velvet', '#0c2621', '#13403a', '#1d5c4e', '#3c8566', '#8cc48e')   # the best restaurant in the city
 def candle(s, x, y, h=7): s.p(re(x-1, y-h, x+2, y), 'bone', d=1, b=.2); s.f(el(x+.5, y-h-2.4, 2, 3), 'fire', 3); s.f(el(x+.5, y-h-2, 1, 1.8), 'fire', 4)
 def chair(s, x, y, w=15, mat='red'):
     """The back of a chair that has cost more than a tram."""
@@ -599,7 +730,6 @@ def _(s, f):  # the Golden Spoon: one table, seven chairs, and shares that fall
     f.p(el(70, 88, 10, 2), 'white', d=1, b=.2); f.p(el(70, 84.6, 6, 3), 'rose', d=2, b=.4); f.p(el(70, 81.4, 1.8), 'red', d=1); cup(f, 88, 89, 5, 'pane', tea=False)
     ink(f)
 
-ramp('ember', '#2a1630', '#5e2a48', '#a84a4e', '#e8854e', '#ffcf82')    # sundown over iron
 def spoon(s, x, y, a, l=9, mat='steel', fork=False):
     """A spoon or a fork that flies in the direction a."""
     c, d = cos(rad(a)), sin(rad(a)); m = cv(1.2, (x, y), (x-c*l, y-d*l)); m |= ov(x+c*2, y+d*2, 2.8, 1.8, a) if not fork else cv(1, (x, y), (x+c*4-d*1.6, y+d*4+c*1.6)) | cv(1, (x, y), (x+c*4+d*1.6, y+d*4-c*1.6)); s.f(ring(m), 'ink', 0); s.p(m, mat, d=1, b=.6, line=False)
@@ -628,8 +758,6 @@ def _(s, f):  # the Scrapyard at sundown: everything here comes closer
     for i in range(5): f.p(el(24, 95-i*2.4, 5, 1.6) & ~el(24, 94.6-i*2.4, 3.2, .7), 'steel', d=1, b=.1)
     f.p(re(103, 88, 112, 98), 'teal', d=2, b=-.2); f.p(el(107.5, 88, 5, 1.6), 'teal', d=1, b=.5); ink(f)
 
-ramp('plush', '#1d0c22', '#3c1534', '#6e2246', '#a63a52', '#e07a6e')     # curtains that have not moved for years
-ramp('gloom', '#120e22', '#221a38', '#3a2e54', '#5f5078', '#a294ae')
 @place('lich', stand=(72, 97), air='dust', lights=((22, 85, 5), (48, 85, 5), (88, 85, 5), (114, 85, 5)), cast=((7, 26, 101),))
 def _(s, f):  # the Old Theatre: one beam of moonlight, a horn, three chairs, and nobody has bought a ticket
     s.f(ALL(), 'gloom', 0); m = re(18, 10, 118, 80); bands(s, m, 10, 80, ('gloom', 1), ('gloom', 1), ('gloom', 2), ('gloom', 2))
@@ -655,14 +783,28 @@ def _(s, f):  # the Old Theatre: one beam of moonlight, a horn, three chairs, an
     for i in range(-1, 9): x = i*17+4; f.p(el(x+7, 94, 7, 4) | re(x, 94, x+14, 98), 'plush', d=2, b=-.5 if i % 2 else -.3); f.f(el(x+7, 94, 1), 'gold', 1)
     ink(f)
 
-ramp('fair', '#0b1826', '#12283a', '#1f4256', '#3a6876', '#7fa8a4')     # a fair long after closing time
+def bigwheel(s, x, y, r, mat, a=11, seats=None, t=2):
+    """A Ferris wheel; seats: the colours of its cabins."""
+    [s.f(cv(1, (x, y), (x+(r-1)*cos(rad(i*22.5+a)), y+(r-1)*sin(rad(i*22.5+a)))), mat, t+1 if i % 2 else t) for i in range(16)]; s.f(el(x, y, r) & ~el(x, y, r-1.4), mat, t+1); s.f(el(x, y, r*.76) & ~el(x, y, r*.76-1), mat, t); s.p(el(x, y, r*.12), mat, d=2, b=.8)
+    for i in range(8): q = rad(i*45+a); c, d, k = x+r*cos(q), y+r*sin(q), r/34; m = seats[i % len(seats)] if seats else mat; s.p(po((c-4*k, d), (c+4*k, d), (c+3*k, d+6*k), (c-3*k, d+6*k)), m, d=1, b=.5 if not seats else 0); s.f(po((c-5*k, d), (c, d-4*k), (c+5*k, d)), m, 3)
+    for q in (-1, 1): s.f(cv(2, (x, y), (x+q*r*.42, y+r*1.24)), mat, t+1)
+def booth(s, f, x0, lit=False):
+    """The box of the Automaton: a red curtain, a counter, a slot for one penny. 64 wide."""
+    X = lambda x: x-50+x0
+    ob(s, re(X(50), 14, X(114), 100), 'purple', d=2, b=-.6); i = re(X(56), 22, X(108), 92); bands(s, i, 22, 92, ('plush', 1), ('plush', 0))
+    for r, k in ((24, 2), (17, 3), (10, 4))[:3 if lit else 2]: s.f(soft(el(X(82), 44, r, r*1.06), 2) & i, 'plush', k)
+    for x, d in ((X(56), 1), (X(108), -1)): m = po((x, 20), (x+d*16, 20), (x+d*13, 40), (x+d*5, 58), (x+d*7, 92), (x, 92)); ob(s, m, 'red', d=3, b=-.1); [s.f(cv(1, (x+d*k, 20), (x+d*k*.8, 40), (x+d*k*.36, 58), (x+d*k*.45, 92)) & m, 'red', 0) for k in (5, 10)]; ob(s, ov(x+d*3, 57, 5, 1.8, d*-10), 'gold', d=1)
+    for x in (X(50), X(108)): s.p(re(x, 14, x+6, 98), 'gold', d=1.4, b=-.3); [s.f(re(x, y, x+6, y+1), 'gold', 0) for y in range(20, 96, 8)]
+    ob(s, po((X(46), 20), (X(50), 6), (X(82), 0), (X(114), 6), (X(118), 20)), 'purple', d=3, b=0)
+    for i in range(9): x = X(46)+i*8; s.f(re(x, 18, x+8, 20) | el(x+4, 20, 4, 4) & re(max(0, x), 20, x+8, 30), 'red' if i % 2 else 'bone', 1 if i % 2 else 3); s.f(el(x+4, 21, 4, 4) & ~el(x+4, 20, 4, 4), 'ink', 0)
+    for i, x in enumerate(range(X(52), X(114), 6)): s.dots(((x, 16),), 'gold', 3) if not lit else s.f(el(x+.5, 15.5, 1.5), 'fire', 4 if i % 2 else 3)
+    x = X(82); s.f(cv(1, (x, -1), (x, 6)), 'ink', 0); disc(s, x, 11, (8, 'purple', 3), (5, 'fire', 3), (3.4, 'fire', 4)); s.p(po((x-5, 8), (x-2, 4), (x+3, 4), (x+6, 8)), 'gold', d=1)
+    f.p(re(X(48), 80, X(116), 98), 'purple', d=2, b=-.3); f.p(re(X(46), 77, X(118), 82), 'gold', d=1, b=.1); [f.f(po((X(x), 90), (X(x)+4, 85), (X(x)+8, 90), (X(x)+4, 95)), 'gold', 1) for x in (51, 61, 95, 105)]
+    f.p(re(X(75), 85, X(90), 95), 'gold', d=1, b=.2); f.f(re(X(82), 87, X(83), 93), 'ink', 0); f.p(el(X(98), 77, 3, 1), 'copper', d=1)
 @place('jester', stand=(82, 92), air='dust', lights=((82, 11, 16), (30, 21, 4)), cast=((11, 24, 108),))
 def _(s, f):  # the Old Fair: one lamp, one box with a red curtain, and no other visitors
     bands(s, ALL(), 0, 70, ('fair', 0), ('fair', 0), ('fair', 1), ('fair', 1), ('fair', 2)); s.stars(30, y1=34, tones=(2, 3, 2))
-    # the big wheel stands still
-    wheel(s, 26, 42, 34, 'fair', 2, 3, n=8, a=11, tooth=1, spokes=8); s.f(el(26, 42, 34) & ~el(26, 42, 32.6), 'fair', 3); s.f(el(26, 42, 26) & ~el(26, 42, 25), 'fair', 2)
-    for i in range(8): t = rad(i*45+11); x, y = 26+34*cos(t), 42+34*sin(t); s.p(po((x-4, y), (x+4, y), (x+3, y+6), (x-3, y+6)), 'fair', d=1, b=.5); s.f(po((x-5, y), (x, y-4), (x+5, y)), 'fair', 3)
-    for x in (16, 36): s.f(cv(2, (26, 42), (x-4+(x > 26)*8, 84)), 'fair', 3)
+    bigwheel(s, 26, 42, 34, 'fair')      # it stands still
     # tents
     for x, y, w in ((-4, 58, 34), (112, 44, 40)):
         s.f(po((x, y+14), (x+w/2, y), (x+w, y+14), (x+w-2, 90), (x+2, 90)), 'fair', 2); [s.f(po((x+w/2, y), (x+w*(k/6), y+14), (x+w*(k/6)+w*.02, 90), (x+w*((k+1)/6), 90), (x+w*((k+1)/6), y+14)), 'fair', 1) for k in (1, 3, 5)]; s.f(cv(1, (x+w/2, y), (x+w/2, y-7)), 'fair', 3); s.f(po((x+w/2, y-7), (x+w/2+7, y-5), (x+w/2, y-3)), 'fair', 3); s.f(re(int(x), y+13, int(x+w), y+15), 'fair', 3)
@@ -671,32 +813,120 @@ def _(s, f):  # the Old Fair: one lamp, one box with a red curtain, and no other
     for q in (((-2, 8), (24, 17), (58, 8)), ((108, 9), (124, 17), (140, 12))):
         s.f(cv(1, *q), 'ink', 0); P = kit.spline(q)
         for k in range(5, len(P), 13): x, y = P[k]; s.f(el(x, y+2, 1.5), 'fair', 4 if k % 2 else 3)
-    # the box
-    ob(s, re(50, 14, 114, 100), 'purple', d=2, b=-.6); s.f(re(56, 22, 108, 92), 'plush', 1); bands(s, re(56, 22, 108, 92), 22, 92, ('plush', 1), ('plush', 0))
-    s.f(soft(el(82, 44, 24, 26), 2) & re(56, 22, 108, 92), 'plush', 2); s.f(soft(el(82, 42, 17, 18), 2) & re(56, 22, 108, 92), 'plush', 3)
-    for x, d in ((56, 1), (108, -1)): m = po((x, 20), (x+d*16, 20), (x+d*13, 40), (x+d*5, 58), (x+d*7, 92), (x, 92)); ob(s, m, 'red', d=3, b=-.1); [s.f(cv(1, (x+d*k, 20), (x+d*k*.8, 40), (x+d*k*.36, 58), (x+d*k*.45, 92)) & m, 'red', 0) for k in (5, 10)]; ob(s, ov(x+d*3, 57, 5, 1.8, d*-10), 'gold', d=1)
-    for x in (50, 108): s.p(re(x, 14, x+6, 98), 'gold', d=1.4, b=-.3); [s.f(re(x, y, x+6, y+1), 'gold', 0) for y in range(20, 96, 8)]
-    ob(s, po((46, 20), (50, 6), (82, 0), (114, 6), (118, 20)), 'purple', d=3, b=0)
-    for i in range(9): x = 46+i*8; s.f(re(x, 18, x+8, 20) | el(x+4, 20, 4, 4) & re(0, 20, W, 30), 'red' if i % 2 else 'bone', 1 if i % 2 else 3); s.f(el(x+4, 21, 4, 4) & ~el(x+4, 20, 4, 4), 'ink', 0)
-    for x in range(52, 114, 6): s.dots(((x, 16),), 'gold', 3)
-    # the one lamp
-    s.f(cv(1, (82, -1), (82, 6)), 'ink', 0); disc(s, 82, 11, (8, 'purple', 3), (5, 'fire', 3), (3.4, 'fire', 4)); s.p(po((77, 8), (80, 4), (85, 4), (88, 8)), 'gold', d=1)
-    shift(s, po((76, 14), (88, 14), (122, 88), (42, 88)) & ~re(50, 0, 114, 96), 1)
-    # in front: the counter with a slot for one penny; benches
-    f.p(re(48, 80, 116, 98), 'purple', d=2, b=-.3); f.p(re(46, 77, 118, 82), 'gold', d=1, b=.1); [f.f(po((x, 90), (x+4, 85), (x+8, 90), (x+4, 95)), 'gold', 1) for x in (51, 61, 95, 105)]
-    f.p(re(75, 85, 90, 95), 'gold', d=1, b=.2); f.f(re(82, 87, 83, 93), 'ink', 0); f.p(el(98, 77, 3, 1), 'copper', d=1); fan(f, 62, 80, 4, 60, 8, 6, ('purple', 2))
+    booth(s, f, 50)
+    # in front: benches
+    fan(f, 62, 80, 4, 60, 8, 6, ('purple', 2))
     f.p(re(-4, 91, 44, 95), 'brown', d=1, b=0); f.p(re(4, 95, 7, 99), 'brown', d=1); f.p(re(34, 95, 37, 99), 'brown', d=1); f.p(re(122, 91, 140, 95), 'brown', d=1, b=-.3)
     ink(f)
 
-ramp('attic', '#191226', '#2f2140', '#4e3556', '#7e5866', '#b98f7c')    # wood under a roof, at night
-ramp('lampl', '#5c3a34', '#96603f', '#cf9a55', '#f3cf83', '#fff3c4')    # the same wood in the light of her lamp
-@place('wizard', stand=(70, 98), air='dust', lights=((70, 14, 22),), cast=(('jester', 20, 113), ('lich', 118, 109, True)))
+def tag(s, x, y, h=7, mat='gold', t=3):
+    """A small key on a nail."""
+    s.f(re(x, y-2, x+1, y), 'ink', 0); s.f(re(x-1, y, x+2, y+3), mat, t); s.f(re(x, y+1, x+1, y+2), 'ink', 0); s.f(re(x, y+3, x+1, y+h), mat, t); s.f(re(x+1, y+h-3, x+2, y+h-2) | re(x+1, y+h-1, x+2, y+h), mat, t)
+@place('wizard', stand=(69, 99), air='dust', lights=((69, 13, 26),), cast=(('jester', 18, 111), ('lich', 121, 113, True)))
 def _(s, f):  # the Workshop: under the roof, one lamp, and thousands of keys
     s.f(ALL(), 'attic', 1); boards(s, ALL(), 'attic', 0, 3, 9)
+    # keys: every nail has one, but one
+    for j, y in enumerate((24, 35, 46, 57, 68)):
+        s.f(re(0, y-3, W, y-2), 'attic', 0)
+        for i, x in enumerate(range(3+(j % 2)*3, W, 6)):
+            if (j, i) == (1, 7): s.f(re(x, y-2, x+1, y), 'ink', 0); continue
+            tag(s, x, y, 6+(i*7+j*3) % 3, ('gold', 'copper', 'steel', 'gold')[(i*5+j*3) % 4], 2)
+    # the light: a cone out of the lamp
+    c = po((62, 12), (76, 12), (118, 84), (20, 84)); swap(s, soft(c, 1), attic='lampl'); shift(s, c, 1); shift(s, soft(el(69, 14, 26), 1) & c, 1)
+    # rafters
+    for q in (((-4, 38), (69, -14)), ((142, 38), (69, -14))): m = cv(7, *q); s.f(ring(m), 'ink', 0); s.p(m, 'attic', d=2, b=.2, line=False)
+    for x0, d in ((0, 1), (W, -1)): s.f(po((x0, -1), (x0+d*52, -1), (x0, 34)), 'attic', 0)
+    m = po((10, 4), (27, -8), (38, -8), (38, 0), (16, 16)); s.f(nd.binary_dilation(m, iterations=2), 'attic', 3); s.f(m, 'night', 1); s.dots(((20, 7), (28, 1), (33, 1), (17, 11), (25, 5)), 'white', 4); s.f(cv(1, (13, 9), (26, -2)), 'attic', 3)
+    ob(s, re(-2, 17, 138, 21), 'attic', d=1, b=.5); [s.dots(((x, 19),), 'gold', 3) for x in range(6, W, 14)]
+    # drawings: a cog, somebody with long legs, a key
+    for x, y, w, h in ((90, 25, 19, 15), (112, 28, 20, 17), (24, 27, 17, 20)): ob(s, re(x, y, x+w, y+h), 'bone', d=1, b=.1); s.dots(((x+w//2, y),), 'red', 3)
+    s.f(cog(99, 32, 5, 9, 0, 1.2, 2), 'water', 1); s.f(re(92, 38, 106, 39), 'water', 2)
+    s.f(re(118, 31, 126, 32) | re(120, 29, 124, 31) | ring(re(119, 32, 125, 37)) & re(118, 32, 126, 38), 'water', 1); s.f(cv(1, (120, 37), (117, 40), (119, 43)) | cv(1, (124, 37), (128, 40), (126, 43)), 'water', 1)
+    s.f(el(29, 33, 3) & ~el(29, 33, 1.6) | re(29, 35, 30, 44) | re(29, 40, 33, 41) | re(29, 43, 33, 44), 'water', 1); s.f(re(35, 31, 39, 32) | re(35, 34, 38, 35), 'water', 2)
+    # the lamp
+    s.f(cv(1, (69, -1), (69, 5)), 'ink', 0); ob(s, po((58, 13), (65, 4), (74, 4), (81, 13)), 'verd', d=2, b=.1); s.f(el(69.5, 13.4, 6, 3) & re(0, 13, W, 20), 'fire', 4); s.f(re(58, 12, 81, 13), 'gold', 3)
+    # in front: her bench, tools down
+    f.p(re(-2, 86, 138, 91), 'lampl', d=2, b=.2); f.f(re(0, 91, W, H), 'lampl', 0); f.f(re(0, 94, W, 95), 'lampl', 1); f.f(re(40, 86, 98, 87), 'lampl', 4)
+    f.p(cog(38, 82, 6, 10, 0, 1.6, 2), 'gold', d=1.2, b=.2); f.p(cog(47, 85, 3.6, 8, 10, 1.2, 1), 'copper', d=1, b=.2); f.p(cv(2.4, (92, 88), (104, 84)), 'red', d=1); f.p(cv(1.6, (104, 84), (113, 81)), 'steel', d=1, b=.4)
+    f.f(po((56, 88), (76, 88), (79, 93), (53, 93)), 'bone', 4); f.f(re(59, 89, 66, 90) | re(60, 91, 70, 92), 'water', 2); f.f(el(72, 90.5, 2, 1) & ~el(72, 90.5, 1, .4), 'water', 1)
+    f.p(el(99, 90, 2.4, 1), 'steel', d=1)
+    ink(f)
 
-# Until they are drawn: a plain evening.
-from places_kit import IDS
-for id in IDS:
-    if id not in PLACE:
-        @place(id, stand=(68, 96) if IDS.index(id) in range(5, 22) else None)
-        def _(s, f): bands(s, ALL(), 0, 96, ('eve', 0), ('eve', 1), ('eve', 2))
+@place('by', stand=None, air='steam', lights=((103, 45, 6), (27, 20, 9)))
+def _(s, f):  # the last tram goes back, one stop too late, and there is only fog
+    bands(s, ALL(), 0, 64, ('lilac', 1), ('lilac', 1), ('lilac', 2), ('lilac', 2), ('lilac', 3), ('lilac', 3)); s.f(re(0, 58, W, H), 'lilac', 3)
+    for x, y, w in ((40, 30, 9), (52, 36, 7), (62, 33, 6), (72, 38, 9)): s.f(re(x, y, x+w, 62), 'lilac', 2); s.f(po((x-1, y), (x+w/2, y-7), (x+w+1, y)), 'lilac', 2)
+    for x, y in ((43, 36), (55, 43), (65, 40), (76, 45), (76, 52)): s.f(re(x, y, x+2, y+3), 'gold', 4)
+    fog(s, 59, 'lilac', 3, 2, 12, 3, 20, W, 20)
+    # the street and the rails: they lead to where the tram goes
+    g = po((-2, 72), (60, 60), (136, 58), (136, 98), (-2, 98)); s.f(g, 'lilac', 2); s.f(po((-2, 84), (70, 64), (136, 62), (136, 98), (-2, 98)), 'lilac', 1)
+    for j, y in enumerate((66, 70, 75, 81, 88, 95)):
+        w = 6+j*2
+        for x in range(-(j % 2)*w//2-w, W+w, w): s.f(el(x+w/2, y, w*.36, .7+j*.2) & (s.g == LET['lilac', 1]), 'lilac', 2)
+    for a in (((112, 62), (92, 68), (58, 82), (28, 100)), ((99, 61), (76, 66), (36, 78), (-6, 94))): s.f(cv(2, *a, w2=3), 'lilac', 0); s.f(cv(1, *a, w2=1.6), 'lilac', 4)
+    # the tram from behind, its red light
+    s.f(soft(el(106, 40, 24, 26), 2), 'lilac', 3); ob(s, re(94, 26, 119, 59), 'lilac', ink=('lilac', 0), d=2, b=-.2); s.f(re(94, 26, 119, 59), 'coral', 0); s.p(re(94, 26, 119, 59), 'plush', d=3, b=.2); ob(s, po((91, 27), (95, 22), (118, 22), (122, 27)), 'gold', d=1, b=-.8, ink=('lilac', 0))
+    for x in (97, 107): s.f(re(x-1, 29, x+9, 43), 'plush', 0); s.f(re(x, 30, x+8, 42), 'fire', 3); s.f(re(x, 36, x+8, 42), 'fire', 4)
+    s.f(re(108, 33, 113, 42) | el(110.5, 33, 2), 'plush', 0); s.f(re(94, 46, 119, 47), 'gold', 2); s.f(re(96, 59, 118, 61), 'ink', 0); [s.p(el(x, 61, 2.6), 'iron', d=1) for x in (99, 114)]
+    disc(s, 103, 51, (4.4, 'red', 1), (3, 'red', 2), (1.6, 'red', 4)); [s.f(re(103-w, y, 104+w, y+1), 'red', 2) for y, w in ((64, 1), (67, 2), (71, 1))]; [puff(s, x, y, r, 'lilac', 3, 4, i) for i, (x, y, r) in enumerate(((76, 7, 6), (88, 10, 5), (98, 14, 3.6), (105, 18, 2.4)))]
+    fog(s, 62, 'lilac', 3, 14, 7, 2, 70, 136, 14)
+    # the stop: a lamp, a bench, a sign with nothing on it
+    disc(s, 27.5, 20, (17, 'lilac', 3), (10, 'lilac', 4), (4.6, 'fire', 4)); s.f(cv(1, (18, 24), (22, 11), (27, 9)), 'ink', 0); ob(s, re(15, 22, 18, 90), 'iron', d=1); ob(s, po((22, 16), (27.5, 11), (33, 16)), 'iron', d=1); ob(s, re(13, 86, 20, 90), 'iron', d=1, b=.2)
+    ob(s, el(16.5, 40, 7), 'verd', d=1.4, b=.1); s.f(el(16.5, 40, 4.6), 'bone', 3)
+    for x in (32, 55): ob(s, re(x, 80, x+2, 90), 'iron', d=1)
+    ob(s, re(29, 77, 60, 80), 'brown', d=1, b=.1); ob(s, re(29, 67, 60, 70), 'brown', d=1, b=0); ob(s, re(29, 71, 60, 74), 'brown', d=1, b=-.2); [s.f(re(x, 66, x+1, 80), 'ink', 0) for x in (33, 56)]
+    # in front: fog that comes closer, a puddle with the lamp in it
+    s.f(el(82, 88, 17, 3.4), 'lilac', 3); s.f(el(82, 88.6, 12, 2), 'lilac', 4); s.f(el(80, 88, 4, 1), 'fire', 4)
+    fog(f, 96, 'lilac', 3, 4, 7, 2, 0, W, 24)
+
+# ---- the end
+@place('end0', stand=None, air='dust', lights=((22, 20, 6), (118, 16, 6)), cast=(('hydra', 24, 102), ('dragon', 110, 99), (1, 67, 107)))
+def _(s, f):  # it takes all night to hand out the keys, and then it is morning
+    bands(s, ALL(), 0, 66, ('dawn', 0), ('dawn', 1), ('dawn', 1), ('dawn', 2), ('dawn', 3), ('dawn', 4)); s.stars(14, y1=16, tones=(3, 4)); disc(s, 66, 62, (26, 'dawn', 4), (17, 'fire', 4)); s.cloud(100, 10, 34, 'dawn', 2, 1); s.cloud(34, 26, 30, 'dawn', 3, 2); s.cloud(116, 32, 30, 'dawn', 4, 3)
+    bigwheel(s, 66, 36, 24, 'dawn', 0, None, 0)
+    for x, y, w in ((-2, 54, 16), (14, 60, 10), (88, 58, 12), (100, 52, 9), (109, 57, 12), (122, 50, 16)): s.f(re(x, y, x+w, 90), 'dawn', 1); s.f(po((x-1, y), (x+w/2, y-7), (x+w+1, y)), 'dawn', 1); s.f(re(x+3, y+4, x+5, y+7), 'fire', 3)
+    for q in (((-4, 12), (24, 25), (66, 8)), ((66, 8), (110, 25), (140, 10))):
+        s.f(cv(1, *q), 'ink', 0); P = kit.spline(q); [s.f(el(P[k][0], P[k][1]+2, 1.8), ('fire', 'red', 'glow', 'fire')[k // 9 % 4], 3) for k in range(6, len(P), 9)]
+    s.f(re(0, 80, W, H), 'dawn', 0)
+    # in front: a table full of keys, the ring, a big one for the train
+    f.p(re(-2, 85, 138, 90), 'fur', d=1.6, b=0); f.f(re(0, 90, W, H), 'brown', 0); [f.f(re(x, 91, x+1, H), 'brown', 1) for x in range(5, W, 11)]
+    for x, y, a, l, c in ((56, 88, 195, 14, 'copper'), (63, 91, 160, 14, 'gold'), (71, 91, 60, 11, 'steel'), (77, 88, 10, 14, 'copper')): key(f, x, y, a, l, c, d=1)
+    for x, y, a in ((5, 87, 4), (18, 91, -6), (29, 87, 8)): key(f, x, y, a, 15, 'gold', d=1.2, b=.2)
+    key(f, 124, 90, 180, 40, 'gold', w=5, d=2, b=.15)
+    ink(f)
+@place('end1', stand=None, air='fireflies', lights=((42, 11, 16), (96, 14, 5), (118, 11, 5)), cast=(('jester', 42, 92), ('wizard', 108, 104, True)))
+def _(s, f):  # Thursday at the fair: all the lamps are on, she loses, takes notes and laughs
+    bands(s, ALL(), 0, 74, ('eve', 0), ('eve', 0), ('eve', 1), ('eve', 1), ('eve', 2), ('eve', 3)); s.stars(24, y1=24, tones=(3, 4, 2))
+    bigwheel(s, 112, 38, 30, 'gold', 6, ('red', 'teal', 'gold', 'purple'), 1)
+    for x, y, w, c in ((76, 58, 26, 'red'), (118, 54, 30, 'teal')):
+        s.f(po((x, y+12), (x+w/2, y), (x+w, y+12), (x+w-1, 90), (x+1, 90)), 'bone', 3); [s.f(po((x+w/2, y), (x+w*(k/6), y+12), (x+w*(k/6), 90), (x+w*((k+1)/6), 90), (x+w*((k+1)/6), y+12)), c, 2) for k in (0, 2, 4)]; s.f(po((x+w/2, y), (x+w/2, y-8), (x+w/2+7, y-5), (x+w/2, y-3)), c, 3); s.f(re(int(x), y+11, int(x+w), y+13), 'gold', 3)
+    s.f(re(0, 84, W, H), 'soil', 2); s.dots(s.rand(30, 0, 85, W, H), 'fur', 2)
+    for q in (((74, 4), (96, 12), (118, 9), (140, -2)),):
+        s.f(cv(1, *q), 'ink', 0); P = kit.spline(q); [disc(s, P[k][0], P[k][1]+2.4, (2.6, ('fire', 'red', 'glow', 'fur')[k // 11 % 4], 2), (1.6, ('fire', 'red', 'glow', 'fire')[k // 11 % 4], 3)) for k in range(5, len(P), 11)]
+    booth(s, f, 10, True)
+    # in front: her notes, his penny
+    fan(f, 24, 80, 4, 60, 8, 6, ('purple', 2)); fan(f, 86, 92, 4, 60, 9, 7, ('teal', 2))
+    f.p(re(80, 88, 138, 93), 'brown', d=1, b=.3); f.f(re(82, 93, 138, H), 'brown', 0); f.f(po((100, 88), (116, 88), (120, 92), (98, 92)), 'bone', 4); f.f(re(102, 89, 110, 90) | re(104, 91, 114, 92), 'water', 2)
+    ink(f)
+@place('end2', stand=None, air='steam', lights=((22, 30, 14), (98, 12, 7)), cast=((9, 113, 87), (1, 80, 102)))
+def _(s, f):  # at home: your key on its nail, a knock at the door, and one more chair
+    s.f(ALL(), 'parl', 2); [s.f(re(x, 0, x+5, 78), 'parl', 1) for x in range(3, W, 10)]; q = np.isin(s.g, [LET['parl', k] for k in range(5)])
+    shine(s, 22, 32, 42, 28, 17, clip=q); s.f(re(0, 66, W, 78), 'brown', 1); s.f(re(0, 66, W, 67), 'brown', 3); boards(s, re(0, 67, W, 78), 'brown', 0, 6, 12); s.f(re(0, 78, W, H), 'brown', 0); boards(s, re(0, 79, W, H), 'brown', 1, 0, 9)
+    # the door stands open: night, a street lamp, fog, and a smell of biscuits
+    m = re(76, 8, 122, 88); ob(s, nd.binary_dilation(m, iterations=4) & re(0, 0, W, 88), 'brown', d=2, b=.1); s.f(nd.binary_dilation(m), 'ink', 0); bands(s, m, 8, 84, ('night', 1), ('night', 1), ('night', 2), ('night', 3), ('night', 4)); s.dots(((80, 12), (88, 17), (112, 11), (119, 20), (84, 27)), 'white', 4)
+    for x, y, w in ((74, 42, 9), (108, 38, 8), (116, 44, 9)): h = (re(x, y, x+w, 84) | po((x-1, y), (x+w/2, y-6), (x+w+1, y))) & m; s.f(h, 'night', 1); s.f(re(x+2, y+4, x+4, y+7) & m, 'fire', 3)
+    fog(s, 72, 'night', 4, 3, 7, 5, 78, 120, 14, m)
+    ob(s, po((126, 4), (140, 0), (140, 98), (126, 92)), 'verd', d=2, b=0); s.f(po((129, 12), (140, 10), (140, 42), (129, 41)), 'verd', 1); s.f(po((129, 50), (140, 51), (140, 86), (129, 83)), 'verd', 1); s.p(el(129, 47, 2), 'gold', d=1, b=.4)
+    s.f(po((78, 88), (120, 88), (128, 98), (66, 98)), 'red', 1); s.f(po((80, 89), (118, 89), (124, 97), (72, 97)), 'red', 2)
+    # the key on its nail, and where everything began
+    s.f(re(56, 6, 58, 8), 'iron', 3); key(s, 57, 14, 90, 26, 'gold', b=.3, w=3.4, d=1.6); s.f(cv(1, (57, 7), (57, 10)), 'bone', 3); s.p(po((60, 20), (66, 22), (64, 31), (58, 29)), 'bone', d=1, b=.4); s.f(cv(1, (61, 24), (63, 25)), 'brown', 1)
+    # a lamp and the telegraph: quiet
+    ob(s, re(4, 58, 44, 62), 'brown', d=1, b=.5); [s.p(re(x, 62, x+3, 84), 'brown', d=1, b=.1) for x in (7, 38)]
+    ob(s, po((10, 32), (16, 20), (28, 20), (34, 32)), 'red', d=3, b=.2); s.f(re(10, 31, 34, 33), 'gold', 3); s.f(el(22, 33.4, 7, 2.4) & re(0, 33, W, 40), 'fire', 4); ob(s, re(20, 36, 25, 56), 'gold', d=1.4); ob(s, el(22.5, 57, 7, 2), 'gold', d=1)
+    ob(s, re(32, 53, 43, 58), 'brown', d=1, b=.3); s.p(re(34, 47, 37, 53), 'copper', d=1); s.p(re(39, 47, 42, 53), 'copper', d=1); s.p(el(38, 45, 3), 'gold', d=1, b=.3)
+    # in front: the table, cups for everybody, and the chair you pull up
+    f.p(re(-2, 83, 62, 88), 'fur', d=1.6, b=.2); f.f(re(0, 88, 60, H), 'brown', 0); f.f(re(2, 90, 58, 91), 'brown', 1)
+    fan(f, 12, 85, 5, 70, 9, 7, ('red', 2)); cup(f, 30, 85, 7); f.p(el(49, 85, 10, 2), 'white', d=1, b=.3); [f.p(el(x, y, 3.4, 1.8), 'fur', d=1, b=.2) for x, y in ((44, 83), (51, 83.4), (47, 80.6), (53, 81))]
+    for x in (113, 132): f.p(re(x, 58, x+4, 99), 'fur', d=1.4, b=.1); f.p(el(x+2, 57, 3), 'fur', d=1.4, b=.4)
+    f.p(re(111, 62, 136, 67), 'fur', d=1.4, b=.2); [f.p(re(x, 67, x+2, 84), 'fur', d=1, b=0) for x in (118, 123, 128)]; f.p(re(109, 84, 138, 90), 'red', d=2, b=.1)
+    ink(f)
