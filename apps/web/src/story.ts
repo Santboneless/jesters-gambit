@@ -1,6 +1,6 @@
 // How far the story is (story mode, boss.tsx): which bosses are beaten, passed by and open, kept in this browser, what helps
 // somebody who is stuck (D-198), the story that was there before it was written anew (D-206), and the card of each boss.
-// Apart from the screens, because the solo page shows it too and must not load the whole mode for that (D-107).
+// Apart from the screens, because the home page shows it too and must not load the whole mode for that (D-107).
 import './art/bossart.ts';
 import { BOSSES, DIFFICULTIES } from '@wizard/game-engine';
 import type { Boss, BossId, Card, Difficulty } from '@wizard/game-engine';
@@ -131,7 +131,7 @@ export function everBeaten(): Set<BossId> {
   return new Set(BOSSES.filter((b) => isBeaten(now, b) || isBeaten(was, b) || (Array.isArray(old) && old.includes(b.id))).map((b) => b.id));
 }
 
-/** For the solo page: how far the story is, who comes next, and three faces for the picture. */
+/** For the home page: how far the story is, who comes next, and three faces for a picture. */
 export function storySoFar(): { beaten: number; total: number; next: Boss | null; faces: Boss[]; secret: boolean } {
   const p = loadProgress();
   const list = listed(p);

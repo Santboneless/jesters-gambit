@@ -341,7 +341,7 @@ public sealed partial class Table {
                 const string failed = "It could not be copied";
                 Press(f, "copy", now - sentTo > 2000 ? "Copy result" : sent ? "Copied!" : failed, () => (sent, sentTo) = (app.Copy(road.At.Score.Share(road.At.Run.Level, road.At.Run.Kit)), now), w: ui.Wide(failed));
             }
-            Press(f, "home", road.Ended ? "Back to Solo" : "Stop for today", app.Home);
+            Press(f, "home", road.Ended ? "Main menu" : "Stop for today", app.Home);
             return;
         }
         void Thing(string id, string press, string label, Action go) { float w = d.Width(label, 18) + 66; Press(f, press, label, go, w: w, inside: (q, c) => { Keeps.Tile(d, id, new(q.X + 6, q.Cy - 16, 32, 32)); d.Text(label, q.X + 48, q.Cy, 18, c); }); }

@@ -80,7 +80,7 @@ export function TipList({ tips }: { tips: readonly RuleTip[] }) {
 }
 
 /** What opens next to a chip, a button or a thing, and when (tipstate.ts). */
-function usePop(tips: readonly RuleTip[], wide = false, onPin?: (open: boolean) => void) {
+function usePop(tips: readonly RuleTip[], wide = false, onPin?: (open: boolean) => void, look = '') {
   const chip = useRef<HTMLElement>(null);
   const pop = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -105,7 +105,7 @@ function usePop(tips: readonly RuleTip[], wide = false, onPin?: (open: boolean) 
   return {
     ...state, chip, id, over: state.chip,
     note: open && createPortal(
-      <div ref={pop} id={id} role="note" className={`tip-pop ${wide ? 'wide' : ''} ${open.goesOn ? 'goes-on' : ''}`} {...state.pop}>
+      <div ref={pop} id={id} role="note" className={`tip-pop ${look} ${wide ? 'wide' : ''} ${open.goesOn ? 'goes-on' : ''}`} {...state.pop}>
         <TipList tips={tips} />
       </div>,
       document.body,
@@ -142,4 +142,13 @@ export function Tip({ className, label, title, children, tips, wide, onPin }: {
 export function WithTip({ tips, children }: { tips: readonly RuleTip[]; children: ReactNode }) {
   const { chip, over, close, note } = usePop(tips);
   return <><span ref={chip} className="with-tip" {...over} onClick={close}>{children}</span>{note}</>;
+}
+
+/**
+ * The same for a whole entry of a list, which has nothing to press: point at it, choose it with the arrows, or tap it. The mouse
+ * goes through the words to the next entry, which they may cover. `unseen`: the same for a screen reader, always there.
+ */
+export function TipItem({ tips, unseen, children, ...item }: { tips: readonly RuleTip[]; unseen: string; children: ReactNode; className?: string; 'data-id'?: string }) {
+  const { chip, over, toggle, note } = usePop(tips, false, undefined, 'passes');
+  return <li ref={chip as RefObject<HTMLLIElement | null>} tabIndex={0} data-choose="" {...item} {...over} onClick={toggle}>{children}<span className="sr-only">{unseen}</span>{note}</li>;
 }

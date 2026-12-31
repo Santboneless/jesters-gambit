@@ -128,9 +128,8 @@ test('from the first card on: left by the Menu or with a closed tab, and gone on
   await button(page, /^Main menu/).click();
   await expect(page.getByText('Your game is kept. Next time it goes on right here.')).toBeVisible();
   await button(page, /^Leave/).click();
-  await button(page, /^Play solo/).click();
-  await expect(page.getByText(/^Your game is waiting: round 1 of 15$/)).toBeVisible();
-  await button(page, 'Set up a game').click();
+  await expect(page.getByText('Your game waits: round 1 of 15')).toBeVisible();
+  await button(page, /^Free play/).click();
   await button(page, 'Go on playing').click();
   await expect(page.locator('.round')).toBeVisible();
   expect(await shown(page)).toEqual(before);
@@ -179,8 +178,8 @@ test('a battle of the story: a reload in a trick and between two rounds, and bac
   const at = (there: (g: GameState, you: boolean) => boolean) => until(BATTLE, goblin(5), (s: Fight, you) => there(s.game, you));
   const t = at(inTrick);
   const ctx = await openBrowser(browser, { [BATTLE.key]: write(BATTLE, t) });
-  const page = await tabOf(ctx, '#solo');
-  await expect(page.getByText('Your battle is waiting: Grik, round 4')).toBeVisible();
+  const page = await tabOf(ctx, '');
+  await expect(page.getByText('Your battle waits: Grik, round 4')).toBeVisible();
   await page.goto(`${server.url}/#story`);
   await page.getByRole('radio', { name: 'Hard' }).click(); // the battle keeps its own
   const { you, boss } = battleOf(t.state, t.from);
@@ -294,7 +293,7 @@ test('a save that this version can\'t read is not offered, and nothing breaks', 
     for (const [hash, sign] of [['#free', /^Start: you vs/], ['#story', /^Grik/], ['#extreme', /^Start: you vs/], ['#solo', 'Set up a game']] as const) {
       await page.goto(`${server.url}/${hash}`);
       await expect(button(page, sign)).toBeVisible();
-      await expect(page.getByText(/is waiting/)).toHaveCount(0);
+      await expect(page.getByText(/is waiting|waits/)).toHaveCount(0);
     }
   }
   await page.goto(`${server.url}/#free`);
@@ -311,7 +310,7 @@ test('the strip with the game that waits fits every window, from 320 px on', asy
       const page = await tabOf(ctx, hash);
       await expect(button(page, label)).toBeInViewport({ ratio: 1 });
       expect(await page.evaluate(() => {
-        // Really in sight, not under the bar with "Back".
+        // Really in sight, not under the bar with "Start".
         const go = document.querySelector('.waits button')!.getBoundingClientRect();
         if (![go.top + 4, go.bottom - 6].every((y) => document.elementFromPoint(go.x + go.width / 2, y)?.closest('.waits button'))) return false;
         const [strip, list] = [document.querySelector('.waits')!, document.querySelector('.setup')!].map((e) => e.getBoundingClientRect());

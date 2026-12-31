@@ -38,6 +38,13 @@ public sealed record Daily(string Date, string Dice, Game Game, SavedMove[] Move
     /// <summary>"24 Dec"</summary>
     public static string Label(string day) => $"{int.Parse(day.AsSpan(8))} {months[int.Parse(day.AsSpan(5, 2)) - 1]}";
 
+    /// <summary>How long until there are new cards, or new rules for a week: "in 3 days", "in 5 h", "in 20 min" (nextdeal.ts).</summary>
+    public static string Until(bool week, DateTime now) {
+        int days = week ? 7 - ((int)now.DayOfWeek + 6) % 7 : 1, minutes = Math.Max(1, (int)Math.Ceiling((now.Date.AddDays(days) - now).TotalMinutes));
+        int hours = (int)Math.Floor(minutes / 60.0 + .5);
+        return minutes < 60 ? $"in {minutes} min" : hours < 36 ? $"in {hours} h" : $"in {(int)Math.Floor(hours / 24.0 + .5)} days";
+    }
+
     // ---- the rounds of a day (D-122) ------------------------------------------------------------------
     // Four, with different numbers of cards and 19 to 21 cards in all, so that no day takes longer or tells more about the
     // players than another. The biggest round comes last, which keeps the game open for longest; the others in any order.

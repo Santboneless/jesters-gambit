@@ -108,15 +108,17 @@ async function play(page: Page, well: boolean, moves = Infinity): Promise<void> 
     await expect.poll(async () => { const s = await kept(page); return s.run?.began === f.run.began && s.run.bosses === f.run.bosses && s.run.moves.length <= f.run.moves.length; }, { intervals: [20] }).toBe(false);
   }
 }
-const panel = (page: Page) => page.getByRole('region', { name: 'The Road' });
+/** Its line on the home page (D-207). */
+const line = (page: Page) => page.getByRole('button', { name: /^The Road/ });
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, ...(typeof name === 'string' ? { exact: true } : {}) });
 const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const offers = (page: Page) => page.locator('.offer');
 const bag = (page: Page) => page.getByRole('list', { name: 'What you carry' });
 
-test('from the solo page over a win to a loss: a keepsake before every fight, saved after every move, best and last kept', { tag: '@quick' }, async ({ browser }) => {
-  const page = await newPage(await profile(browser, null, SEED), '#solo');
-  await panel(page).getByRole('button', { name: 'Set out' }).click();
+test('from the home page over a win to a loss: a keepsake before every fight, saved after every move, best and last kept', { tag: '@quick' }, async ({ browser }) => {
+  const page = await newPage(await profile(browser, null, SEED), '');
+  await expect(line(page)).toContainText('Up to 15 bosses, one life');
+  await line(page).click();
   // Four roads, and for somebody new the shortest is ticked. Before anything has happened one can go back to them.
   const road = (name: string) => page.getByRole('radio', { name: new RegExp(`^${name}, \\d+ bosses`) });
   await expect(road('Easy')).toBeChecked();
@@ -161,8 +163,8 @@ test('from the solo page over a win to a loss: a keepsake before every fight, sa
   // Stop, and go on later: the same three.
   const three = await offers(page).allTextContents();
   await button(page, 'Stop for today').click();
-  await expect(panel(page)).toContainText('On the way (Easy): 1 of 6 bosses');
-  await button(page, 'Walk on').click();
+  await expect(line(page)).toContainText('On the way: 1 of 6 bosses');
+  await line(page).click();
   expect(await offers(page).allTextContents()).toEqual(three);
   await offers(page).nth(1).click();
   await button(page, 'Fight').click();
@@ -173,8 +175,8 @@ test('from the solo page over a win to a loss: a keepsake before every fight, sa
   const after = await kept(page);
   expect(after.run).toBeNull();
   expect(after.last).toMatchObject(after.best.easy!);
-  await page.goto(`${server.url}/#solo`);
-  await expect(panel(page)).toContainText('Best (Easy): 1 of 6 bosses');
+  await page.goto(server.url);
+  await expect(line(page)).toContainText('Your best on Easy: 1 of 6 bosses');
 });
 
 test('what you use yourself: the Spyglass, a swapped card, one more trick, and new cards for everybody', async ({ browser }) => {
@@ -473,9 +475,9 @@ for (const look of ['medieval', 'clockwork']) {
     const seed = seedFor((s) => { const f = playOut(ready(s, more), true).end; return !f.drawn && f.rounds.length < 5 && battleOf(f).winner === 'you'; });
     const { before } = playOut(ready(seed, more), true);
     const ctx = await profile(browser, { ...NOTHING, run: { ...before.run, moves: [], steps: 0 } }, 1, { viewport: { width: 320, height: 568 }, hasTouch: true }, look);
-    const page = await newPage(ctx, '#solo');
+    const page = await newPage(ctx, '');
     expect(await sideways(page)).toBeLessThanOrEqual(0);
-    await button(page, 'Walk on').tap();
+    await line(page).tap();
     await expect(page.locator('.way .beaten')).toHaveCount(2);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     await page.setViewportSize({ width: 568, height: 320 }); // at the table a phone lies on its side (D-141)
@@ -581,8 +583,7 @@ for (const older of [false, true]) test(`where nothing can be saved, a run still
   await page.getByRole('button', { name: /Menu$/ }).click();
   await page.getByRole('button', { name: /Main menu/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: /leave/i }).click();
-  await page.getByRole('button', { name: 'Play solo' }).click();
-  await expect(panel(page)).toContainText(older ? 'On the way (Medium): 1 of 9 bosses' : 'On the way (Easy): 1 of 6 bosses');
+  await expect(line(page)).toContainText(older ? 'On the way: 1 of 9 bosses' : 'On the way: 1 of 6 bosses');
 });
 
 test('by keyboard, with the entrances: a key skips each of them, P goes from one thing you can use to the next', async ({ browser }) => {

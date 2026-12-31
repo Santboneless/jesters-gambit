@@ -143,7 +143,7 @@ test('solo against bots on a phone: menus upright, the table sideways; round 1, 
   const page = await openPage(browser, { viewport: { width: 320, height: 700 }, hasTouch: true, isMobile: browser.browserType().name() !== 'firefox' }, SKIP);
   const turn = page.getByRole('heading', { name: 'Turn your phone sideways' });
   await page.goto(server.url);
-  await page.getByRole('button', { name: 'Play solo' }).click();
+  await page.getByRole('button', { name: /^Free play/ }).click();
   await page.getByRole('button', { name: 'Set up a game' }).click();
   await expect(turn).toBeHidden();
   await page.getByRole('button', { name: /^Start: you vs/ }).click();
@@ -221,16 +221,17 @@ test('keyboard (D-098): a number chooses and Space plays, R and Q pressed twice 
   await expect(name).toHaveValue('Mrs Quick 5');
   await keys.press('ArrowDown'); // out of the field
   await expect.poll(focus).toContain('Create room');
-  await keys.press('ArrowLeft'); // what lies beside it: the Road
-  await expect(page.getByRole('list', { name: 'Straight to' }).getByRole('button').first()).toBeFocused();
-  await keys.press('ArrowUp');
-  await expect(page.getByRole('button', { name: 'Play solo' })).toBeFocused();
+  await keys.press('ArrowLeft'); // what lies beside it: today's deal
+  await expect(page.getByRole('region', { name: /^Today/ }).getByRole('button').first()).toBeFocused();
+  await keys.press('ArrowLeft');
+  await expect(page.getByRole('region', { name: 'Solo' }).locator('button:focus')).toHaveCount(1);
+  await page.getByRole('button', { name: /^Free play/ }).focus();
   await keys.press('Enter');
-  await expect(page.getByRole('button', { name: 'Start the story' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Set up a game' })).toBeVisible();
   await keys.press('ArrowDown');
-  await expect(page.getByRole('button', { name: 'Start the story' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Set up a game' })).toBeFocused();
   await keys.press('Escape');
-  await expect(page.getByRole('button', { name: 'Play solo' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Story mode/ })).toBeVisible();
   await page.goto(`${server.url}/#story`);
   await page.getByRole('button', { name: /^Grik/ }).click();
   await expect(page.locator('.be')).toHaveCount(0, { timeout: 10_000 });
@@ -302,7 +303,7 @@ test('keyboard (D-098): a number chooses and Space plays, R and Q pressed twice 
   await keys.press('q');
   await expect(dialog).toContainText('Leave to the main menu?');
   await keys.press('q');
-  await expect(page.getByRole('button', { name: 'Play solo' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Story mode/ })).toBeVisible();
 });
 
 for (const [w, h] of [[1366, 768], [390, 844], [844, 390]] as const) {
@@ -617,9 +618,8 @@ test('boss battles: meet the first boss, fight a round, life goes down; the othe
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(server.url);
-  await page.getByRole('button', { name: 'Play solo' }).click();
   await expect(page.getByText('First up: Grik the Coin Thief')).toBeVisible();
-  await page.getByRole('button', { name: 'Start the story' }).click();
+  await page.getByRole('button', { name: /^Story mode/ }).click();
   await expect(page.locator('.boss-tile')).toHaveCount(16);
   await expect(page.locator('.boss-tile:enabled')).toHaveCount(1);
   await page.getByRole('button', { name: /^Grik/ }).click();
@@ -742,7 +742,7 @@ test('boss battles: difficulties have their own stars, and the Sorcerer comes wh
 test('Sealed Fate (EX1): from the solo setup, predict with seals, play a trick', { tag: '@quick' }, async ({ browser }) => {
   const page = await openPage(browser, {}, SKIP);
   await page.goto(server.url);
-  await page.getByRole('button', { name: 'Play solo' }).click();
+  await page.getByRole('button', { name: /^Free play/ }).click();
   await page.getByRole('button', { name: 'Play Sealed Fate' }).click();
   await expect(page.getByRole('heading', { name: 'Sealed Fate', level: 1 })).toBeVisible();
   await page.getByLabel('Opponents').selectOption('2');
@@ -1109,7 +1109,7 @@ for (const [w, h] of [[1366, 768], [1280, 585], [844, 390], [750, 342]] as const
 test('the menus fit the screen: bigger on a big one, and on a small laptop the main button is in sight (D-141)', { tag: '@quick' }, async ({ browser }) => {
   const page = await openPage(browser, { viewport: { width: 1920, height: 950 } });
   await page.goto(server.url);
-  const solo = page.getByRole('button', { name: 'Play solo' });
+  const solo = page.getByRole('button', { name: /^The Road/ }); // the lowest of the three
   await expect(solo).toBeVisible();
   const width = async () => (await page.evaluate(() => window.rectOf(document.querySelector('.parchment')!).width));
   expect(await width()).toBeGreaterThan(1150);
@@ -1948,14 +1948,16 @@ test('parts are loaded when they are opened (D-107): nothing of them on the home
   expect(got).toContain('part-howto');
   expect(got).not.toContain('part-boss');
   await page.goBack();
-  await page.getByRole('button', { name: 'Play solo' }).click();
+  await page.getByRole('button', { name: /^Free play/ }).click();
   await expect(page.getByRole('heading', { name: 'Free play', exact: true })).toBeVisible();
+  expect(got).toContain('part-solomenu');
   expect(got).not.toContain('part-boss');
-  await page.getByRole('button', { name: 'Start the story' }).click();
+  await page.goBack();
+  await page.getByRole('button', { name: /^Story mode/ }).click();
   await expect(page.getByRole('button', { name: /^Grik/ })).toBeVisible();
   expect(got).toContain('part-boss');
   await page.goBack();
-  await expect(page.getByRole('heading', { name: 'Free play', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Story mode/ })).toBeVisible();
   // A file of an older version is missing; it is not the home page under another name.
   expect((await page.request.get(`${server.url}/assets/boss-old.js`)).status()).toBe(404);
 });
@@ -2049,7 +2051,7 @@ test('"Try again", then "Back" while it still tries (D-119): the page is not loa
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect.poll(() => line.asked).toBeGreaterThan(0);
   await page.getByRole('button', { name: 'Back' }).click();
-  await page.getByRole('button', { name: 'Play solo' }).click();
+  await page.getByRole('button', { name: /^Free play/ }).click();
   await page.getByRole('button', { name: 'Set up a game' }).click();
   await page.getByRole('button', { name: /^Start: you vs/ }).click();
   await expect(page.getByText('Round 1 / 15')).toBeVisible();
@@ -2239,24 +2241,24 @@ test('title page (D-093): every visit starts there, a newcomer meets the Jester 
   await expect(page.getByText('Lesson 1 / 7')).toBeVisible();
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: 'Leave the lesson' }).click();
-  await expect(page.getByRole('button', { name: 'Play solo' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Story mode/ })).toBeVisible();
   await expect(page.locator('.intro')).toHaveCount(0);
   // Not again in this visit; in the next one the title page is there, but he isn't.
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Play solo' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Story mode/ })).toBeVisible();
   await expect(page.locator('.intro')).toHaveCount(0);
   const later = await page.context().newPage();
   await later.goto(server.url);
   await later.getByRole('button', { name: 'Play', exact: true }).waitFor();
   await later.keyboard.press('x');
-  await later.getByRole('button', { name: 'Play solo' }).click();
-  await expect(later.getByRole('heading', { name: 'Solo' })).toBeVisible();
+  await later.getByRole('button', { name: /^Free play/ }).click();
+  await expect(later.getByRole('heading', { name: 'Free play' })).toBeVisible();
 
   const other = await openPage(browser, { viewport: { width: 390, height: 844 } }, 1, true);
   await other.goto(server.url);
   await other.getByRole('button', { name: 'Play', exact: true }).click();
   await other.getByRole('button', { name: 'I know the rules' }).click();
-  await expect(other.getByRole('button', { name: 'Play solo' })).toBeVisible();
+  await expect(other.getByRole('button', { name: /^Story mode/ })).toBeVisible();
   await expect(other.locator('.intro')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -2611,7 +2613,7 @@ test('the Clockwork Court has a band of its own, which takes over in the middle 
   await page.goto(`${server.url}/#solo`);
   await page.reload();
   asked.length = 0;
-  await page.getByRole('heading', { name: 'Solo', exact: true }).click();
+  await page.getByRole('heading', { name: 'Free play', exact: true }).click();
   await hear('music-loop-clockwork');
   if (sounds) expect(asked).toEqual(['music-loop-clockwork.mp3']);
 });

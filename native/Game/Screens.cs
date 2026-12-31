@@ -1,4 +1,4 @@
-// The pages before a game: title, solo, free play, story mode, a boss.
+// The pages before a game: title, setting up a free game, a boss. The page the program begins with, and the one of free play: Home.cs.
 namespace JestersGambit.Desktop;
 using Engine;
 using static Draw;
@@ -47,15 +47,21 @@ public abstract class Page(App app) : IScreen {
     /// <summary>Back from the Settings.</summary>
     protected virtual void Again() => App.Go(this);
     public virtual void Dressed() { }
-    protected void Head(string title, string about, string? tag = null) {
-        float w = D.Text(title, X, Top + 22, 40, Ink);
-        if (tag is not null) { float tw = D.Width(tag, 18) + 20; D.Sheet(new(X + w + 14, Top + 9, tw, 29), Light, 2, 0); D.Text(tag, X + w + 24, Top + 23, 18, Ink); }
+    /// <summary>The name of the page with the way back before it, and what the page is in a line or two below.</summary>
+    protected void Head(string title, string about, Action? back = null, string label = "Back", bool esc = true) {
+        D.Text(title, back is null ? X : Back(back, label, esc), Top + 22, 40, Ink);
         D.Para(about, X, Top + 52, Full, 20, Muted, 1.05f);
     }
     protected void Press(string id, Box b, string label, Action go, Desktop.Look look = Desktop.Look.Wood, float size = 20, Action<Box, Color>? inside = null) { if (Ui.Button(id, b, label, look, true, size, inside: inside)) Then = go; }
-    protected void Back(Action go) {
-        Press("back", new(X, Bottom - 44, 84, 44), "Back", go);
-        if (Ui.Pressed(Key.Esc)) Then = go;
+    static readonly string[] arrow = ["....K....", "...KK....", "..KK.....", ".KKKKKKKK", "KKKKKKKKK", ".KKKKKKKK", "..KK.....", "...KK....", "....K...."];
+    /// <summary>The way back, at the top left of every page (D-207). Returns where the name of the page begins. `esc`: the key does the same.</summary>
+    protected float Back(Action go, string label = "Back", bool esc = true, float? left = null) {
+        var b = new Box(left ?? X, Top, D.Width(label, 20) + 62, 44);
+        if (Ui.Button("back", b, "", inside: (q, c) => {
+            for (int y = 0; y < 9; y++) for (int x = 0; x < 9; x++) if (arrow[y][x] != '.') D.Fill(q.X + 14 + x * 2, q.Cy - 9 + y * 2, 2, 2, c);
+            D.Text(label, q.X + 42, q.Cy, 20, c);
+        }) || (esc && Ui.Pressed(Key.Esc))) Then = go;
+        return b.R + 18;
     }
 }
 
@@ -75,7 +81,7 @@ public sealed class Title(App app) : IScreen {
         const float size = 146;
         const string name = "Jester's Gambit";
         float gone = leaving < 0 ? 0 : d.Calm ? 1 : (float)Math.Clamp((ui.Now - leaving) / 330, 0, 1);
-        if (gone >= 1) { app.Go(app.Save.Newcomer() ? new Welcome(app) : new Solo(app)); return; }
+        if (gone >= 1) { app.Go(app.Save.Newcomer() ? new Welcome(app) : new Home(app)); return; }
         float x = d.W / 2 - d.Width(name, size) / 2 - 6, y = 208 - gone * gone * 380, k = size / 16;
         void Logo(double time) {
             for (int pass = 0; pass < 2; pass++) {
@@ -155,97 +161,6 @@ public sealed class Title(App app) : IScreen {
     }
 }
 
-/// <summary>All games against the computer (solomenu.tsx): story mode, the Road and free play, each with a picture; below them the smaller ones.</summary>
-public sealed class Solo(App app) : Page(app) {
-    protected override float Full => RoadPage.Broad(D);
-    readonly DailyPanel daily = new(app);
-    readonly WeeklyPanel weekly = new(app);
-    readonly Runs road = RoadWay.Load(app);
-    static readonly Card[] free = [Card.Number(Suit.Spades, 7), Card.Wizard(1), Card.Number(Suit.Hearts, 11)];
-    /// <summary>What there is to find on the Road, laid out for the picture.</summary>
-    static readonly string[] finds = ["beads", "horn", "crown", "spyglass", "coin"];
-    const float Gap = 16;
-
-    protected override void Inside() {
-        Head("Solo", "You against computer players, whenever you like.");
-        // Online it is another game, but there is only one way in: this page is what the program begins with.
-        float right = X + Full;
-        Box Corner(float w) { right -= w; var q = new Box(right, Top, w, 44); right -= 14; return q; }
-        Press("honours", Corner(170), "Achievements", () => App.Go(new HonoursPage(App)), Desktop.Look.Paper);
-        if (Ui.Button("stats", Corner(160), "", Desktop.Look.Paper, inside: (b, c) => StatsPage.Label(D, b, c))) Then = () => App.Go(new StatsPage(App));
-        Press("online", Corner(200), App.Net.Seated ? "Back to your room" : "Play online", App.Net.Enter);
-
-        // The big three.
-        var (beaten, list, next, faces) = Story.SoFar(App.Save);
-        Choice(0, "Story mode", b => D.Fan([.. faces.Select(Story.CardOf)], b.Cx, b.Cy + 5, .45f), $"Sixteen stops, a boss at each, and {Theme.Dress(Bosses.ById("jester")).Name.Replace("The ", "the ")} at the end.",
-            KeptGames.StoryNote(App) ?? (next is null ? $"All {list.Length} beaten!" : next.Secret ? "All sixteen beaten. But someone else is waiting…" : beaten == 0 ? $"First up: {next.Name} {next.Title}" : $"{beaten} of {list.Length} beaten. Next: {next.Name} {next.Title}"),
-            "story", beaten == 0 ? "Start the story" : "Continue the story", () => App.Go(new Story(App)), "story");
-        // The hardest road you have been on says the most.
-        RoadLevel? top = road.Best.Count > 0 ? road.Best.Keys.Max() : null;
-        bool never = road.Run is null && top is null && road.Last is null;
-        Choice(1, "The Road", b => {
-            float x = b.Cx - (4 * 56 + 80 + 4 * 6) / 2f;
-            for (int i = 0; i < finds.Length; i++) { float s = i == 2 ? 80 : 56; D.Put($"thing/{finds[i]}", new(x, b.B - 9 - s, s, s)); x += s + 6; }
-            if (never) Fresh(D, b.R - 54, b.Y + 8);
-        }, "Up to 15 bosses, one life, and a keepsake before every fight.",
-            road.Run is { } run ? $"On the way ({run.Level}): {RoadScore.BossesText(run.Bosses, run.Level)}, {Numbers.Big(run.Life)} life" : top is { } d ? $"Best ({d}): {RoadScore.BossesText(road.Best[d].Bosses, d)}" : "No road is like the last one.",
-            "road", road.Run is null ? "Set out" : "Walk on", () => RoadWay.Go(App), "road");
-        Choice(2, "Free play", b => D.Fan(free, b.Cx, b.Cy + 5, .45f), "A normal game against bots: you choose how many and how strong.", KeptGames.FreeNote(App) ?? "More modes and options if you like.", "free", "Set up a game", () => App.Go(new FreePlay(App)), "round");
-
-        // The smaller ones share a row, however many there are.
-        List<Action<Box>> small = [b => { if (daily.Show(b)) Then = () => DailyDeal.Open(App); }];
-        small.Add(b => { if (weekly.Show(b)) Then = () => WeeklyChallenge.Open(App); });
-        small.Add(b => { if (Small(App, b, "Sealed Fate", null, "A game of its own: seals instead of bids, and the fewest points win.", "sealed", "Play Sealed Fate", Desktop.Look.Wood, SealedSetup.Chapter)) Then = () => App.Go(new SealedSetup(App)); });
-        float y = Top + 84 + Tall + Gap, w = (Full - (small.Count - 1) * Gap) / small.Count;
-        for (int i = 0; i < small.Count; i++) small[i](new(X + i * (w + Gap), y, w, Bottom - 44 - Gap - y));
-
-        Ui.First("story");
-        Press("quit", new(X, Bottom - 44, 150, 44), "Quit the game", App.Quit);
-        Press("guide", new(X + 164, Bottom - 44, 150, 44), "How to play", () => App.Go(new Guide(App, App.Home, leads: true)));
-        Press("settings", new(X + 328, Bottom - 44, 150, 44), "", () => App.Go(new SettingsPage(App)), inside: (q, c) => { SettingsPage.Gear(D, q.X + 28, q.Cy, c); D.Text("Settings", q.X + 50, q.Cy, 20, c); });
-        if (Ui.Pressed(Key.Esc)) Then = () => App.Go(new Title(App));
-    }
-    const float Tall = 310;
-    /// <summary>One of the big three: its picture on a small stage, what it is, how it stands, and the way in.</summary>
-    void Choice(int place, string name, Action<Box> picture, string about, string note, string id, string label, Action go, string show) {
-        float w = (Full - 2 * Gap) / 3;
-        var b = new Box(X + place * (w + Gap), Top + 84, w, Tall);
-        D.Sheet(b, Light);
-        var stage = new Box(b.X + 3, b.Y + 3, b.W - 6, 112);
-        D.Fill(stage, "#241c33");
-        D.Fill(stage with { Y = stage.B - 28, H = 28 }, Ink);
-        D.Fill(stage with { Y = stage.B - 25, H = 25 }, "#1c2b23");
-        D.Clip(stage);
-        picture(stage);
-        D.Unclip();
-        D.Fill(stage with { Y = stage.B, H = 3 }, Ink);
-        float x = b.X + 17, room = b.W - 34, y = stage.B + 15;
-        D.Text(name, x, y + 12, 28, Ink);
-        Watch.Offer(App, show, b.R - 14, y + 9, App.Home, high: 28);
-        y += 31;
-        y += D.Para(about, x, y, room, 19, Ink, 1.08f) + 5;
-        D.Para(note, x, y, room, D.Fit(note, room, 17, 14), Muted, 1.08f); // one line: a second one would touch the button
-        Press(id, new(x, b.B - 60, room, 46), label, go, Desktop.Look.Gold, 22);
-    }
-    /// <summary>A small sign on what somebody hasn't tried yet.</summary>
-    static void Fresh(Draw d, float x, float y) { var q = new Box(x, y, 46, 24); d.Sheet(q, Crimson, 2, 0); d.Text("New", q.Cx, q.Cy, 17, Cream, .5f); }
-    /// <summary>One of the smaller ones, in a column with its button at the bottom; alone in its row, with the button beside the words. `beside`: small, next to the title. Was the button pressed?</summary>
-    public static bool Small(App app, Box b, string title, string? beside, string about, string id, string label, Look look, string? show = null) {
-        var (d, ui) = (app.Draw, app.Ui);
-        bool wide = b.W > 640;
-        const float pad = 19;
-        float w = b.W - 2 * pad, button = wide ? Math.Max(280, ui.Wide(label)) : w, room = wide ? w - button - pad : w;
-        d.Sheet(b, Light);
-        float x = b.X + pad, y = wide ? b.Cy - 42 : b.Y + 11, at = d.Text(title, x, y + 14, 28, Ink);
-        if (show is not null) Watch.Offer(app, show, b.R - 14, y + 11, app.Home, high: 28);
-        if (beside == "New") Fresh(d, x + at + 12, y + 2); else if (beside is not null) d.Text(beside, x + at + 12, y + 16, 20, Muted);
-        float size = 19;
-        while (!wide && size > 14 && d.Height(about, size, room, 1.05f) > b.B - 72 - y - 35) size -= .5f;
-        d.Para(about, x, y + 35, room, size, Ink, 1.05f);
-        return ui.Button(id, wide ? new(b.R - pad - button, b.Cy - 26, button, 52) : new(x, b.B - pad - 48, w, 48), label, look, size: 20);
-    }
-}
-
 public sealed class FreePlay(App app) : Page(app) {
     static string[] names => Daily.Names;
     readonly Options o = app.Options;
@@ -255,7 +170,7 @@ public sealed class FreePlay(App app) : Page(app) {
     bool more;
 
     protected override void Inside() {
-        Head("Free play", "You against bots. Bots only see what a player in their seat would see.");
+        Head("Set up a game", "Free play. Bots only see what a player in their seat would see.", () => App.Go(new FreeGames(App)));
         float y = Top + 86, right = X + 424;
         D.Text("Players", X, y + 14, 24, Ink); D.Text("Rules", right, y + 14, 24, Ink);
         y += 38;
@@ -286,8 +201,6 @@ public sealed class FreePlay(App app) : Page(app) {
         float w = Ui.Wide(label);
         bool waits = KeptGames.OfferFree(App, new(X + Wide - 580, Top - 4, 580, 52));
         Press("start", new(X, Bottom - 44, w, 44), label, Start, waits ? Desktop.Look.Wood : Desktop.Look.Gold);
-        Press("back", new(X + w + 12, Bottom - 44, 84, 44), "Back", () => App.Go(new Solo(App)));
-        if (Ui.Pressed(Key.Esc)) Then = () => App.Go(new Solo(App));
         if (!waits) Ui.First("start");
         if (more) more = sheet.Show();
     }
@@ -470,6 +383,7 @@ public sealed class Meet : Page {
         var level = App.Save.Level;
         var b = run is null ? boss.At(level) : boss;
         double t = Ui.Now - start;
+        if (run is null) Back(() => App.Go(new Story(App)), "All bosses"); else Back(App.Home, "Stop for today", !asking);
         // Its card comes down, and it shows what it can do; a click, and it does it again.
         float e = (D.Calm ? 1 : (float)Math.Clamp(t / 420, 0, 1)) - 1, land = 1 + 2.2f * e * e * e + 1.2f * e * e;
         var (cx, cy, z) = CardAt;
@@ -521,10 +435,8 @@ public sealed class Meet : Page {
         }
         if (run is not null) {
             Press("fight", new(x, Bottom - 44, 130, 44), "Fight", () => Entrance.Fight(App, run), Desktop.Look.Gold, 22);
-            Press("back", new(x + 144, Bottom - 44, 160, 44), "Stop for today", App.Home);
-            if (Ui.Button("over", new(x + 318, Bottom - 44, Ui.Wide(RoadWay.Over) + 40, 44), RoadWay.Over, key: Shortcut.Cap(Cmd.Again)) || Ui.Pressed(Cmd.Again)) asking = true;
+            if (Ui.Button("over", new(x + 144, Bottom - 44, Ui.Wide(RoadWay.Over) + 40, 44), RoadWay.Over, key: Shortcut.Cap(Cmd.Again)) || Ui.Pressed(Cmd.Again)) asking = true;
             Ui.First("fight");
-            if (Ui.Pressed(Key.Esc)) Then = App.Home;
             Alive();
             if (pointed.Now(tip) is { } keep) Keeps.Popup(D, keep.What, keep.At);
             if (asking) using (Ui.Layer()) App.Ask(RoadWay.OverTitle, RoadWay.Ending(run.Score, run.Level), RoadWay.Over, Cmd.Again, () => RoadWay.Begin(App, run.Level), () => asking = false, "Keep going");
@@ -536,11 +448,9 @@ public sealed class Meet : Page {
         float at = x;
         if (kept is not null) { var label = $"Go on: round {kept.State.Round}"; Press(KeptGames.GoOn, new(x, Bottom - 44, Ui.Wide(label), 44), label, () => App.Go(KeptGames.TableOf(App, kept)), Desktop.Look.Gold); at += Ui.Wide(label) + 12; }
         Press("fight", new(at, Bottom - 44, 110, 44), "Fight", () => KeptGames.RoomForBattle(App, () => Entrance.Fight(App, boss)), kept is null ? Desktop.Look.Gold : Desktop.Look.Wood);
-        Press("back", new(at + 122, Bottom - 44, 130, 44), "All bosses", () => App.Go(new Story(App)));
         int stars = App.Save.Story[boss.Id].Stars.GetValueOrDefault(level);
-        if (stars > 0) App.Stars(at + 310, Bottom - 22, stars, 24);
+        if (stars > 0) App.Stars(at + 164, Bottom - 22, stars, 24);
         Ui.First(kept is null ? "fight" : KeptGames.GoOn);
-        if (Ui.Pressed(Key.Esc)) Then = () => App.Go(new Story(App));
         Alive();
         // Last, so that it stands in front of everything when it comes out.
         void Alive() {

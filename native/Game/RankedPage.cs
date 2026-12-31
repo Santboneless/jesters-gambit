@@ -17,17 +17,16 @@ public sealed class RankedPage : OnlinePage {
 
     const float Half = 408;
     protected override void Inside() {
-        Head("Ranked play", $"You meet two or three others with a rating near yours. The usual rules, {Ranked.Rounds} rounds. If nobody comes for {Ranked.BotsAfterMs / 60_000} minutes, bots of about your strength fill the table.");
+        Head("Ranked play", $"You meet two or three others with a rating near yours. The usual rules, {Ranked.Rounds} rounds. If nobody comes for {Ranked.BotsAfterMs / 60_000} minutes, bots of about your strength fill the table.", Net.LeaveRanked, esc: false);
         float top = Top + 104, bottom = Bottom - 58;
         const float find = 198;
         Rating(new(X, top, Half, bottom - top - find - 14));
         Find(new(X, bottom - find, Half, find));
         Ladder(new(X + Wide - Half, top, Half, bottom - top));
-        Press("back", new(X, Bottom - 44, 84, 44), "Back", Net.LeaveRanked);
-        Press("guide", new(X + 98, Bottom - 44, 150, 44), "How to play", () => App.Go(new Guide(App, Net.Show)));
+        Press("guide", new(X, Bottom - 44, 150, 44), "How to play", () => App.Go(new Guide(App, Net.Show)));
         // One thing at a time: first the search ends, then the page.
         if (Ui.Pressed(Key.Esc)) Then = Net.Others is null ? Net.LeaveRanked : Net.StopLooking;
-        if (Net.Error is { } wrong) D.Text(wrong, X + 264, Bottom - 22, D.Fit(wrong, Wide - 264, 19), Crimson);
+        if (Net.Error is { } wrong) D.Text(wrong, X + 168, Bottom - 22, D.Fit(wrong, Wide - 168, 19), Crimson);
         Ui.First(Net.Others is not null ? "stop" : name.Trim().Length == 0 ? "name" : Net.Open ? "find" : "back", atOnce: false);
     }
 

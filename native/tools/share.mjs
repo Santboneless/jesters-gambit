@@ -9,7 +9,7 @@ import { howToPlay, welcome } from './words.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { ADVICE, BATTLE_LESSON, BOSSES, EXTREME_COLOURS, FIERCER, HUGE, LAP, LESSONS, MODE_LESSONS, POINTS, ROAD, ROADS, ROAD_BOSSES, ROAD_HANDS, SHOWCASES, STARS, STEEPER, TALE, TRICK_LESSONS, WORTH, WRITTEN, YOURS, answerTo, lessonMove, sameMove, startLesson } from '../../packages/game-engine/src/index.ts';
 import { HAND, MODE_SIGNS } from '../../apps/web/src/art/modesigns.ts';
-import { PALETTE } from '../../apps/web/src/art/data.ts';
+import { EMBLEM, PALETTE } from '../../apps/web/src/art/data.ts';
 import * as clockwork from '../../apps/web/src/themes/clockwork/bosses.ts';
 import { TALE as CLOCKWORK_TALE } from '../../apps/web/src/themes/clockwork/tale.ts';
 import * as clockworkRoad from '../../apps/web/src/themes/clockwork/roadbosses.ts';
@@ -105,9 +105,10 @@ const example = ({ scene, beats, ...show }) => ('game' in scene ? { ...show, sea
 writeFileSync(at('../Engine/data/showcases.json'), lines({ yours: YOURS, hand: sign(HAND), shows: SHOWCASES.map(example) }) + '\n');
 
 // ---- How to play ---------------------------------------------------------------------------------------
-// Its words, and the signs of everything it has a tile for.
+// Its words, and the signs of everything it has a tile for, and of the other ways to play (the home page and the achievements show them).
 const guide = howToPlay();
-const signs = Object.fromEntries([...guide.modes.tiles, ...guide.bosses.tiles].map((t) => [t.id, MODE_SIGNS[t.id]]));
+const signs = Object.fromEntries([...guide.modes.tiles, ...guide.bosses.tiles, ...['round', 'daily', 'weekly', 'online', 'ranked'].map((id) => ({ id }))].map((t) => [t.id, MODE_SIGNS[t.id]]));
+signs.emblem = EMBLEM;
 writeFileSync(at('../Game/data/guide.json'), lines({ welcome: welcome(), ...guide, colours: sign(Object.values(signs).flat()).colours, signs }) + '\n');
 
 console.log(`${BOSSES.length} bosses, also in ${Object.keys(costumes).join(', ')}, ${LESSONS.length} + ${TRICK_LESSONS.length} + 1 + ${modes.length} + ${seals.length} lessons, ${SHOWCASES.length} examples`);

@@ -434,7 +434,7 @@ public sealed partial class Table {
     /// <summary>To the Settings, or to the keys there, and back to this table.</summary>
     void Set(bool keys = false) { (menu, pinned, tip) = (Menu.None, false, null); app.Go(new SettingsPage(app, this, Return, keys)); }
     void Menus() {
-        if (menu == Menu.None) { if (deal is { Reading: true }) deal.Read(g); return; }
+        if (menu == Menu.None) return;
         using var _ = ui.Layer();
         var close = () => { menu = Menu.None; };
         var restart = tutor is not null ? "Start this lesson again" : deal is not null ? "Play again" : fight is null ? "New game" : road is not null ? "Start over" : "Restart battle";

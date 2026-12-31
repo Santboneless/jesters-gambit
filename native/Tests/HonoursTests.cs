@@ -15,6 +15,11 @@ static class HonoursTests {
     public static readonly (string Name, Action Run)[] All = [
         ("achievements: their list, and what they earn", () => {
             That(Achieved.All.Length >= 55 && Achieved.All.Select(a => a.Id).Distinct().Count() == Achieved.All.Length, $"{Achieved.All.Length} of them");
+            // Where they can be had (D-208): the places have names, an egg is in none of them, and what is said has nothing of it.
+            foreach (var a in Achieved.All) {
+                That(a.Where.All(Achieved.Places.ContainsKey) && a.Where.Length > 0 == (a.Group != "eggs"), $"where is {a.Id}?");
+                That(!a.How.Contains("Sealed Fate") && !a.How.Contains("alone"), a.How);
+            }
             foreach (var c in Achieved.Covers) That(c.Achievement is { } a ? Achieved.All.Any(x => x.Id == a) : Bosses.All.Any(b => b.Id == c.Boss), c.Id);
             That(Achieved.CoversFor(["win"], ["dragon"]).Select(c => c.Id).SequenceEqual(["crown", "scales"]), "the crown and the dragon's back");
             That(Achieved.CoversFor(["daily", "week", "friends"], []).Select(c => c.Id).SequenceEqual(["days", "night"]), "what the old ones had opened stays open (D-199)");

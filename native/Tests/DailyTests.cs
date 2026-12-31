@@ -74,6 +74,11 @@ static class DailyTests {
     static readonly SavedDay started = new([new(0)], 9), done = new([new(0)], 9, new(0, 0, 4));
 
     public static readonly (string Name, Action Run)[] All = [
+        ("daily: how long until the next cards, and the next odd rules", () => { // as in apps/web/test/nextdeal.test.ts
+            foreach (var (week, now, text) in ((bool, DateTime, string)[])[
+                (false, new(2026, 12, 31, 0, 0, 0), "in 24 h"), (false, new(2026, 12, 31, 18, 50, 0), "in 5 h"), (false, new(2026, 12, 31, 23, 0, 0), "in 1 h"), (false, new(2026, 12, 31, 23, 1, 0), "in 59 min"), (false, new(2026, 12, 31, 23, 59, 59), "in 1 min"),
+                (true, new(2026, 12, 31, 12, 0, 0), "in 4 days"), (true, new(2027, 1, 2, 13, 0, 0), "in 35 h"), (true, new(2027, 1, 3, 20, 0, 0), "in 4 h")]) That(Daily.Until(week, now) == text, $"{now}: {Daily.Until(week, now)}");
+        }),
         ("daily deal: Christmas Eve is the one of the browser version (D-109)", () => {
             // The numbers of apps/web/test/daily.test.ts, so that this fails without a recording as well.
             var g = Daily.New(Eve, "Ana").Game;

@@ -2,7 +2,7 @@
 // What earns each of them is tested in packages/game-engine/test/achievements.test.ts.
 import { expect, test } from '@playwright/test';
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@playwright/test';
-import { ACHIEVEMENTS, cardsPlayedThisRound, chooseBotMove, createRng, getPlayerView } from '@wizard/game-engine';
+import { ACHIEVEMENTS, HONOURS, HONOUR_GROUPS, WHERE, cardsPlayedThisRound, chooseBotMove, createRng, getPlayerView } from '@wizard/game-engine';
 import type { Achieved, AchievementId } from '@wizard/game-engine';
 import { YOU, newDaily, nextStep, withGame, yourMove } from '../apps/web/src/daily.ts';
 import type { Daily } from '../apps/web/src/daily.ts';
@@ -73,7 +73,7 @@ const nameOf = (id: AchievementId) => ACHIEVEMENTS.find((x) => x.id === id)!.nam
 const part = (page: Page, name: 'Cards and bids' | 'Modes' | 'Story mode' | 'The Road' | 'Easter eggs') => page.getByRole('tab', { name: new RegExp(`^${name}`) }).click();
 const plate = (page: Page, id: AchievementId) => page.locator(`.achievements li[data-id="${id}"]`);
 /** "3 of 33", at the top of the page. */
-const counted = (page: Page) => page.locator('.achievements .have b');
+const counted = (page: Page) => page.locator('.achievements .have:visible b');
 const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 test('the last card of a won game: the notice comes with the results, once, and the list has them; a second game says nothing again', async ({ browser }) => {
@@ -111,7 +111,7 @@ test('the last card of a won game: the notice comes with the results, once, and 
   await page.getByRole('button', { name: 'Play again without a score' }).click();
   await expect(page.locator('.round')).toContainText('Round 1');
   await autoplay(page);
-  await expect(page.getByRole('button', { name: 'Back to Solo' })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('button', { name: 'Main menu' })).toBeVisible({ timeout: 60_000 });
   await expect(notice(page)).toHaveCount(0);
   expect(await kept(page)).toEqual(before);
 });
@@ -263,15 +263,61 @@ test('the list with the keyboard and with a controller: it scrolls to its end, a
     await turn(left);
     await turn(left);
     await expect(plate(page, 'found')).toHaveCount(1);
-    // Back is always in sight, and a controller chooses it at once: the arrows have to move the page all the same.
-    const there = () => page.evaluate(() => document.activeElement?.textContent === 'Back' && document.querySelector('[data-id="found"]')!.getBoundingClientRect().bottom < document.querySelector('.setup-actions')!.getBoundingClientRect().top);
-    for (let i = 0; i < 80 && !(await there()); i++) await down();
-    await expect(back, by).toBeFocused();
-    await expect(plate(page, 'found'), by).toBeInViewport();
-    await (by === 'keyboard' ? page.keyboard.press('Enter') : pad(0));
-    await expect(page.getByRole('button', { name: 'Play solo' }), by).toBeVisible();
+    // The arrows go from one to the next, and the page comes along; each says where it can be had (D-208). Back stays in sight.
+    const at = () => page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset['id'] ?? '');
+    for (let i = 0; i < 40 && !['alike', 'found'].includes(await at()); i++) await down();
+    if ((await at()) !== 'found') await turn(right);
+    await expect(plate(page, 'found'), by).toBeFocused();
+    await expect(plate(page, 'found'), by).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.tip-pop'), by).toContainText('The Road');
+    await expect(page.locator('.tip-pop'), by).toHaveCount(1);
+    await expect(page.getByRole('tab', { selected: true }), by).toContainText('The Road');
+    await expect(back, by).toBeInViewport({ ratio: 1 });
+    // The first press closes what is open there, the second one the page.
+    const out = () => (by === 'keyboard' ? page.keyboard.press('Escape') : pad(1));
+    await out();
+    await expect(page.locator('.tip-pop'), by).toHaveCount(0);
+    await out();
+    await expect(page.getByRole('button', { name: /^Story mode/ }), by).toBeVisible();
   }
 });
+
+for (const look of ['medieval', 'clockwork']) {
+  test(`pointing at an achievement, or tapping it, says where it can be had, and nothing moves; a secret stays one (D-208, ${look})`, async ({ browser }) => {
+    for (const [width, height, touch] of [[1366, 768, false], [844, 390, true], [320, 568, true]] as const) {
+      const ctx = await profile(browser, {}, { viewport: { width, height }, hasTouch: touch });
+      await ctx.addInitScript((l) => localStorage.setItem('jg-look', l), look);
+      const page = await newPage(ctx, 1);
+      await page.goto(`${server.url}/#achievements`);
+      const tip = page.locator('.tip-pop');
+      for (const [id, name] of Object.entries(HONOUR_GROUPS)) {
+        await part(page, name);
+        const lies = () => page.locator('.achievements li[data-id]').evaluateAll((all) => all.map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y + scrollY, r.width, r.height].map(Math.round).join(); }));
+        const before = await lies();
+        for (const x of HONOURS.filter((a) => a.group === id)) {
+          const it = plate(page, x.id);
+          await it.scrollIntoViewIfNeeded();
+          if (touch) await it.tap({ position: { x: 20, y: 12 } });
+          else { const b = (await it.boundingBox())!; await page.mouse.move(b.x + 9, b.y + 9); await page.mouse.move(b.x + 24, b.y + 16); }
+          await expect(tip).toHaveCount(1);
+          const words = (await tip.textContent())!;
+          const names = await tip.locator('.where li').allTextContents();
+          if (x.hint) expect([words, names], x.id).toEqual(['Where?That is a part of the secret.', []]);
+          else expect(names, x.id).toEqual(x.where.map((w) => WHERE[w]));
+          if (x.when && !x.hint) expect(words, x.id).toContain(x.when);
+          const r = (await tip.boundingBox())!;
+          expect(r.x >= 0 && r.y >= 0 && r.x + r.width <= width + 1 && r.y + r.height <= height + 1, `${x.id}: all of it in the window`).toBe(true);
+          // It lies on others, but not on the one it is about.
+          const me = (await it.boundingBox())!;
+          expect(r.y >= me.y + me.height - 1 || r.y + r.height <= me.y + 1, `${x.id}: beside it`).toBe(true);
+          if (touch) await page.keyboard.press('Escape');
+        }
+        expect(await lies(), name).toEqual(before);
+      }
+      await ctx.close();
+    }
+  });
+}
 
 test('what a game brought that you left: the home page says so until you have looked (#36)', async ({ browser }) => {
   const have = { start: 'g:you', zero: 'g:you' };

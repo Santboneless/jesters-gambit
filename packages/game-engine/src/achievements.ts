@@ -45,85 +45,98 @@ const FINDS = 25;
 /** On their page they stand in five groups (D-199). */
 export const HONOUR_GROUPS = { cards: 'Cards and bids', modes: 'Modes', story: 'Story mode', road: 'The Road', eggs: 'Easter eggs' } as const;
 export type HonourGroup = keyof typeof HONOUR_GROUPS;
+/** Where one can play, by the names of the menus (D-208). What is said about an achievement never says where it can be had: `where` does. */
+export const WHERE = { story: 'Story mode', free: 'Free play', road: 'The Road', daily: 'Daily deal', weekly: 'Weekly challenge', online: 'Multiplayer', sealed: 'Sealed Fate' } as const;
+export type Where = keyof typeof WHERE;
 type Text = {
   id: string; group: HonourGroup; name: string;
-  /** What it takes. {boss} is the boss's name, which goes with the theme. */
+  /** What to do, and nothing else. {boss} is the boss's name, which goes with the theme. */
   how: string;
+  /** Where `witness` gives it (test/achievements.test.ts proves it for each of them). None: it is found on a page. */
+  where: readonly Where[];
+  /** What the table has to be like, if that isn't clear: it stands with the places. */
+  when?: string;
   /** Hidden until you have it: all that is said before. */
   hint?: string;
   /** It is about this boss of the story: until you have come to it, nobody says more than that. */
   boss?: BossId;
 };
+/** Every game of the usual kind; those that aren't battles; and those that somebody sets up. */
+const ANY = ['story', 'free', 'road', 'daily', 'weekly', 'online'] as const;
+const FOR_POINTS = ['free', 'daily', 'weekly', 'online'] as const;
+const SET_UP = ['free', 'online'] as const;
+const STORY = ['story'] as const;
+const ROADS_ONLY = ['road'] as const;
 /** In the order they are shown. Every one of them can be had alone, without a connection and on any day (D-199). */
 export const ACHIEVEMENTS = [
-  { id: 'start', group: 'cards', name: "Well, it's a start", how: 'Finish your first game.' },
-  { id: 'win', group: 'cards', name: 'The crown fits', how: 'Win a game.' },
-  { id: 'comeback', group: 'cards', name: 'Never in doubt', how: 'Play for yourself, 4 rounds or more. Be last halfway through or later, with nobody beside you, and still win. Not in Sealed Fate.' },
-  { id: 'dice', group: 'cards', name: 'Pure skill', how: 'Win a coin toss for first place.' },
-  { id: 'hard', group: 'cards', name: 'They did their best', how: 'Win against 3 or more bots, all of them hard.' },
-  { id: 'crowd', group: 'cards', name: 'Elbows in', how: 'Win a game with 7 players or more.' },
-  { id: 'clean', group: 'cards', name: 'Word for word', how: 'Meet every single bid of a game with 4 rounds or more.' },
-  { id: 'row', group: 'cards', name: 'Ten out of ten', how: 'Meet 10 bids in a row, in one game or several.' },
-  { id: 'zero', group: 'cards', name: 'Nothing to see here', how: 'Bid 0 with 8 cards or more, and win no trick.' },
-  { id: 'five', group: 'cards', name: 'Big words', how: 'Bid 5 or more yourself, and be right.' },
-  { id: 'all', group: 'cards', name: 'The whole cake', how: 'Bid every trick of a round with 3 cards or more, and win them all.' },
-  { id: 'only', group: 'cards', name: 'Somebody has to', how: 'With 4 players or more, be the only one who meets their bid.' },
-  { id: 'everyone', group: 'cards', name: 'Group hug', how: 'With 4 players or more and 6 cards or more, everybody meets their bid.', hint: 'You can\'t do this one alone.' },
-  { id: 'last', group: 'cards', name: 'Saved for last', how: 'Meet your bid with the very last trick of a round with 5 cards or more.' },
-  { id: 'one', group: 'cards', name: 'Small but mean', how: 'Win a trick with a 1, in any game but Sealed Fate.' },
-  { id: 'robbed', group: 'cards', name: 'The audacity', how: 'See your 13 lose a trick to a trump from 1 to 3.' },
-  { id: 'served', group: 'cards', name: 'First come, first served', how: 'Play a Sorcerer first, and win a trick with another Sorcerer in it.' },
-  { id: 'jester', group: 'cards', name: 'The last laugh', how: 'Win a trick with a Jester. It takes a trick full of them.' },
-  { id: 'hats', group: 'cards', name: 'Hat party', how: 'Sit at the table when 3 Sorcerers or more meet in one trick.', hint: 'Too many hats, too little trick.' },
-  { id: 'fools', group: 'cards', name: 'Court of fools', how: 'Sit at the table when 3 Jesters or more meet in one trick.', hint: 'Somebody has invited too many of them.' },
-  { id: 'giant', group: 'cards', name: 'Giant killer', how: 'Win a trick with a 1 while a 13 lies in it.', hint: 'The smallest is not afraid of the biggest.' },
-  { id: 'wedding', group: 'cards', name: 'Royal wedding', how: 'See the 11 and the 12 of the same colour in one trick.', hint: 'Two of the same colour, and they are made for each other.' },
-  { id: 'modes', group: 'modes', name: 'A bit of everything', how: 'Finish a game of every additional mode. All of them can be played alone.' },
-  { id: 'mix', group: 'modes', name: 'Rules? What rules?', how: 'Win a game with 3 additional modes or more at once.' },
-  { id: 'bets', group: 'modes', name: 'I had a feeling', how: 'Win 3 side bets in one game.' },
-  { id: 'sealed', group: 'modes', name: 'Signed and sealed', how: 'In Sealed Fate, take 3 seals or more, and end the round without a single one, not even a black one.' },
-  { id: 'boss', group: 'story', name: 'No hard feelings', how: 'Beat a boss of story mode.' },
-  { id: 'nine', group: 'story', name: 'Nine down', how: 'Beat nine bosses of story mode.' },
-  { id: 'sixteen', group: 'story', name: 'Nobody left to beat', how: 'Beat all sixteen bosses of story mode.' },
-  { id: 'secret', group: 'story', name: 'A new head for the hat', how: 'Beat the one who came after the sixteen.', hint: 'Beat all sixteen bosses, and stay in your seat.' },
-  { id: 'quick', group: 'story', name: 'In and out', how: 'Beat a boss of story mode in 4 rounds or less.' },
-  { id: 'promise', group: 'story', name: 'Flawless, thank you', how: 'Beat a boss of story mode without missing a single bid.' },
-  { id: 'thread', group: 'story', name: 'Barely a pulse', how: 'Beat a boss of story mode with 5 life or less left.' },
-  { id: 'hundred', group: 'story', name: 'Mind your head', how: 'In story mode, do 100 damage or more in one blow.' },
-  { id: 'revenge', group: 'story', name: 'Sixth time lucky', how: 'Beat a boss of story mode that has beaten you 5 times.' },
-  { id: 'stars', group: 'story', name: 'Hardly a scratch', how: 'Beat a boss on Hard or Challenge with three stars.' },
-  { id: 'gold', group: 'story', name: 'Stargazer', how: 'Beat eight bosses with three stars, at any difficulty.' },
-  { id: 'hardway', group: 'story', name: 'The hard way', how: 'Beat all sixteen bosses on Hard or Challenge.' },
-  { id: 'broth', group: 'story', name: 'Eat up', boss: 'witch', how: 'Beat {boss}, and make her win 3 tricks or more in a round for which she bid 0.' },
-  { id: 'heads', group: 'story', name: 'Three sore heads', boss: 'hydra', how: 'Beat {boss}, and in one round all three of them miss their bids.' },
-  { id: 'fire', group: 'story', name: 'Hot, hot, hot', boss: 'dragon', how: 'Do 90 damage or more to {boss} in one blow.' },
-  { id: 'sword', group: 'story', name: 'Nice try, Sir', boss: 'crusader', how: 'Beat {boss}, and meet a bid that somebody else had pushed.' },
-  { id: 'mates', group: 'story', name: 'Better together', boss: 'demon', how: 'Beat {boss}, and you and your partner both meet your bids 3 rounds in a row.' },
-  { id: 'guests', group: 'story', name: 'The soup was cold', boss: 'king', how: 'Beat {boss}, and in one round 3 of his 5 guests or more miss their bids.' },
-  { id: 'dry', group: 'story', name: 'Nothing to drink', boss: 'lich', how: 'Beat {boss} without giving him any life back.' },
-  { id: 'encore', group: 'story', name: 'And stay down', how: 'Beat the one who rises again in the first round after he has risen.', hint: 'Somebody in story mode gets up again. Not for long, please.' },
-  { id: 'single', group: 'road', name: 'One and done', how: 'On the Road, win a fight in a single round.' },
-  { id: 'run', group: 'road', name: 'Just one more', how: 'Beat 3 bosses on one Road.' },
-  { id: 'road', group: 'road', name: 'No time to sit down', how: 'Beat nine bosses on one Road.' },
-  { id: 'walked', group: 'road', name: 'Are we there yet?', how: 'Walk a Road to its end, past the last boss.' },
-  { id: 'fifteen', group: 'road', name: 'All of them', how: 'Walk the longest Road to its end: fifteen bosses, on Challenge.' },
-  { id: 'endless', group: 'road', name: 'Further than the map', how: 'Beat 20 bosses on the endless road.' },
-  { id: 'laurels', group: 'road', name: 'Worth the walk', how: 'End a Road with three stars.' },
-  { id: 'norest', group: 'road', name: 'Sleep is for later', how: 'Walk a Road to its end without a single rest.' },
-  { id: 'noshield', group: 'road', name: 'Who needs a coat?', how: 'Walk a Road to its end without a keepsake that protects you.' },
-  { id: 'close', group: 'road', name: 'All according to plan', how: 'On the Road, win a fight with 10 life or less left.' },
-  { id: 'candle', group: 'road', name: 'Not dead yet', how: 'On the Road, win a fight in which a Second Candle or a Phoenix Feather has burnt for you.' },
-  { id: 'coinsave', group: 'road', name: 'I knew it', how: 'With no life left, toss for Double or Nothing, and get nothing.' },
-  { id: 'coinloss', group: 'road', name: 'Double, of course', how: 'Lose a fight to Double or Nothing that you would have survived without it.', hint: 'The coin has no favourites.' },
-  { id: 'times', group: 'road', name: 'Do the maths', how: 'On the Road, multiply one of your blows by 5 or more.' },
-  { id: 'thousand', group: 'road', name: 'What was that?', how: 'On the Road, do 1,000 damage or more in one blow.' },
-  { id: 'alike', group: 'road', name: 'A theme of its own', how: 'Carry 7 keepsakes of one kind on one Road.' },
-  { id: 'found', group: 'road', name: 'Deep pockets', how: 'Find 25 different keepsakes, on as many Roads as you like.' },
+  { id: 'start', group: 'cards', name: "Well, it's a start", how: 'Finish your first game.', where: [...ANY, 'sealed'] },
+  { id: 'win', group: 'cards', name: 'The crown fits', how: 'Win a game.', where: [...ANY, 'sealed'] },
+  { id: 'comeback', group: 'cards', name: 'Never in doubt', how: 'Be last, all on your own, with half of the game behind you, and still win.', where: FOR_POINTS, when: 'From 4 rounds on, and not in teams.' },
+  { id: 'dice', group: 'cards', name: 'Pure skill', how: 'Win a coin toss for first place.', where: ANY },
+  { id: 'hard', group: 'cards', name: 'They did their best', how: 'Win against three hard bots or more.', where: SET_UP, when: 'Only bots at the table with you.' },
+  { id: 'crowd', group: 'cards', name: 'Elbows in', how: 'Win a game with 7 players or more.', where: SET_UP },
+  { id: 'clean', group: 'cards', name: 'Word for word', how: 'Meet every single bid of a game.', where: ANY, when: 'From 4 rounds on.' },
+  { id: 'row', group: 'cards', name: 'Ten out of ten', how: 'Meet 10 bids in a row, in one game or several.', where: ANY, when: 'Rounds in teams or with absolute chaos are left out.' },
+  { id: 'zero', group: 'cards', name: 'Nothing to see here', how: 'Bid 0 with 8 cards or more, and win no trick.', where: ['story', 'free', 'road', 'daily', 'online'] },
+  { id: 'five', group: 'cards', name: 'Big words', how: 'Bid 5 or more, and be right.', where: ANY },
+  { id: 'all', group: 'cards', name: 'The whole cake', how: 'Say that you will win every trick, and win them all.', where: ANY, when: 'From 3 cards on.' },
+  { id: 'only', group: 'cards', name: 'Somebody has to', how: 'Be the only one at the table who meets their bid.', where: ANY, when: 'From 4 players on.' },
+  { id: 'everyone', group: 'cards', name: 'Group hug', how: 'Sit at a table where everybody meets their bid.', where: ANY, when: 'From 4 players and 6 cards on.', hint: 'Everybody has a part in this one, and nobody may let you down.' },
+  { id: 'last', group: 'cards', name: 'Saved for last', how: 'Meet your bid with the very last trick of a round.', where: ANY, when: 'From 5 cards on.' },
+  { id: 'one', group: 'cards', name: 'Small but mean', how: 'Win a trick with a 1.', where: ANY },
+  { id: 'robbed', group: 'cards', name: 'The audacity', how: 'See your 13 lose a trick to a trump from 1 to 3.', where: ANY },
+  { id: 'served', group: 'cards', name: 'First come, first served', how: 'Play a Sorcerer first, and win a trick with another Sorcerer in it.', where: ANY },
+  { id: 'jester', group: 'cards', name: 'The last laugh', how: 'Win a trick with a Jester. It takes a trick full of them.', where: ANY },
+  { id: 'hats', group: 'cards', name: 'Hat party', how: 'Sit at the table when 3 Sorcerers or more meet in one trick.', where: ANY, hint: 'Too many hats, too little trick.' },
+  { id: 'fools', group: 'cards', name: 'Court of fools', how: 'Sit at the table when 3 Jesters or more meet in one trick.', where: ANY, hint: 'Somebody has invited too many of them.' },
+  { id: 'giant', group: 'cards', name: 'Giant killer', how: 'Win a trick with a 1 while a 13 lies in it.', where: ANY, hint: 'The smallest is not afraid of the biggest.' },
+  { id: 'wedding', group: 'cards', name: 'Royal wedding', how: 'See the 11 and the 12 of the same colour in one trick.', where: ANY, hint: 'Two of the same colour, and they are made for each other.' },
+  { id: 'modes', group: 'modes', name: 'A bit of everything', how: 'Finish a game of every additional mode.', where: ['free', 'weekly', 'online', 'sealed'] },
+  { id: 'mix', group: 'modes', name: 'Rules? What rules?', how: 'Win a game with three additional modes at once, or more.', where: SET_UP },
+  { id: 'bets', group: 'modes', name: 'I had a feeling', how: 'Win 3 side bets in one game.', where: ['story', 'free', 'road', 'weekly', 'online'], when: 'Where there are side bets.' },
+  { id: 'sealed', group: 'modes', name: 'Signed and sealed', how: 'Take 3 seals or more, and end the round without a single one, not even a black one.', where: ['online', 'sealed'] },
+  { id: 'boss', group: 'story', name: 'No hard feelings', how: 'Beat a boss of the story.', where: STORY },
+  { id: 'nine', group: 'story', name: 'Nine down', how: 'Beat nine bosses of the story.', where: STORY },
+  { id: 'sixteen', group: 'story', name: 'Nobody left to beat', how: 'Beat all sixteen bosses of the story.', where: STORY },
+  { id: 'secret', group: 'story', name: 'A new head for the hat', how: 'Beat the one who came after the sixteen.', where: STORY, hint: 'Beat all sixteen bosses, and stay in your seat.' },
+  { id: 'quick', group: 'story', name: 'In and out', how: 'Beat a boss of the story in 4 rounds or less.', where: STORY },
+  { id: 'promise', group: 'story', name: 'Flawless, thank you', how: 'Beat a boss of the story without missing a single bid.', where: STORY },
+  { id: 'thread', group: 'story', name: 'Barely a pulse', how: 'Beat a boss of the story with 5 life or less left.', where: STORY },
+  { id: 'hundred', group: 'story', name: 'Mind your head', how: 'Do 100 damage or more to a boss of the story in one blow.', where: STORY },
+  { id: 'revenge', group: 'story', name: 'Sixth time lucky', how: 'Beat a boss of the story that has beaten you 5 times.', where: STORY },
+  { id: 'stars', group: 'story', name: 'Hardly a scratch', how: 'Beat a boss of the story with three stars.', where: STORY, when: 'On Hard or Challenge.' },
+  { id: 'gold', group: 'story', name: 'Stargazer', how: 'Beat eight bosses of the story with three stars.', where: STORY, when: 'At any difficulty.' },
+  { id: 'hardway', group: 'story', name: 'The hard way', how: 'Beat all sixteen bosses of the story on Hard or Challenge.', where: STORY },
+  { id: 'broth', group: 'story', name: 'Eat up', boss: 'witch', how: 'Beat {boss}, and make her win 3 tricks or more in a round for which she bid 0.', where: STORY },
+  { id: 'heads', group: 'story', name: 'Three sore heads', boss: 'hydra', how: 'Beat {boss}, and in one round all three of them miss their bids.', where: STORY },
+  { id: 'fire', group: 'story', name: 'Hot, hot, hot', boss: 'dragon', how: 'Do 90 damage or more to {boss} in one blow.', where: STORY },
+  { id: 'sword', group: 'story', name: 'Nice try, Sir', boss: 'crusader', how: 'Beat {boss}, and meet a bid that somebody else had pushed.', where: STORY },
+  { id: 'mates', group: 'story', name: 'Better together', boss: 'demon', how: 'Beat {boss}, and you and your partner both meet your bids 3 rounds in a row.', where: STORY },
+  { id: 'guests', group: 'story', name: 'The soup was cold', boss: 'king', how: 'Beat {boss}, and in one round 3 of his 5 guests or more miss their bids.', where: STORY },
+  { id: 'dry', group: 'story', name: 'Nothing to drink', boss: 'lich', how: 'Beat {boss} without giving him any life back.', where: STORY },
+  { id: 'encore', group: 'story', name: 'And stay down', how: 'Beat the one who rises again in the first round after he has risen.', where: STORY, hint: 'Somebody in the story gets up again. Not for long, please.' },
+  { id: 'single', group: 'road', name: 'One and done', how: 'On the Road, win a fight in a single round.', where: ROADS_ONLY },
+  { id: 'run', group: 'road', name: 'Just one more', how: 'Beat 3 bosses on one Road.', where: ROADS_ONLY },
+  { id: 'road', group: 'road', name: 'No time to sit down', how: 'Beat nine bosses on one Road.', where: ROADS_ONLY },
+  { id: 'walked', group: 'road', name: 'Are we there yet?', how: 'Walk a Road to its end, past the last boss.', where: ROADS_ONLY },
+  { id: 'fifteen', group: 'road', name: 'All of them', how: 'Walk the longest Road to its end: fifteen bosses, on Challenge.', where: ROADS_ONLY },
+  { id: 'endless', group: 'road', name: 'Further than the map', how: 'Beat 20 bosses on the endless road.', where: ROADS_ONLY },
+  { id: 'laurels', group: 'road', name: 'Worth the walk', how: 'End a Road with three stars.', where: ROADS_ONLY },
+  { id: 'norest', group: 'road', name: 'Sleep is for later', how: 'Walk a Road to its end without a single rest.', where: ROADS_ONLY },
+  { id: 'noshield', group: 'road', name: 'Who needs a coat?', how: 'Walk a Road to its end without a keepsake that protects you.', where: ROADS_ONLY },
+  { id: 'close', group: 'road', name: 'All according to plan', how: 'On the Road, win a fight with 10 life or less left.', where: ROADS_ONLY },
+  { id: 'candle', group: 'road', name: 'Not dead yet', how: 'Let a Second Candle or a Phoenix Feather burn for you, and still win the fight.', where: ROADS_ONLY },
+  { id: 'coinsave', group: 'road', name: 'I knew it', how: 'With no life left, toss for Double or Nothing, and get nothing.', where: ROADS_ONLY },
+  { id: 'coinloss', group: 'road', name: 'Double, of course', how: 'Lose a fight to Double or Nothing that you would have survived without it.', where: ROADS_ONLY, hint: 'The coin has no favourites.' },
+  { id: 'times', group: 'road', name: 'Do the maths', how: 'On the Road, multiply one of your blows by 5 or more.', where: ROADS_ONLY },
+  { id: 'thousand', group: 'road', name: 'What was that?', how: 'On the Road, do 1,000 damage or more in one blow.', where: ROADS_ONLY },
+  { id: 'alike', group: 'road', name: 'A theme of its own', how: 'Carry 7 keepsakes of one kind on one Road.', where: ROADS_ONLY },
+  { id: 'found', group: 'road', name: 'Deep pockets', how: 'Find 25 different keepsakes, on as many Roads as you like.', where: ROADS_ONLY },
   // Easter eggs (D-195): no game brings them, they are found on the pages (`find`).
-  { id: 'tickled', group: 'eggs', name: 'That tickles!', how: 'Tap the big name of the game until somebody comes out.', hint: 'The name of the game is ticklish.' },
-  { id: 'knock', group: 'eggs', name: 'Nobody home', how: 'Knock three times on the castle wall beside a page.', hint: 'There is somebody behind the castle wall. Be polite.' },
-  { id: 'magic', group: 'eggs', name: 'The magic word', how: 'Give the magic word as your name: abracadabra.', hint: 'The game asks who you are. Say what a magician says.' },
-  { id: 'poke', group: 'eggs', name: 'Curiosity wins', how: 'Poke a secret until it gives up.', hint: 'Do not touch this one. Really.' },
+  { id: 'tickled', group: 'eggs', name: 'That tickles!', how: 'Tap the big name of the game until somebody comes out.', where: [], hint: 'The name of the game is ticklish.' },
+  { id: 'knock', group: 'eggs', name: 'Nobody home', how: 'Knock three times on the castle wall beside a page.', where: [], hint: 'There is somebody behind the castle wall. Be polite.' },
+  { id: 'magic', group: 'eggs', name: 'The magic word', how: 'Give the magic word as your name: abracadabra.', where: [], hint: 'The game asks who you are. Say what a magician says.' },
+  { id: 'poke', group: 'eggs', name: 'Curiosity wins', how: 'Poke a secret until it gives up.', where: [], hint: 'Do not touch this one. Really.' },
 ] as const satisfies readonly Text[];
 export type AchievementId = (typeof ACHIEVEMENTS)[number]['id'];
 export type Achievement = Text & { id: AchievementId };

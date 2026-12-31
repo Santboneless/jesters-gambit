@@ -13,6 +13,7 @@ import { GameFacts, GameLength, ModeBox, OptionFields, OptionsPanel, Problem, ac
 import { GameTable } from './table.tsx';
 import { SoloEmotes } from './soloemotes.tsx';
 import { useKeys } from './keys.ts';
+import { PageHead } from './pagehead.tsx';
 import { YOU } from './daily.ts';
 import { FREE, freeBegun } from './savekinds.ts';
 import type { FreeFrom, FreeTable } from './savekinds.ts';
@@ -35,7 +36,7 @@ function firstGame(): FreeFrom {
   return { players, config, seed: randomSeed(), levels: Object.fromEntries(players.slice(1).map((p) => [p.id, FIRST.level])) };
 }
 
-/** `onExit`: to the home page. `onBack`: to the solo page. `first`: starts with the first game instead of the settings. `preset`: the settings open with this mode switched on. */
+/** `onExit`: to the home page. `onBack`: to the page of free play. `first`: starts with the first game instead of the settings. `preset`: the settings open with this mode switched on. */
 export function SoloMode({ onExit, onBack, onRules, first = false, preset = null }: { onExit: () => void; onBack: () => void; onRules: OpenRules; first?: boolean; preset?: Twist | null }) {
   const { table: solo, over, error, offer, goOn, start, leave, act, next, makeRoom, question, menu } = useSavedGame(FREE, {
     what: 'game', begun: freeBegun, lost: (t) => <>Your last game is still open: {standOf(t)} It can't be continued after that.</>,
@@ -133,10 +134,7 @@ function SoloSetup({ onStart, onBack, onRules, preset, offer, onGoOn }: {
 
   return (
     <div className="setup setup-wide roomy game-setup">
-      <header className="setup-head">
-        <h1>Free play</h1>
-        <p className="muted">You against bots. They see no more than a player in their seat would.</p>
-      </header>
+      <PageHead title="Set up a game" onBack={onBack}><p className="muted">Free play. Bots see no more than a player in their seat would.</p></PageHead>
       {offer && <Waiting title="Your game is waiting:" label="Go on playing" onGo={onGoOn}>{standOf(offer)}</Waiting>}
       {preset && <ModeBox id={preset.id} {...same} big />}
       <div className="setup-cols">
@@ -170,7 +168,6 @@ function SoloSetup({ onStart, onBack, onRules, preset, offer, onGoOn }: {
           Start: you vs {count - 1} {BOT_LEVEL_INFO[level].title.toLowerCase()} bots
         </button>
         <button className="rules-btn" onClick={() => onRules()}>How to play</button>
-        <button onClick={onBack}>Back</button>
         <Problem>{problem}</Problem>
       </div>
     </div>

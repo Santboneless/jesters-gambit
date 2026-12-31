@@ -25,6 +25,8 @@ public sealed class Guide : Page {
     });
     /// <summary>A picture from lines of letters, with a colour for each letter.</summary>
     public static Pixels Paint(string[] rows, IReadOnlyDictionary<char, Color> colours) => new(rows[0].Length, rows.Length, [.. rows.SelectMany(r => r).Select(c => colours.TryGetValue(c, out var q) ? q.R | q.G << 8 | q.B << 16 | 255 << 24 : 0)]);
+    /// <summary>The sign of a mode, also of those that have no tile here.</summary>
+    public static void Sign(Draw d, string id, Box b) { _ = text.Value; d.Put($"sign/{id}", b); }
     static string Str(JsonElement e, string n) => e.GetProperty(n).GetString()!;
     static string[] Strings(JsonElement e) => [.. e.EnumerateArray().Select(x => x.GetString()!)];
     static Way[] Ways_(string part) => [.. text.Value.GetProperty(part).GetProperty("tiles").EnumerateArray().Select(t => new Way(Str(t, "id"), Str(t, "lesson"), Str(t, "name"), Str(t, "line")))];
@@ -54,7 +56,7 @@ public sealed class Guide : Page {
 
     protected override void Inside() {
         var all = text.Value;
-        D.Text(Str(all, "title"), X, Top + 20, 40, Ink);
+        D.Text(Str(all, "title"), Back(back), Top + 22, 40, Ink);
         // The bosses stand below the modes, on the same page.
         var places = Strings(all.GetProperty("places"));
         float right = X + Full;
@@ -67,10 +69,8 @@ public sealed class Guide : Page {
             if (Ui.Button($"page:{i}", new(right, Top, w, 40), on ? "" : name, Desktop.Look.Paper, size: 19, inside: !on ? null : (b, _) => { D.Fill(b.Grow(-3), "#24549c"); D.Text(name, b.Cx, b.Cy, 19, "#fff8e6", .5f); }) && !on) { (page, first) = (to, null); App.Sound.Play("page"); }
             right -= 9;
         }
-        float y = Top + 58, end = Bottom - 56;
+        float y = Top + 60, end = Bottom;
         if (page == 0) Game(all, y, end); else if (page == 1) Modes(all, y, end); else Card_(all.GetProperty("glance"), y, end);
-        Press("back", new(X, Bottom - 44, 110, 44), "Back", back);
-        if (Ui.Pressed(Key.Esc)) Then = back;
         Ui.First(first ?? (page == 0 ? "watch:round" : page == 1 ? $"watch:{modes.Value[0].Id}" : "back"), atOnce: false);
     }
 

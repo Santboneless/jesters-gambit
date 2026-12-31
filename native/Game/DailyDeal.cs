@@ -1,4 +1,4 @@
-// The daily deal (D-109, daily.tsx) on the screen: its strip on the solo page, what is different at the table, and the
+// The daily deal (D-109, daily.tsx) on the screen: what is different at the table, and the
 // result to copy. How the deal comes from the date and what is kept of it: Engine/Daily.cs.
 namespace JestersGambit.Desktop;
 using Engine;
@@ -59,9 +59,6 @@ public class DailyDeal {
     /// <summary>What there is to read on top of the rules, and the chips for it in the bar.</summary>
     public virtual Tip[] Tips => [About];
     public virtual Badge[] Badges => [new(counts ? "Daily deal" : "No score", [About])];
-    /// <summary>Something is to be read before the first move, and the bots wait for it (`Read` shows it over the table).</summary>
-    public virtual bool Reading => false;
-    public virtual void Read(Game g) { }
     /// <summary>The game that counts can't be started again before it is over.</summary>
     public bool MayAgain => !counts || Over;
     public const string AgainText = "The same cards from round 1. It doesn't count, and your result stays.";
@@ -87,7 +84,7 @@ public class DailyDeal {
         }
         if (daily.Date != app.Today()) press("today", "Today's deal", () => Open(app), true, 0);
         press("again", "Play again without a score", Again, false, 0);
-        press("home", "Back to Solo", app.Home, false, 0);
+        press("home", "Main menu", app.Home, false, 0);
     }
     protected void Copy(Action<string, string, Action, bool, float> press, string text) {
         const string failed = "It could not be copied";
@@ -115,27 +112,5 @@ public sealed partial class Table {
         var next = g.Apply(-1, new Move.Next());
         deal?.Moved(next, null);
         return next;
-    }
-}
-
-/// <summary>On the solo page: today's deal, or today's result.</summary>
-public sealed class DailyPanel(App app) {
-    string? today;
-    string day = "", streak = "";
-    SavedDay? saved;
-    /// <summary>Was its button pressed?</summary>
-    public bool Show(Box b) {
-        var now = app.Today();
-        // Read again only when midnight comes while this page is open.
-        if (now != today) {
-            var days = DailyDeal.Load(app);
-            (today, day) = (now, Daily.DayToPlay(days, now));
-            saved = days.GetValueOrDefault(day);
-            streak = Honours.StreakNow(app).Text;
-        }
-        var result = saved?.Result;
-        return Solo.Small(app, b, "Daily deal", Daily.Label(day), (result is not null ? "Played! New cards tomorrow."
-            : day != now ? "Yesterday's game isn't finished yet. Today's deal comes after it." : $"The same cards and bots for everybody, about 6 minutes: {Daily.RoundsText(day)}.") + (streak.Length > 0 ? $" {streak}" : ""),
-            "daily", result is { } r ? $"Today: {r}" : saved?.Moves.Length > 0 ? "Go on playing" : "Play today's deal", result is null ? Desktop.Look.Gold : Desktop.Look.Wood);
     }
 }

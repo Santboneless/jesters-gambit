@@ -1,7 +1,9 @@
 /* What is chosen before a game (settings.tsx, solo.tsx, the lobby in online.tsx; D-172). Every box has room for all it can say
    from the start: whatever is changed, nothing on the page moves (a browser test measures it). */
 .game-setup { gap: var(--sp-3); }
-.game-setup > .setup-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-4); }
+.lobby h1 { white-space: nowrap; }
+.lobby .invite { flex: 1; align-items: center; } .lobby .invite > input { max-width: 460px; }
+@media (max-width: 640px) { .lobby .page-head { position: static; flex-wrap: wrap; } .lobby .head-more { flex-basis: 100%; } }
 .game-setup > .setup-cols { align-items: stretch; }
 .who { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-3); }
 
@@ -92,6 +94,7 @@ button.exp-toggle:disabled { opacity: 1; cursor: default; }
 .opt-row > .muted { font-size: 17px; line-height: 1.15; white-space: nowrap; }
 
 /* ---- the row that starts it ---- */
+.setup-actions > button.watch { min-height: 46px; padding: 5px 18px 7px; font-size: 19px; border-width: 3px; box-shadow: var(--shadow-drop-s); }
 .game-setup > .setup-actions { position: sticky; bottom: 0; z-index: 5; background: var(--paper) var(--tex-speckle) 0 0 / 192px 192px; border-top: 3px solid var(--edge); }
 .game-setup > .setup-actions > .start-btn { min-width: 17.2em; } /* the longest: eleven medium bots */
 .setup-problem { margin: 0; flex: 1 1 240px; min-height: 1.3em; font-weight: 600; color: var(--red); }
@@ -102,7 +105,6 @@ html:has(.game-setup) { scroll-padding-bottom: 90px; }
 @media (min-width: 641px) and (max-height: 800px), (min-width: 641px) and (min-aspect-ratio: 5/4) {
   .parchment:has(.game-setup) { padding-block: 10px 6px; }
   .game-setup { gap: 10px; }
-  .setup.game-setup h1 { font-size: 34px; }
   .game-setup .setup-col { gap: 8px; }
 }
 /* Phones on their side have room for both columns. */

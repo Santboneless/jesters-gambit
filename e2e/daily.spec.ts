@@ -35,10 +35,11 @@ async function openPage(browser: Browser, date: Date, opts: BrowserContextOption
   await installSpeed(page, 6);
   return page;
 }
-const panel = (page: Page) => page.getByRole('region', { name: /^Daily deal/ });
-const dealButton = (page: Page) => panel(page).getByRole('button').first();
+/** Its line on the home page (D-207), and the square it stands in, with the date and the days in a row. */
+const dealButton = (page: Page) => page.getByRole('button', { name: /^Daily deal/ });
+const square = (page: Page) => page.getByRole('region', { name: /^Today/ });
 async function start(page: Page) {
-  await page.goto(`${server.url}/#solo`);
+  await page.goto(server.url);
   await dealButton(page).click();
   await expect(page.locator('.round')).toContainText('/ 4');
 }
@@ -98,12 +99,12 @@ test('two people get the same deal and the same bots on the same date, and it go
   const eve = await openPage(browser, NEXT_DAY);
   for (const p of [ben, eve]) await start(p);
   // Ana gets there with the arrows. (The very first one still scrolls the page, see keys.ts.)
-  await ana.goto(`${server.url}/#solo`);
-  await expect(panel(ana)).toBeVisible();
+  await ana.goto(server.url);
+  await expect(dealButton(ana)).toContainText('Not played yet New cards in 3 h');
   for (let i = 0; i < 2; i++) await ana.keyboard.press('ArrowDown');
-  await expect(ana.getByRole('button', { name: 'Start the story' })).toBeFocused();
-  await ana.keyboard.press('ArrowDown');
-  await expect(panel(ana).getByRole('button', { name: "Play today's deal" })).toBeFocused();
+  await expect(ana.getByRole('button', { name: /^Story mode/ })).toBeFocused();
+  await ana.keyboard.press('ArrowRight');
+  await expect(dealButton(ana)).toBeFocused();
   await ana.keyboard.press('Enter');
   for (const p of [ana, ben, eve]) await yourTurn(p);
   const first = await tableOf(ana);
@@ -127,8 +128,9 @@ test('two people get the same deal and the same bots on the same date, and it go
   await ana.keyboard.press('q');
   await expect(ana.getByRole('dialog')).toContainText('Your game is kept');
   await ana.getByRole('button', { name: 'Leave' }).click();
-  await ana.goto(`${server.url}/#solo`);
-  await panel(ana).getByRole('button', { name: 'Go on playing' }).click();
+  await ana.goto(server.url);
+  await expect(dealButton(ana)).toContainText('Begun: go on playing');
+  await dealButton(ana).click();
   await yourTurn(ana);
   await expect.poll(() => tableOf(ana)).toEqual(third);
 });
@@ -143,11 +145,11 @@ test('it counts once: the text to copy with the days in a row, and a second game
   // Only Chromium lets a test read the real clipboard; in the others a pretended one takes its place (below).
   const real = browser.browserType().name() === 'chromium';
   const page = await openPage(browser, CHRISTMAS_EVE, real ? { permissions: ['clipboard-read', 'clipboard-write'] } : {});
-  await page.goto(`${server.url}/#solo`);
+  await page.goto(server.url);
   // Christmas Eve is the third day in a row; before a day that was missed there was only one.
   await page.evaluate((games) => localStorage.setItem('jg-daily-4', games), JSON.stringify({ ...earlier(20, 22, 23), ...JSON.parse(almostDone()) }));
   await page.reload();
-  await expect(panel(page)).toContainText('2 days in a row. Your longest streak so far.');
+  await expect(square(page).getByTitle('Your longest streak so far.')).toHaveText('2 days in a row');
   await start(page);
   await expect(page.locator('.round')).toContainText('Round 4');
   await autoplay(page);
@@ -183,13 +185,13 @@ test('it counts once: the text to copy with the days in a row, and a second game
   await page.keyboard.press('Escape');
   await expect(box).toBeHidden();
 
-  // On the solo page: today's result on the button. It opens the result again, also after a reload.
+  // On the home page: today's result. It opens again, also after a reload.
   const before = await savedDays(page);
   expect(await counted(page)).toEqual([1, 4]);
-  await page.getByRole('button', { name: 'Back to Solo' }).click();
-  await expect(dealButton(page)).toHaveAccessibleName(new RegExp(`^Today: ${points} points?, ${hits} of 4 bids$`));
-  await expect(dealButton(page)).toHaveText(new RegExp(`^Today: ${points} points?$`));
-  await expect(panel(page)).toContainText('3 days in a row. Your longest streak so far.');
+  await page.getByRole('button', { name: 'Main menu' }).click();
+  await expect(dealButton(page)).toContainText(new RegExp(`Played: ${points} points? New cards in 3 h`));
+  await expect(dealButton(page).getByTitle(new RegExp(`^${points} points?, ${hits} of 4 bids$`))).toBeVisible();
+  await expect(square(page)).toContainText('3 days in a row');
   await page.reload();
   await dealButton(page).click();
   await expect(shown).toHaveText(text);
@@ -208,17 +210,16 @@ test('it counts once: the text to copy with the days in a row, and a second game
 
   // The next day there is a new one.
   await page.clock.setFixedTime(NEXT_DAY);
-  await page.goto(`${server.url}/#solo`);
-  await expect(panel(page)).toContainText('25 Dec');
-  await expect(panel(page).getByRole('button', { name: "Play today's deal" })).toBeVisible();
-  await expect(panel(page)).toContainText('3 days in a row');
+  await page.goto(server.url);
+  await expect(square(page)).toContainText('25 Dec');
+  await expect(dealButton(page)).toContainText('Not played yet New cards in 24 h');
+  await expect(square(page)).toContainText('3 days in a row');
 
-  // A day without it: no reproach, only the longest streak.
+  // A day without it: no reproach, and nothing to count.
   await page.clock.setFixedTime(new Date(2026, 11, 26, 9, 0));
   await page.reload();
-  await expect(panel(page)).toContainText('26 Dec');
-  await expect(panel(page)).toContainText('Longest streak: 3 days.');
-  await expect(panel(page)).not.toContainText('in a row');
+  await expect(square(page)).toContainText('26 Dec');
+  await expect(square(page)).not.toContainText('in a row');
 });
 
 test("a phone's own window for sharing, and what happens when it is closed or fails", async ({ browser }) => {
@@ -279,14 +280,15 @@ test('midnight, a second window and damaged data', async ({ browser }) => {
   await page.reload();
   await yourTurn(page);
   await expect.poll(() => tableOf(page)).toEqual(cards);
-  await page.goto(`${server.url}/#solo`);
-  await expect(panel(page)).toContainText('24 Dec');
+  await page.goto(server.url);
+  await expect(dealButton(page)).toContainText("The deal of 24 Dec isn't finished");
 
   // What can't be read is as if it had never been there.
   await page.evaluate(() => localStorage.setItem('jg-daily-4', '{"2026-12-24":{"moves":[0,'));
   await page.reload();
-  await expect(panel(page)).toContainText('25 Dec');
-  await panel(page).getByRole('button', { name: "Play today's deal" }).click();
+  await expect(square(page)).toContainText('25 Dec');
+  await expect(dealButton(page)).toContainText('Not played yet');
+  await dealButton(page).click();
   await yourTurn(page);
 
   // A move that isn't possible any more (the bots play differently after an update, say): on from the last one that is.

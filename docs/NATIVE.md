@@ -36,7 +36,7 @@ Still missing: chat and emotes when you play online (NEW-14 in [the plan](PLAN.m
 
 It uses the same save file as the Electron program, so stars, progress and statistics are the same in both ([DESKTOP.md](DESKTOP.md) says where it lies). Don't run both at once. Only a game that is on stays in the program it was begun in (D-194).
 
-What is there: the title page and the Jester's welcome, the tutorial, lessons for each mode, for the first boss and for playing well, examples that play by themselves (*Watch*), How to play with both of them, free play with every option (3 to 12 players), a short game with one click, the whole story with its seventeen bosses, their entrances and its tale, the four roads with their 15 bosses, all keepsakes and *Double or Nothing*, the daily deal, the weekly challenge, Sealed Fate with its lessons, achievements with the card backs and tablecloths they bring, days in a row, the trick that decided a game, your statistics, the coin toss, scoreboard, rules at hand, sound and music, the effects of every card, both themes, Settings (picture, movement, sound, your own keys; also in the middle of a game), playing with a controller, online with friends in the browser or in this program (*Play online* on the Solo page), ranked play there with your rating, its chart and the ladder, full screen, any window shape, and *Less motion* (in the Settings): nothing shakes, flies or flickers. Until you choose, it is as Windows is set (*Accessibility > Visual effects*). What is not there: Sealed Fate online (alone against bots it is); a room that is set to it says so.
+What is there: the title page and the Jester's welcome, the tutorial, lessons for each mode, for the first boss and for playing well, examples that play by themselves (*Watch*), How to play with both of them, free play with every option (3 to 12 players), a short game with one click, the whole story with its seventeen bosses, their entrances and its tale, the four roads with their 15 bosses, all keepsakes and *Double or Nothing*, the daily deal, the weekly challenge, Sealed Fate with its lessons, achievements with the card backs and tablecloths they bring, days in a row, the trick that decided a game, your statistics, the coin toss, scoreboard, rules at hand, sound and music, the effects of every card, both themes, Settings (picture, movement, sound, your own keys; also in the middle of a game), playing with a controller, online with friends in the browser or in this program (*Play online* on the home page), ranked play there with your rating, its chart and the ladder, full screen, any window shape, and *Less motion* (in the Settings): nothing shakes, flies or flickers. Until you choose, it is as Windows is set (*Accessibility > Visual effects*). What is not there: Sealed Fate online (alone against bots it is); a room that is set to it says so.
 
 ## Two versions, one game
 The danger of a second version is that the two drift apart. These things keep them together:
@@ -83,7 +83,8 @@ native/
   Game/         The program: window, screens, drawing
     Program.cs    The window, the loop, and the robot that plays for the tests
     StoryPages.cs The way of the story and its tale (storypage.tsx)
-    Screens.cs    Title, solo, free play, a boss             Table.cs     The table: seats, cards, trump
+    Home.cs       The first page, and free play with its twists (homepanels.tsx, solomenu.tsx)
+    Screens.cs    Title, setting up a game, a boss           Table.cs     The table: seats, cards, trump
     TableWords.cs What you can do, results, coin, menu       Fight.cs     Life bars and what a boss says
     Stakes.cs     How the bids stand: glow, heartbeat, crack
     Layout.cs     Who sits where (tablelayout.ts)            Wheel.cs     The turn wheel
@@ -100,11 +101,11 @@ native/
     Cover.cs      What lies over a page for a while, and the grid it is painted on
     Entrance.cs   A boss's entrance, you against it          Summon.cs    The Sorcerer's entrance, and his second life
     Theme.cs      Which theme is worn, its colours and words, the sky and towers beside the pages
-    Picker.cs     Where a theme is chosen                    DailyDeal.cs The daily deal: Solo page, table, line to copy
+    Picker.cs     Where a theme is chosen                    DailyDeal.cs The daily deal: table, line to copy
     Statistics.cs The page with your numbers               Controller.cs Its buttons as keys of Ui.cs
     RoadPages.cs  The Road: which of the five, your best runs, the choice before a fight, what stands on its boss's page
     RoadTable.cs  A fight on the Road: what you carry, what you can use, what a round did
-    Keepsakes.cs  Their pictures, tiles and tips           WeeklyChallenge.cs  The week: its panel and its page
+    Keepsakes.cs  Their pictures, tiles and tips           WeeklyChallenge.cs  The week: the page before it, and its table
     SealedTable.cs  Sealed Fate's own table; SealedWords.cs its bar, results and Menu; SealedTutor.cs its lessons
     KeptGames.cs  Games that wait for you: "Go on playing", and the question before a new one
     Honours.cs    Achievements, card backs, tablecloths, days in a row, the deciding trick

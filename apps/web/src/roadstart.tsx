@@ -12,6 +12,7 @@ import { Modal } from './dialog.tsx';
 import { play } from './fx/audio.ts';
 import { LEVEL_NAME } from './levelname.ts';
 import { big } from './numbers.ts';
+import { PageHead } from './pagehead.tsx';
 import { desktop } from './platform.ts';
 import { endlessOpen, lengthOf, saveLevel, scoreText, suggested, walked } from './road.ts';
 import type { Saved, Score } from './road.ts';
@@ -82,10 +83,7 @@ export function Start({ saved, note, onStart, onBack }: { saved: Saved; note: st
   const shut = level === 'endless' && !endlessOpen(saved);
   return (
     <div className="setup setup-wide road-start">
-      <header className="setup-head">
-        <h1>The Road</h1>
-        <p className="muted">One life, boss after boss, and whatever you pick up on the way.</p>
-      </header>
+      <PageHead title="The Road" onBack={onBack}><p className="muted">One life, boss after boss, and whatever you pick up on the way.</p></PageHead>
       <section className="panel road-start-panel">
         <div className="roads" role="radiogroup" aria-label="Which road?">
           {ROAD_LEVELS.map((d) => <Pick key={d} level={d} on={d === level} best={saved.best[d]} behind={done.length} onPick={() => { play('select'); saveLevel(d); setLevel(d); }} />)}
@@ -112,7 +110,7 @@ export function Start({ saved, note, onStart, onBack }: { saved: Saved; note: st
         </ul>
         {note && <p role="status">{note}</p>}
       </section>
-      <div className="row setup-actions"><button className="primary" ref={go} disabled={shut} onClick={() => onStart(level)}>Set out</button><WatchButton id="road">Watch an example</WatchButton>{saved.top.length > 0 && <button onClick={() => { play('page'); setList(true); }}>Best runs</button>}<button onClick={onBack}>Back</button></div>
+      <div className="row setup-actions"><button className="primary" ref={go} disabled={shut} onClick={() => onStart(level)}>Set out</button><WatchButton id="road">Watch an example</WatchButton>{saved.top.length > 0 && <button onClick={() => { play('page'); setList(true); }}>Best runs</button>}</div>
       {list && <TopRuns saved={saved} onClose={() => setList(false)} />}
     </div>
   );

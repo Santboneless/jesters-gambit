@@ -206,7 +206,7 @@ public sealed unsafe class App {
     public void Go(IScreen next) {
         Uncover();
         question = null;
-        if (next is Title or Solo) Entrance.Leave();
+        if (next is Title or Desktop.Home) Entrance.Leave();
         changedAt = Ui.Now;
         Ui.Reset();
         Controller.Rest();
@@ -235,7 +235,7 @@ public sealed unsafe class App {
         Draw.Tidy();
         GC.Collect(2, GCCollectionMode.Aggressive, true, true);
     }
-    public void Home() => Go(new Solo(this));
+    public void Home() => Go(new Home(this));
     /// <summary>Back to what is shown now, as it is.</summary>
     public Action Here() { var now = screen; return () => Go(now); }
     /// <summary>It is your turn at an online table: the window says so, for whoever looks elsewhere meanwhile.</summary>

@@ -1,8 +1,4 @@
-/* The daily deal and the weekly challenge (daily.tsx, dailypanel.tsx). On the solo page each has one of the smaller panels. */
-.panel.choice.solo-small { gap: var(--sp-2); padding: var(--sp-3) var(--sp-4) var(--sp-4); }
-.panel.choice.solo-small > button { margin-top: auto; }
-.solo-small p > span { display: block; }
-.daily-date { font-size: var(--fs-m); font-weight: 600; color: var(--muted); }
+/* The daily deal and the weekly challenge (daily.tsx). Their square on the home page: styles.css. */
 .daily-streak { color: var(--muted); }
 
 /* After the game: the text as it will be sent, with the results; its button stands with the others. */
@@ -13,11 +9,6 @@
   color: var(--ink); background: var(--paper-light); border-left: 6px solid var(--gold);
 }
 
-/* The odd rules of the week, before the first cards. They may be longer than a phone; the button is always in sight. */
-.modal.odd-rules { width: min(500px, 100%); padding-bottom: 0; }
-.odd-rules > p { margin: 0; font-size: 18px; line-height: 1.35; }
-.odd-rules > .modal-actions {
-  position: sticky; bottom: 0; margin: 0 -22px; padding: 10px 22px 14px; border-top: 3px solid var(--edge);
-  background: var(--paper) var(--tex-speckle) 0 0 / 192px 192px;
-}
-@media (max-width: 640px) { .odd-rules > .modal-actions { margin-inline: -14px; } }
+/* The page before the week's game: what is odd about it. */
+.odd-rules { max-width: 720px; }
+.odd-rules > .panel { background: var(--paper-light); }

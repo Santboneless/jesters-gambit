@@ -171,9 +171,11 @@ export const choose = (el: HTMLElement | null | undefined): void => el?.focus({ 
 /** Can be pressed now, and is on the screen. */
 export const ready = (el: HTMLElement): boolean => !(el as HTMLButtonElement).disabled && el.getClientRects().length > 0;
 
-/** Where it is. A box to tick is as big as the line it stands in, and buttons that stay at the lower edge belong below everything. */
+/** Where it is. A box to tick is as big as the line it stands in; the head of a page stays in sight, but belongs above everything, and buttons that stay at the lower edge below it. */
 function spot(el: HTMLElement): DOMRect {
   const r = rectOf(el.closest('.rule-toggle, .chip') ?? el);
+  const head = el.closest('.page-head');
+  if (head?.parentElement && getComputedStyle(head).position === 'sticky') return new DOMRect(r.x, r.y + rectOf(head.parentElement).top - rectOf(head).top, r.width, r.height);
   const bar = el.closest('.setup-actions');
   const box = bar?.parentElement;
   if (!box || getComputedStyle(bar).position !== 'sticky') return r;
