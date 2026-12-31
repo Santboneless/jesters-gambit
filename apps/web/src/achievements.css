@@ -1,8 +1,8 @@
 /* Achievements (achievementspage.tsx, D-131, D-199): a grid of plates, yours in colour, the others pressed into the parchment. */
 .setup.achievements { gap: var(--sp-3); }
-.setup.achievements h1 { font-size: 34px; }
-.achievements .setup-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--sp-5); }
-.achievements .have { display: flex; flex: 1 1 240px; align-items: center; gap: 12px; font-size: var(--fs-l); white-space: nowrap; }
+.achievements .have { display: flex; flex: 1 1 100px; align-items: center; gap: 12px; font-size: var(--fs-l); white-space: nowrap; }
+.achievements > .have { display: none; flex: none; margin: 0; font-size: var(--fs-m); }
+@media (max-width: 640px) { .achievements .page-head .have { display: none; } .achievements > .have { display: flex; } }
 .achievements .have .stats-bar { flex: 1; max-width: 320px; height: 16px; margin: 0; background: var(--paper-light); }
 .achievements .have .stats-bar > span { background: var(--gold); }
 /* Four parts, one at a time. */

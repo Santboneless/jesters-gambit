@@ -158,8 +158,20 @@
   body:not(.game-screen) .parchment { width: calc((100 * var(--vw) - 8px) / var(--page, 1)); min-height: calc((100 * var(--vh) - 8px) / var(--page, 1)); margin-block: 4px; padding: 10px 22px 14px; border-width: 14px; }
   .setup { gap: 10px; }
   .setup h1, .hero h1 { font-size: 30px; }
-  .hero .showcase, .choice .card-fan, .choice .choice-art { display: none; }
+  .hero .showcase, .choice .card-fan { display: none; }
   .panel.choice { gap: 8px; padding: 10px 14px 14px; }
+  /* The home page: three squares side by side, and in each of them only what counts. */
+  .setup.home:not(:has(.invited)) { gap: 6px; }
+  .home:not(:has(.invited)) .hero-line, .home:not(:has(.invited)) .choice-about, .way-what { display: none; }
+  .choices.three { gap: 10px; }
+  .home .choices.three > .panel.choice { gap: 5px; padding: 6px 10px 10px; } .home .choices.three h2 { font-size: 22px; }
+  .home .choices.three .join-row, .home .choices.three label { gap: 2px 8px; font-size: 16px; } .home .choices.three input { padding-block: 4px 6px; }
+  .home .choices.three > .panel.choice > button { min-height: 42px; padding-block: 2px 4px; }
+  .ways { gap: 7px; } .ways button { gap: 9px; padding: 3px 8px 5px 7px; }
+  .way-sign > svg:first-child { width: 36px; height: 36px; } .way-tick { width: 18px; height: 14px; right: -4px; bottom: -3px; }
+  .way-words { gap: 0; } .way-words > b { font-size: 18px; } .ways .muted, .way-state { font-size: 15px; line-height: 1.1; } .way-state { gap: 0 8px; }
+  .ways .new-tag { font-size: 14px; top: -7px; right: -6px; } .today-date { font-size: 16px; } .today-streak { font-size: 14px; }
+  .home .home-foot { gap: 8px; } .home .home-foot .rules-btn { min-height: 40px; padding: 2px 14px 4px; font-size: 18px; }
   .setup.boss-meet { grid-template-columns: auto minmax(0, 1fr); align-items: start; justify-items: start; gap: 6px 20px; }
   .boss-card .cardwrap { zoom: 0.8; }
   /* Fight stays in sight below a long rule, or below how you stand on the Road. */
@@ -315,6 +327,12 @@
 @media (min-aspect-ratio: 13/10) and (max-height: 520px) and (max-width: 640px) {
   .actionbar .xpick-ctl .sb-btn { min-width: 36px; padding-inline: 2px; }
   .xpick-name { font-size: 13px; gap: 2px; }
+}
+@media (min-aspect-ratio: 13/10) and (max-height: 520px) and (max-width: 740px) {
+  .choices.three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+  .home .choices.three > .panel.choice { padding-inline: 7px; }
+  .ways button { gap: 6px; padding-inline: 5px; } .way-sign > svg:first-child { width: 24px; height: 24px; align-self: start; } .way-words > b { font-size: 17px; }
+  .home .home-foot { gap: 6px; } .home .home-foot .rules-btn { padding-inline: 9px; font-size: 16px; }
 }
 /* The smallest phones on their side: what the points of the others are for is left out, or your own line would be below the edge (#36). */
 @media (max-height: 360px) and (orientation: landscape) { .summary tr:not(.mine) .chaos-cell small { display: none; } }

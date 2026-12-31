@@ -15,6 +15,7 @@ import { Later, PARTS } from './later.tsx';
 import { lessonsDone } from './lessons.ts';
 import { ModeSign } from './modesign.tsx';
 import { SEALED, TWISTS } from './modes.ts';
+import { PageHead } from './pagehead.tsx';
 import { TutorialGame } from './tutorial.tsx';
 import { LessonButton, Learn, WatchButton } from './watch.tsx';
 import './howto.css';
@@ -38,7 +39,7 @@ export function HowTo({ onClose, page = 'start', lesson: first, ask, onPlay }: {
   const top = useRef<HTMLDivElement>(null);
   // A lesson is a table with a menu of its own. Whatever is open: the screen below (a lobby, a game) gets no keys.
   useKeys({ Escape: () => (lesson !== null ? false : onClose()) }, { cover: true });
-  const jump = (to: string) => document.getElementById(`how-${to}`)?.scrollIntoView({ block: 'start' });
+  const jump = (to: string) => (to === 'start' ? window.scrollTo({ top: 0 }) : document.getElementById(`how-${to}`)?.scrollIntoView({ block: 'start' }));
   useLayoutEffect(() => {
     if (lesson !== null) return;
     const pressed = from.current ? top.current?.querySelector<HTMLElement>(`[data-lesson="${from.current}"]`) : null;
@@ -63,13 +64,13 @@ export function HowTo({ onClose, page = 'start', lesson: first, ask, onPlay }: {
     if (lesson === YOURS) return <Later part={PARTS.show} onBack={close}>{({ ShowPlayer }) => <ShowPlayer id={YOURS} mine onClose={close} />}</Later>;
     return <InOldClothes><TutorialGame id={lesson} onLesson={setLesson} onClose={close} {...(onPlay ? { onPlay } : {})} /></InOldClothes>;
   }
+  const places = <nav aria-label="On this page">{PLACES.map(([id, name]) => <button key={id} onClick={() => jump(id)}>{name}</button>)}</nav>;
   return (
     <Learn.Provider value={start}>
       <div className="rules setup roomy how" ref={top} tabIndex={-1} aria-labelledby="how-title">
-        <header className="how-head" id="how-start">
-          <h1 id="how-title">How to play</h1>
-          <nav aria-label="On this page">{PLACES.map(([id, name]) => <button key={id} onClick={() => jump(id)}>{name}</button>)}</nav>
-        </header>
+        <PageHead title={<span id="how-title">How to play</span>} onBack={onClose}>{places}</PageHead>
+        {/* On a narrow screen they stand below the head, which then keeps to one line. */}
+        {places}
         <Game />
         <section id="how-modes" aria-labelledby="how-modes-title">
           <h2 id="how-modes-title">The modes</h2>
@@ -86,7 +87,6 @@ export function HowTo({ onClose, page = 'start', lesson: first, ask, onPlay }: {
           </ul>
         </section>
         <Glance />
-        <div className="row setup-actions"><button className="primary" onClick={onClose}>Back</button></div>
       </div>
     </Learn.Provider>
   );

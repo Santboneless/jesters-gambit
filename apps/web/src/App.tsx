@@ -22,7 +22,7 @@ import { Prefs } from './prefs.tsx';
 import type { GroupId } from './prefslist.ts';
 
 /**
- * "#solo" opens the choice between story mode ("#story", the bosses) and free play ("#free", a game against bots);
+ * "#story" is story mode, the bosses; "#solo" is free play, where "#free" sets up a game against bots, with a twist or without;
  * "#road" is the Road, a run against the bosses with keepsakes ("#run" too, its old name); "#daily" is the daily deal, "#weekly" the weekly challenge; "#extreme" is Sealed Fate against bots; "#stats" are your own numbers, "#achievements" what you have done; everything else is online play. (The one-screen practice mode was removed once bots existed; an old "#practice" link opens the home page.)
  * "How to play" opens on top of the current screen, which stays mounted (and connected)
  * underneath, so reading the rules in a lobby never drops your seat.
@@ -210,23 +210,23 @@ export function App() {
       <div className="screen" hidden={rules} inert={intro || !!show} ref={screen}>
         {mode === '#solo' ? (
           <Later part={PARTS.soloMenu} onBack={() => go('')}>
-            {({ SoloMenu }) => <SoloMenu onStory={() => go('story')} onFree={() => go('free')} onRoad={() => go('road')} onDaily={() => go('daily')} onWeekly={() => go('weekly')} onExtreme={() => go('extreme')} onTwist={(t) => { setPreset(t); go('free'); }} onBack={() => go('')} />}
+            {({ SoloMenu }) => <SoloMenu onFree={() => go('free')} onExtreme={() => go('extreme')} onTwist={(t) => { setPreset(t); go('free'); }} onBack={() => go('')} />}
           </Later>
         ) : mode === '#free' ? (
           <Later part={PARTS.solo} onBack={() => go('solo')}>
             {({ SoloMode }) => <SoloMode onExit={() => go('')} onBack={() => go('solo')} onRules={openRules} first={first} preset={preset} />}
           </Later>
         ) : mode === '#daily' || mode === '#weekly' ? (
-          <Later part={PARTS.daily} onBack={() => go('solo')}>
-            {({ DailyMode }) => <DailyMode key={mode} kind={mode === '#weekly' ? 'weekly' : 'daily'} onExit={() => go('')} onBack={() => go('solo')} onRules={openRules} />}
+          <Later part={PARTS.daily} onBack={() => go('')}>
+            {({ DailyMode }) => <DailyMode key={mode} kind={mode === '#weekly' ? 'weekly' : 'daily'} onExit={() => go('')} onRules={openRules} />}
           </Later>
         ) : mode === '#story' || mode === '#bosses' ? (
-          <Later part={PARTS.story} onBack={() => go('solo')}>
-            {({ BossMode }) => <BossMode onExit={() => go('')} onBack={() => go('solo')} onRules={openRules} />}
+          <Later part={PARTS.story} onBack={() => go('')}>
+            {({ BossMode }) => <BossMode onExit={() => go('')} onBack={() => go('')} onRules={openRules} />}
           </Later>
         ) : mode === '#road' || mode === '#run' ? (
-          <Later part={PARTS.road} onBack={() => go('solo')}>
-            {({ Road }) => <Road onExit={() => go('')} onBack={() => go('solo')} onRules={openRules} />}
+          <Later part={PARTS.road} onBack={() => go('')}>
+            {({ Road }) => <Road onExit={() => go('')} onBack={() => go('')} onRules={openRules} />}
           </Later>
         ) : mode === '#extreme' ? (
           <Later part={PARTS.extreme} onBack={() => go('solo')}>
@@ -241,7 +241,7 @@ export function App() {
             {({ AchievementsPage }) => <AchievementsPage onBack={() => go('')} />}
           </Later>
         ) : (
-          <Online onSolo={() => go('solo')} onRules={openRules} onSettings={() => openSettings()} onRoom={setRoom} />
+          <Online onRules={openRules} onSettings={() => openSettings()} onRoom={setRoom} />
         )}
       </div>
       {rules && (

@@ -1,11 +1,11 @@
 // Online play: home (create / join) → lobby → table. All state comes from the server.
 import type { OpenRules } from './howto.tsx';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DEFAULT_SETTINGS, MAX_PLAYERS, MIN_PLAYERS } from '@wizard/shared-types';
 import type { AnyView, ClientAction, ClientMessage, GameSettings, RoomView, ServerMessage } from '@wizard/shared-types';
 import { GameConnection, firstServer, loadName, loadSession, onNameSaved, readLink, rememberServer, roomFromUrl, saveName, saveSession, seatElsewhere } from './connection.ts';
 import type { ConnectionStatus, GameServer } from './connection.ts';
-import { desktop, storage } from './platform.ts';
+import { desktop } from './platform.ts';
 import { anyUntold } from './newer.ts';
 import { NewTag } from './modesign.tsx';
 import { SEALED } from './modes.ts';
@@ -22,12 +22,13 @@ import { Later, PARTS, Soon, fetchEarly } from './later.tsx';
 import { LivingCard } from './art/LivingCard.tsx';
 import { Sprite } from './art/Pixel.tsx';
 import { EMBLEM } from './art/data.ts';
-import { HOME_SIGNS } from './art/homesigns.ts';
+import { SoloSquare, TodaySquare } from './homepanels.tsx';
 import { STATS_ICON, countNow, useStats } from './stats.ts';
 import { say } from './art/theme.ts';
 import { LobbyTip } from './intro.tsx';
 import { THEME_COLOURS } from './lookpicker.tsx';
 import { COG_COLOURS, COG_ICON, CUP_ICON, ICON_COLOURS } from './menuicons.ts';
+import { PageHead } from './pagehead.tsx';
 import { rankKey } from './rankkey.ts';
 import type { Ranking } from './ranked.tsx';
 import { play } from './fx/audio.ts';
@@ -40,13 +41,6 @@ const SHOWCASE: Card[] = [
   { id: 'N1', kind: 'jester' },
   { id: 'C7', kind: 'number', suit: 'clubs', rank: 7 },
 ];
-
-/** What a new game mode is worth if nobody finds it: these are one click away (D-158). Their pages are the words after "#". */
-const STRAIGHT = [
-  { id: 'road', name: 'The Road', line: 'Up to 15 bosses, one life' },
-  { id: 'daily', name: 'Daily deal', line: 'The same cards for everybody' },
-  { id: 'weekly', name: 'Weekly challenge', line: 'One game with odd rules' },
-] as const;
 
 /** If the table can't be loaded (later.tsx). */
 const SEAT = 'Your seat at the table is kept.';
@@ -65,7 +59,7 @@ function setUrlRoom(code: string | null): void {
   history.replaceState(null, '', url);
 }
 
-export function Online({ onSolo, onRules, onSettings, onRoom }: { onSolo: () => void; onRules: OpenRules; onSettings: () => void; /** Which room you are in now, if any. */ onRoom: (room: RoomView['status'] | null) => void }) {
+export function Online({ onRules, onSettings, onRoom }: { onRules: OpenRules; onSettings: () => void; /** Which room you are in now, if any. */ onRoom: (room: RoomView['status'] | null) => void }) {
   /** The server to talk to. The program may have none yet (D-097): then the home page asks for one. */
   const [server, setServer] = useState<GameServer | null>(firstServer);
   /** What to do as soon as the new server answers. */
@@ -294,6 +288,9 @@ export function Online({ onSolo, onRules, onSettings, onRoom }: { onSolo: () => 
     </div>
   );
 
+  // Another page begins at its top, as everywhere (App.tsx): a room was often opened from further down.
+  useLayoutEffect(() => { window.scrollTo(0, 0); }, [room?.code, ranked]);
+
   const against = room?.players.some((p) => !p.bot && p.id !== me) ? 'people' : 'bots';
   /** For the achievements (D-131). */
   const record = room && game ? { ...game, against, bots: room.players.flatMap((p) => p.bot ?? []) } as const : null;
@@ -313,7 +310,7 @@ export function Online({ onSolo, onRules, onSettings, onRoom }: { onSolo: () => 
             {({ RankedPage }) => <RankedPage ranking={ranking} others={others} bots={bots} connected={status === 'open'} error={error} onPlay={findMatch} onStop={stopLooking} onBack={leaveRanked} />}
           </Later>
         ) : (
-          <Home resuming={resuming} onRanked={() => { setRanking(null); setRanked(true); }} send={send} error={error} connected={status === 'open'} waking={waking} onSolo={onSolo} onRules={onRules} onSettings={onSettings}
+          <Home resuming={resuming} onRanked={() => { setRanking(null); setRanked(true); }} send={send} error={error} connected={status === 'open'} waking={waking} onRules={onRules} onSettings={onSettings}
             server={server} onServer={moveTo} onOpenTable={openTable} />
         )}
       </>
@@ -430,7 +427,7 @@ function Counted({ game }: { game: PlayedGame | null }) {
   return null;
 }
 
-function Home({ resuming, onRanked, send, error, connected, waking, onSolo, onRules, onSettings, server, onServer, onOpenTable }: {
+function Home({ resuming, onRanked, send, error, connected, waking, onRules, onSettings, server, onServer, onOpenTable }: {
   /** Your seat is still being asked for. */
   resuming: boolean;
   onRanked: () => void;
@@ -439,7 +436,6 @@ function Home({ resuming, onRanked, send, error, connected, waking, onSolo, onRu
   connected: boolean;
   /** No connection yet after a few seconds: a free host is probably starting up (B4). */
   waking: boolean;
-  onSolo: () => void;
   onRules: OpenRules;
   onSettings: () => void;
   server: GameServer | null;
@@ -499,7 +495,7 @@ function Home({ resuming, onRanked, send, error, connected, waking, onSolo, onRu
   };
 
   return (
-    <div className="setup home">
+    <div className={`setup home ${invited ? '' : 'roomy'}`}>
       <header className="hero">
         <h1>Jester's Gambit <span className="tag">friends beta</span></h1>
         <div className="showcase" aria-hidden="true">
@@ -528,20 +524,12 @@ function Home({ resuming, onRanked, send, error, connected, waking, onSolo, onRu
           <button className="link" onClick={notNow}>Not now: to the menu</button>
         </section>
       ) : (
-      <div className="choices">
-        <section className="panel choice" aria-labelledby="choice-solo">
-          <h2 id="choice-solo">Solo</h2>
-          <p className="muted">Sixteen bosses, free play with eight twists, and more:</p>
-          <button className="primary" onClick={onSolo}>Play solo</button>
-          <ul className="straight-to" aria-label="Straight to">
-            {STRAIGHT.map(({ id, name, line }) => (
-              <li key={id}><button onClick={() => (location.hash = id)}><Sprite rows={HOME_SIGNS[id]} /><span><b>{name}{id === 'road' && !storage.get('jg-road') && <> <span className="new-tag">New</span></>}</b><span className="muted">{line}</span></span></button></li>
-            ))}
-          </ul>
-        </section>
+      <div className="choices three">
+        <SoloSquare />
+        <TodaySquare />
         <section className="panel choice" aria-labelledby="choice-multi">
           <h2 id="choice-multi">Multiplayer</h2>
-          <p className="muted">{server ? 'Create a room and send your friends the link, or join with a code.' : 'Open a table for your friends, or join theirs with the link they sent you.'}</p>
+          <p className="muted choice-about">{server ? 'Send your friends a link, or join them with a code.' : 'Open a table for your friends, or join theirs with the link they sent you.'}</p>
           <label>
             Your name
             <input
@@ -667,14 +655,13 @@ function Lobby({ room, me, isHost, send, error, onRules, server, chat }: {
 
   return (
     <div className="setup setup-wide roomy game-setup lobby">
-      <header className="setup-head">
-        <h1>Room <span className="room-code">{room.code}</span></h1>
+      <PageHead title={<>Room <span className="room-code">{room.code}</span></>} onBack={() => send({ t: 'leave' })} back="Leave room">
         <div className="invite">
           {isHost && <input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Invite link" />}
           <button onClick={copy}>{copied ? 'Copied!' : 'Copy invite link'}</button>
         </div>
-        {server.own && <p className="muted small">For friends on the same Wi-Fi. The table is open as long as this program runs.</p>}
-      </header>
+      </PageHead>
+      {server.own && <p className="page-lead small">For friends on the same Wi-Fi. The table is open as long as this program runs.</p>}
       <LobbyTip onLearn={() => onRules('start', 'goal')} />
 
       <div className="setup-cols">
@@ -776,7 +763,6 @@ function Lobby({ room, me, isHost, send, error, onRules, server, chat }: {
           </p>
         )}
         <button className="rules-btn" onClick={() => onRules()}>How to play</button>
-        <button onClick={() => send({ t: 'leave' })}>Leave room</button>
         <Problem>{n >= MIN_PLAYERS && problem}</Problem>
       </div>
       {copyBox && (

@@ -1,6 +1,6 @@
 // The daily deal (D-109) and the weekly challenge (D-137) on the screen: the table, and the result to share. Their panel on the
-// solo page: dailypanel.tsx. How a deal comes from the date and what is kept of it: daily.ts, weekly.ts, dailysaves.ts.
-import { useEffect, useMemo, useState } from 'react';
+// home page: homepanels.tsx. How a deal comes from the date and what is kept of it: daily.ts, weekly.ts, dailysaves.ts.
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { cardsInRound, currentPlayerId, gameWinner, getPlayerView } from '@wizard/game-engine';
 import { MAX_NAME_LENGTH, awaitsMove, botDelay, turnKey } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
@@ -21,9 +21,10 @@ import { say } from './art/theme.ts';
 import { useStats } from './stats.ts';
 import { useToday } from './usetoday.ts';
 import { mixOf, mixTitle, mondayOf, newWeekly, resumeWeekly, showsOf, weekCards, weekLabel, weekToPlay } from './weekly.ts';
-import { Modal } from './dialog.tsx';
+import { useKeys } from './keys.ts';
 import { twist } from './modes.ts';
 import { WatchButton } from './watch.tsx';
+import { PageHead } from './pagehead.tsx';
 import { SoloEmotes } from './soloemotes.tsx';
 import { GameTable } from './table.tsx';
 import './daily.css';
@@ -67,7 +68,8 @@ function further({ kind, daily, counts }: Table): Daily | null {
   return there.moves.length > daily.moves.length ? there : null;
 }
 
-export function DailyMode({ kind, onExit, onBack, onRules }: { kind: DealKind; onExit: () => void; onBack: () => void; onRules: OpenRules }) {
+/** `onExit`: to the home page. */
+export function DailyMode({ kind, onExit, onRules }: { kind: DealKind; onExit: () => void; onRules: OpenRules }) {
   const deal = DEALS[kind];
   useToday(); // results that stay open over midnight get their button for the new deal
   const [table, setTable] = useState(() => openDeal(kind, 0));
@@ -103,6 +105,7 @@ export function DailyMode({ kind, onExit, onBack, onRules }: { kind: DealKind; o
     return () => clearTimeout(t);
   }, [key, paused, reading, run]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useKeys({ Escape: () => (reading ? onExit() : false) });
   const act = (a: ClientAction) => {
     const ahead = further(table);
     if (ahead) {
@@ -138,8 +141,17 @@ export function DailyMode({ kind, onExit, onBack, onRules }: { kind: DealKind; o
   // With this day in it, which is written down only after this has been drawn.
   const streak = kind === 'daily' && result && streakOn(withDays(loadPlayed(), { [date]: { moves: [], steps: 0, result } }), date);
   const text = over && result ? shareText(date, result, counts ? game : first, streak ? inARow(streak) : '', desktop ? null : linkFrom(location), odd ? `${deal.label(date)}\n${mixTitle(odd)}` : undefined) : null;
+  if (reading) {
+    return (
+      <div className="setup odd-rules">
+        <PageHead title={deal.name} onBack={onExit} />
+        <p className="page-lead">The same cards and bots for everybody from {deal.label(date)}, and rules that are a little odd. It counts once. If you leave, it goes on where you left it.</p>
+        <section className="panel" aria-label="What is odd this week"><TipList tips={[...extra, ...ruleBadges(view).flatMap((b) => b.tips)]} /></section>
+        <div className="row setup-actions"><Ready onClick={() => setReading(false)} />{shows.map((id) => <WatchButton key={id} id={id}>Watch: {twist(id)!.name}</WatchButton>)}</div>
+      </div>
+    );
+  }
   return (
-    <>
     <GameTable
       key={run}
       view={view}
@@ -177,19 +189,16 @@ export function DailyMode({ kind, onExit, onBack, onRules }: { kind: DealKind; o
         <div className="row center">
           {text && <ShareResult text={text} />}
           {date !== deal.now() && <button className="primary" onClick={next}>{deal.next}</button>}
-          <button onClick={onBack}>Back to Solo</button>
+          <button onClick={onExit}>Main menu</button>
           <button onClick={again}>Play again without a score</button>
         </div>
       }
     />
-    {reading && (
-      <Modal title={deal.name} className="odd-rules" onClose={() => setReading(false)}>
-        <p>The same cards and bots for everybody from {deal.label(date)}, and rules that are a little odd. It counts once. If you leave, it goes on where you left it.</p>
-        <TipList tips={[...extra, ...ruleBadges(view).flatMap((b) => b.tips)]} />
-        {shows.length > 0 && <div className="row center">{shows.map((id) => <WatchButton key={id} id={id}>Watch: {twist(id)!.name}</WatchButton>)}</div>}
-        <div className="modal-actions"><button className="primary" data-autofocus onClick={() => setReading(false)}>Let's play</button></div>
-      </Modal>
-    )}
-    </>
   );
+}
+/** What Enter presses on that page, which stays at its top. */
+function Ready({ onClick }: { onClick: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => { ref.current?.focus({ preventScroll: true }); }, []);
+  return <button className="primary" ref={ref} onClick={onClick}>Let's play</button>;
 }

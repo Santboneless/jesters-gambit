@@ -28,6 +28,7 @@ import { CoachWords, coachClass, coachShows, phoneHandBoost } from './table.tsx'
 import { Narrator } from './narrator.tsx';
 import { useTableKeys } from './tablekeys.ts';
 import { useKeys } from './keys.ts';
+import { PageHead } from './pagehead.tsx';
 import type { Coach } from './table.tsx';
 import { usePulse, useTimers } from './art/motion.ts';
 import { fromDealer, leanTo, takeFrom, useCloseUp, useDeal } from './feel.ts';
@@ -115,12 +116,8 @@ function ExtremeSetup({ onStart, onBack, onRules, offer, onGoOn }: {
   useKeys({ Escape: onBack });
   return (
     <div className="setup setup-wide roomy game-setup">
-      <header className="setup-head">
-        <h1>Sealed Fate</h1>
-        <p className="muted">{SEALED.line}</p>
-      </header>
+      <PageHead title="Sealed Fate" onBack={onBack}><p className="muted">{SEALED.line}</p></PageHead>
       {offer && <Waiting title="Your game is waiting:" label="Go on playing" onGo={onGoOn}>{standOf(offer)}</Waiting>}
-      <div className="row"><WatchButton id="extreme">Watch an example</WatchButton><LessonButton id="extreme" of="Sealed Fate">Play the lesson</LessonButton></div>
       <div className="setup-cols">
         <section className="setup-col" aria-labelledby="setup-players">
           <h2 className="col-title" id="setup-players">Players</h2>
@@ -146,7 +143,7 @@ function ExtremeSetup({ onStart, onBack, onRules, offer, onGoOn }: {
       <div className="row setup-actions">
         <button className="primary" onClick={start}>Start: you vs {bots} bots</button>
         <button className="rules-btn" onClick={() => onRules('extreme')}>How to play</button>
-        <button onClick={onBack}>Back</button>
+        <WatchButton id="extreme">Watch an example</WatchButton><LessonButton id="extreme" of="Sealed Fate">Play the lesson</LessonButton>
       </div>
     </div>
   );

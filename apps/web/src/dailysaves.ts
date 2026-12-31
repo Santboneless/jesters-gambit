@@ -37,7 +37,7 @@ if (old !== null) {
   if (storage.keeps(PLAYED)) storage.remove(OLD_KEY); // where nothing more fits, the days are only here
 }
 
-/** Days in a row with the daily deal, as of now, and the longest streak. For the solo page, and for whoever else wants to know. */
+/** Days in a row with the daily deal, as of now, and the longest streak. For the home page, and for whoever else wants to know. */
 export function dailyStreak(): Streak {
   return streakOn(loadPlayed(), dayToPlay(load(), today()));
 }

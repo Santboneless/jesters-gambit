@@ -30,7 +30,7 @@
 .show-head .round { font-size: 22px; font-weight: 700; }
 .show-choose { overflow: hidden auto; display: grid; align-content: safe center; }
 .show-choose .setup { width: min(960px, 100%); }
-.show-choose .setup-actions { display: none; }
+.show-choose :is(.setup-actions, .page-head > .back) { display: none; }
 .show-words { justify-self: center; width: min(900px, 100%); background: none; border: none; box-shadow: none; padding: 0; }
 .show-words .coach { width: 100%; min-height: 0; }
 
@@ -51,7 +51,7 @@
 @media (max-height: 520px) {
   .show-foot .spare { display: none; } /* the same two are at the top */
   .has-coach .table-note { display: none; }
-  .show-choose .setup-head h1 { display: none; }
+  .show-choose .page-head > h1 { display: none; }
 }
 @media (max-height: 350px) { .example .xpool { display: none; } }
 @media (max-height: 520px) { .show-hand { width: 44px; height: 44px; margin-left: -10px; } .show-foot button { min-height: 38px; padding: 2px 12px; font-size: 17px; } }

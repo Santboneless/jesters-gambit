@@ -13,6 +13,8 @@
 /* Whatever gets the focus, or is jumped to, stands clear of it. */
 html:has(.page-head) { scroll-padding-top: 76px; }
 
+/* Words need a line of their own on a small screen, and the page can do without them. */
+@media (max-width: 900px) { .head-more > p.muted { display: none; } }
 @media (max-width: 1099px) { .page-head { padding-right: 46px; } } /* the speaker lies in this corner */
 @media (max-width: 640px) {
   .page-head { gap: 4px 10px; padding-block: 4px 8px; }

@@ -9,9 +9,11 @@ import { PALETTE } from './art/data.ts';
 import type { Grid } from './art/data.ts';
 import { SIGNS } from './art/signs.ts';
 import { say } from './art/theme.ts';
+import { PageHead } from './pagehead.tsx';
 import { play } from './fx/audio.ts';
 import { howOf, notMet } from './honourwords.ts';
 import { useLongPage } from './longpage.ts';
+import { TICK } from './menuicons.ts';
 import { loadProgress } from './story.ts';
 import './achievements.css';
 import './stats.css';
@@ -22,8 +24,6 @@ const FADED = Object.fromEntries(Object.entries(PALETTE).map(([k, hex]) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
   return [k, mix('#9c8456', '#eddcb0', (0.3 * r + 0.6 * g + 0.1 * b) / 255)];
 }));
-
-const TICK: Grid = ['.......KK', '......KGK', 'KK...KGK.', 'KGK.KGK..', '.KGKGK...', '..KGK....', '...K.....'];
 
 const IDS = Object.keys(HONOUR_GROUPS) as HonourGroup[];
 
@@ -46,12 +46,12 @@ export function AchievementsPage({ onBack }: { onBack: () => void }) {
     turn(to);
     tabs.current?.querySelector<HTMLElement>(`#honours-${to}`)?.focus({ preventScroll: true });
   });
+  const sum = <p className="have"><b>{have.size} of {HONOURS.length}</b><span className="stats-bar" aria-hidden="true"><span style={{ width: `${(have.size / HONOURS.length) * 100}%` }} /></span></p>;
   return (
     <div className="setup setup-wide roomy achievements">
-      <header className="setup-head">
-        <h1>Achievements</h1>
-        <p className="have"><b>{have.size} of {HONOURS.length}</b><span className="stats-bar" aria-hidden="true"><span style={{ width: `${(have.size / HONOURS.length) * 100}%` }} /></span></p>
-      </header>
+      <PageHead title="Achievements" onBack={onBack}>{sum}</PageHead>
+      {/* On a narrow screen it stands below the head, which then keeps to one line. */}
+      {sum}
       <div className="honour-tabs" role="tablist" aria-label="Kinds of achievements" ref={tabs}>
         {IDS.map((g) => {
           const all = HONOURS.filter((x) => x.group === g);
@@ -87,7 +87,6 @@ export function AchievementsPage({ onBack }: { onBack: () => void }) {
           );
         })}
       </ul>
-      <div className="row setup-actions"><button onClick={onBack}>Back</button></div>
     </div>
   );
 }

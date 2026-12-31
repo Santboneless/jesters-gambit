@@ -12,6 +12,7 @@ import { BACK_ART } from '../../apps/web/src/art/covers.ts';
 import { COVERS } from '../../apps/web/src/coverlist.ts';
 import { COINS, FRAMES } from '../../apps/web/src/covers.ts';
 import { EGGS } from '../../apps/web/src/eggs.ts';
+import { TICK } from '../../apps/web/src/menuicons.ts';
 
 const at = (p) => new URL(p, import.meta.url);
 const lines = (list) => `[\n${list.map((x) => `  ${JSON.stringify(x)}`).join(',\n')}\n ]`;
@@ -19,12 +20,9 @@ writeFileSync(at('../Engine/data/honours.json'), `{\n "groups": ${JSON.stringify
 
 for (const a of ACHIEVEMENTS) if (!SIGNS[a.id]) throw new Error(`no sign for ${a.id}`);
 for (const c of COVERS) if (c.kind === 'back' && !BACK_ART[c.id]) throw new Error(`no drawing for the card back ${c.id}`);
-/** The little green tick beside those that are yours stands in the page itself. */
-const tick = /const TICK: Grid = (\[[^\]]*\]);/.exec(readFileSync(at('../../apps/web/src/achievementspage.tsx'), 'utf8'))?.[1];
-if (!tick) throw new Error('the tick is no longer in achievementspage.tsx');
 const grid = (rows) => { if (rows.some((r) => r.length !== rows[0].length)) throw new Error('rows of different lengths'); return rows.join('\n'); };
 const art = {
-  palette: PALETTE, tick: grid(JSON.parse(tick.replaceAll("'", '"'))),
+  palette: PALETTE, tick: grid(TICK),
   signs: Object.fromEntries(Object.entries(SIGNS).map(([id, rows]) => [id, grid(rows)])),
   backs: Object.fromEntries(Object.entries(BACK_ART).map(([id, b]) => [id, { colours: b.colours, rows: grid(b.rows) }])),
   coins: Object.fromEntries(COINS.map((c) => [c.id, c.art])), frames: Object.fromEntries(FRAMES.map((c) => [c.id, [c.art.light, c.art.main, c.art.dark]])),

@@ -37,6 +37,7 @@ import { useShortcuts } from './keymap.ts';
 import { bossCard } from './story.ts';
 import { Spoken } from './spoken.tsx';
 import { LEVEL_NAME } from './levelname.ts';
+import { PageHead } from './pagehead.tsx';
 import { Start } from './roadstart.tsx';
 import './road.css';
 
@@ -301,7 +302,7 @@ export function RoadTable({ fight: current, saved, note, onAct, onPause, onDeal,
         <div className="row center">
           <button className="primary" autoFocus onClick={onGoOn}>{saved.run ? (treasureAt(saved.run.bosses) ? 'To the treasure' : 'Choose a keepsake') : 'New run'}</button>
           {ended && <ShareResult className="" text={roadText(score, run.level, run.kit, desktop ? null : linkFrom(location))} />}
-          <button onClick={onBack}>{saved.run ? 'Stop for today' : 'Back to Solo'}</button>
+          <button onClick={onBack}>{saved.run ? 'Stop for today' : 'Main menu'}</button>
         </div>
       )}
     />
@@ -459,12 +460,11 @@ export function Choose({ run, note, first: isFirst = false, onTake, onBack, more
   const rest = Math.min(ROAD.rest, max - run.life);
   return (
     <div className="setup setup-wide road-choose">
-      <header className="setup-head">
-        <h1>{treasure ? 'A treasure' : run.bosses ? 'Choose a keepsake' : 'What do you take along?'}</h1>
+      <PageHead title={treasure ? 'A treasure' : run.bosses ? 'Choose a keepsake' : 'What do you take along?'} onBack={onBack} back={run.bosses || run.picked ? 'Stop for today' : 'Back'}>
         <Way run={run} />
         <LifeLine run={run} />
         {note && <p role="status">{note}</p>}
-      </header>
+      </PageHead>
       {tip && <JesterSays text={tip} />}
       <div className="three">
         {offerOf(run).map((id, i) => {
@@ -485,11 +485,10 @@ export function Choose({ run, note, first: isFirst = false, onTake, onBack, more
         })}
       </div>
       <Carried kit={run.kit} marks={marksOf(run.kit, run)} />
-      <div className="row setup-actions">
+      {(more || (rest > 0 && run.bosses > 0)) && <div className="row setup-actions">
         {rest > 0 && run.bosses > 0 && <button onClick={() => onTake('rest')}>Rest instead: {rest} life back</button>}
-        <button onClick={onBack}>{run.bosses || run.picked ? 'Stop for today' : 'Back'}</button>
         {more}
-      </div>
+      </div>}
     </div>
   );
 }
