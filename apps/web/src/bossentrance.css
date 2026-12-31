@@ -6,11 +6,7 @@
 .be-front { z-index: 3; pointer-events: none; }
 .be-card { position: absolute; left: 0; top: 0; z-index: 2; will-change: transform; }
 .be-card > .cardwrap { display: block; }
-.be-rear { display: none !important; }
-.be-card.turned .be-face { display: none; }
-.be-card.turned .be-rear { display: block !important; }
-.be-card .pcard { animation: none; }
-.boss-meet.arriving .boss-card { visibility: hidden; }
+.boss-meet.arriving .meet-him { visibility: hidden; }
 
 /* The words lie over the effects of the character (their canvas is at 60). */
 .be-words {
@@ -53,7 +49,7 @@
 .vs-side.you { clip-path: polygon(-70% 0, 60% 0, 40% 100%, -70% 100%); --cd: #6b3f14; }
 .vs-side.boss { clip-path: polygon(60% 0, 170% 0, 170% 100%, 40% 100%); --cd: #571414; }
 .vs-figure { position: absolute; image-rendering: pixelated; --p: min(1.04vh, 0.72vw); /* one pixel of the character */
-  width: calc(200 * var(--p)); height: calc(142 * var(--p)); left: calc(78.5% - 100 * var(--p)); top: calc(100% - 134 * var(--p)); }
+  width: calc(200 * var(--p)); height: calc(148 * var(--p)); left: calc(78.5% - 100 * var(--p)); top: calc(100% - 134 * var(--p)); }
 .vs-hand { position: absolute; left: 23%; top: 40%; }
 .vs-hand .cardwrap { position: absolute; zoom: calc(min(1vh, 0.62vw) / 5.4px); left: -75px; top: -108px; transform-origin: 50% 150%; transform: rotate(calc(var(--k) * 14deg)); animation: vs-fan 0.34s cubic-bezier(0.2, 1.3, 0.4, 1) 0.16s backwards; }
 @supports not (zoom: calc(1vh / 1px)) { .vs-hand .cardwrap { zoom: 1.2; } }

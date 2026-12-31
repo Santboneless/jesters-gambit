@@ -37,7 +37,7 @@ export type BattleTable = Table<BattleFrom, Fight>;
 export const bossOf = ({ boss, level }: BattleFrom): Boss => bossAt(bossById(boss), level);
 export const battleOf = ({ game, drawn }: Fight, from: BattleFrom): Battle => battleState(bossOf(from), game.history, drawn ? (game.duel?.winner ?? null) : null);
 export const BATTLE: Kind<BattleFrom, Fight> = {
-  key: 'jg-battle',
+  key: 'jg-story-battle',
   deal: (from) => ({ game: createBattle(bossOf(from), from.name, from.seed, from.dealer), drawn: false }),
   actor: ({ game }) => currentPlayerId(game),
   over: (s, from) => battleOf(s, from).winner !== null,

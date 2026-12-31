@@ -1,6 +1,7 @@
 // How far the story is (story mode, boss.tsx): which bosses are beaten, passed by and open, kept in this browser, what helps
-// somebody who is stuck (D-198), and the card of each boss.
+// somebody who is stuck (D-198), the story that was there before it was written anew (D-206), and the card of each boss.
 // Apart from the screens, because the solo page shows it too and must not load the whole mode for that (D-107).
+import './art/bossart.ts';
 import { BOSSES, DIFFICULTIES } from '@wizard/game-engine';
 import type { Boss, BossId, Card, Difficulty } from '@wizard/game-engine';
 import { asWritten, bag, withRest } from './newer.ts';
@@ -15,45 +16,39 @@ type Record_ = {
   tried: Difficulty[];
   /** Passed by without having beaten it (D-198). */
   passed?: true;
-  /** How it stood when the way became a longer one (D-196), if that had opened the one behind it in the old order: beaten, or lost to three times. */
-  before?: 'beaten' | 'lost';
 };
 export type Progress = Partial<Record<BossId, Record_>>;
-const KEY = 'jg-bosses';
+/** Where it is kept: how far the story is, what has been told of it (tales.ts), and that the last one has made his entrance. The battle that waits: savekinds.ts. */
+const KEY = 'jg-story';
+export const TALE_KEY = 'jg-story-tale';
+export const LAST_KEY = 'jg-story-last';
 /** Everybody along the way. The Sorcerer comes when they are all beaten. */
 export const WAY = BOSSES.filter((b) => !b.secret);
-/** The way as it was until 30 December 2026, and after how many lost battles the next boss opened by itself. */
-const OLD_WAY: readonly BossId[] = ['goblin', 'witch', 'crusader', 'basilisk', 'hydra', 'sphinx', 'dragon', 'lich', 'jester'];
-const OLD_LOSSES = 3;
 /** After so many lost battles in a row there is a way out, and after every one that follows. */
 export const STUCK = 5;
 
 const count = (v: unknown, most: number) => Math.min(most, Math.max(0, Math.floor(Number(v)) || 0));
 const none = (): Record_ => ({ stars: {}, losses: 0, row: 0, tried: [] });
 const won = (r: Record_ | undefined) => Object.values(r?.stars ?? {}).some((n) => n > 0);
-export function loadProgress(): Progress {
+function read(key: string): Progress {
   const p: Progress = {};
-  try {
-    const raw = JSON.parse(storage.get(KEY) ?? '{}') as Record<string, Partial<Record<keyof Record_, unknown>>> | null;
-    for (const b of BOSSES) {
-      const r = raw?.[b.id];
-      if (!r) continue;
-      const stars: Record_['stars'] = {};
-      // Before the difficulties there was one number of stars: that was today's medium.
-      if (typeof r.stars === 'number') stars.medium = count(r.stars, 3);
-      else for (const d of DIFFICULTIES) stars[d] = count((r.stars as Record<string, unknown> | null)?.[d], 3);
-      const tried = Array.isArray(r.tried) ? (r.tried as unknown[]) : [];
-      p[b.id] = {
-        stars, losses: count(r.losses, 1e6), row: count(r.row, 1e6), tried: DIFFICULTIES.filter((d) => stars[d] || tried.includes(d)),
-        ...(r.passed === true ? { passed: true } : {}),
-      };
-      // A save from before counts no losses in a row.
-      const then = r.row !== undefined ? r.before : !OLD_WAY.includes(b.id) ? null : won(p[b.id]) ? 'beaten' : p[b.id]!.losses >= OLD_LOSSES ? 'lost' : null;
-      if (then === 'beaten' || then === 'lost') p[b.id]!.before = then;
-    }
-  } catch { /* unreadable: start afresh */ }
+  const raw = asWritten(key);
+  for (const b of BOSSES) {
+    if (!raw[b.id]) continue;
+    const r = bag(raw[b.id]);
+    const stars: Record_['stars'] = {};
+    // In the old story, before the difficulties, there was one number of stars: that was today's medium.
+    if (typeof r['stars'] === 'number') stars.medium = count(r['stars'], 3);
+    else for (const d of DIFFICULTIES) stars[d] = count(bag(r['stars'])[d], 3);
+    const tried = Array.isArray(r['tried']) ? (r['tried'] as unknown[]) : [];
+    p[b.id] = {
+      stars, losses: count(r['losses'], 1e6), row: count(r['row'], 1e6), tried: DIFFICULTIES.filter((d) => stars[d] || tried.includes(d)),
+      ...(r['passed'] === true ? { passed: true } : {}),
+    };
+  }
   return p;
 }
+export const loadProgress = (): Progress => read(KEY);
 /** Changes one of them, on top of what is there now, because another window may have fought in the meantime. */
 function change(id: BossId, how: (was: Record_) => Record_): Progress {
   const p = loadProgress();
@@ -78,12 +73,10 @@ export const isBeaten = (p: Progress, b: Boss) => won(p[b.id]);
 /** Passed by, and not beaten since. */
 export const isPassed = (p: Progress, b: Boss) => !!p[b.id]?.passed && !isBeaten(p, b);
 export const allBeaten = (p: Progress) => WAY.every((b) => isBeaten(p, b));
-/** Somebody is open when the one before is beaten or passed by. Whoever was further once finds everything open up to there, also those who came to the way later. */
+/** Somebody is open when the one before is beaten or passed by. Whoever was further once finds everything open up to there. */
 export function isOpen(p: Progress, b: Boss): boolean {
-  // What was open before the way was a longer one stays open: he, too, for those who had beaten the nine.
-  if (b.secret) return allBeaten(p) || OLD_WAY.every((id) => p[id]?.before === 'beaten') || isBeaten(p, b);
-  const behind = OLD_WAY.map((id, i) => (p[id]?.before ? WAY.findIndex((x) => x.id === OLD_WAY[i + 1]) : 0));
-  const far = Math.max(...behind, ...WAY.map((x, i) => (isBeaten(p, x) || p[x.id]?.passed ? i + 1 : 0)));
+  if (b.secret) return allBeaten(p) || isBeaten(p, b);
+  const far = Math.max(0, ...WAY.map((x, i) => (isBeaten(p, x) || p[x.id]?.passed ? i + 1 : 0)));
   return WAY.findIndex((x) => x.id === b.id) <= far;
 }
 /** Whom the pages know of: the last one only when he has come. */
@@ -110,6 +103,34 @@ export function helpFor(p: Progress, boss: Boss, level: Difficulty): Help | null
   return boss.secret || !on ? null : { on };
 }
 
+// ---- the story begins anew for everybody (D-206) ------------------------------------------------
+// On 31 December 2026 the story had changed so much that it began again. It is kept under new names since, so nothing that an old
+// window or an old file still brings can come back into it. Of the old one there is left what it had opened (card backs and the
+// like), and that there was one. The Road, the statistics and the achievements know nothing of this.
+/** That it has begun anew here, and the bosses that were beaten before that: only there if somebody had played. */
+const ANEW = 'jg-story-anew';
+const OLD = 'jg-story-old';
+const OLD_KEYS = ['jg-bosses', 'jg-tale', 'jg-battle', 'jg-wizard-seen', 'jg-boss-met'] as const;
+/** Before it begins anew, the old progress: once, for the achievements that it proves (achieved.ts). Null: that is behind us. */
+export const oldProgress = (): Progress | null => (storage.get(ANEW) ? null : read(OLD_KEYS[0]));
+/** Once in every browser. */
+export function beginAnew(): void {
+  const was = oldProgress();
+  if (!was) return;
+  if (Object.keys(was).length > 0 || storage.get('jg-battle')) storage.set(OLD, JSON.stringify({ beaten: BOSSES.filter((b) => isBeaten(was, b)).map((b) => b.id) }));
+  storage.set(ANEW, '1');
+  // Only when that is written down: where nothing can be kept, nothing is thrown away either.
+  if (storage.get(ANEW)) for (const k of OLD_KEYS) storage.remove(k);
+}
+/** Somebody played the old story here. */
+export const hadOldStory = (): boolean => !!storage.get(OLD) || Object.keys(oldProgress() ?? {}).length > 0;
+/** Beaten now or in the old story: what a boss has once opened stays open (coverlist.ts). */
+export function everBeaten(): Set<BossId> {
+  const [now, was] = [loadProgress(), oldProgress() ?? {}];
+  const old = asWritten(OLD)['beaten'];
+  return new Set(BOSSES.filter((b) => isBeaten(now, b) || isBeaten(was, b) || (Array.isArray(old) && old.includes(b.id))).map((b) => b.id));
+}
+
 /** For the solo page: how far the story is, who comes next, and three faces for the picture. */
 export function storySoFar(): { beaten: number; total: number; next: Boss | null; faces: Boss[]; secret: boolean } {
   const p = loadProgress();
@@ -125,6 +146,8 @@ const SUIT_OF: Partial<Record<BossId, 'hearts' | 'diamonds' | 'clubs' | 'spades'
   goblin: 'clubs', witch: 'clubs', crusader: 'diamonds', basilisk: 'clubs', hydra: 'spades', sphinx: 'diamonds', dragon: 'hearts', lich: 'spades',
   queen: 'hearts', golem: 'diamonds', kraken: 'spades', giant: 'clubs', siren: 'hearts', demon: 'hearts', king: 'diamonds',
 };
+/** The card it is on for those who play freely. With an id that begins with "boss-" it is painted as itself (cardart.ts); `deck`: the ordinary card. */
+export const deckCard = (boss: Boss): Card => ({ ...bossCard(boss), id: `deck-${boss.id}` });
 export function bossCard(boss: Boss): Card {
   if (typeof boss.card !== 'number') return { id: `boss-${boss.id}`, kind: boss.card };
   return { id: `boss-${boss.id}`, kind: 'number', suit: SUIT_OF[boss.id] ?? 'hearts', rank: boss.card };

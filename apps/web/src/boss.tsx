@@ -1,8 +1,9 @@
 // Story mode (solo): sixteen opponents with a character of their own along one way, opened one after another, and one more who
 // comes when they are all beaten (D-196). Four difficulties, each with its own stars. The rules of a battle live in the engine
-// (boss.ts); here are the screens: meet a boss, fight it at the normal table. The way and its tale: storypage.tsx.
+// (boss.ts); here are the screens: meet a boss, fight it at the normal table. The way: storypage.tsx. The book that tells the
+// tale on it: book.tsx (D-205); when it is opened is decided here.
 import type { OpenRules } from './howto.tsx';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   BOSSES,
@@ -22,7 +23,6 @@ import type { Battle, Blows, Boss, BossId, BossLines, Difficulty, GameState, Pla
 import { MAX_NAME_LENGTH } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { faceURL } from './art/cardart.ts';
-import { LivingCard } from './art/LivingCard.tsx';
 import { useTitle } from './art/cover.ts';
 import { PACKS, chosenLook, inCostume, say as inLook } from './art/theme.ts';
 import { BossEntrance, Versus } from './bossentrance.tsx';
@@ -47,9 +47,12 @@ import type { Coach } from './table.tsx';
 import { SoloEmotes } from './soloemotes.tsx';
 import { storage } from './platform.ts';
 import { useKeys } from './keys.ts';
-import { WAY, STUCK, bossCard, helpFor, isBeaten, isOpen, loadProgress, nextStop, passBy, record } from './story.ts';
-import { due, taleNow, toTell, told, wasTold } from './tales.ts';
+import { LAST_KEY, WAY, STUCK, bossCard, deckCard, hadOldStory, helpFor, isBeaten, isOpen, listed, loadProgress, nextStop, passBy, record } from './story.ts';
+import { arrival, atShelf, due, soFar, taleNow, toTell, told, worldToTell } from './tales.ts';
+import type { Page } from './tales.ts';
 import { StoryPage } from './storypage.tsx';
+import { Book, Shelf } from './book.tsx';
+import { MeetPlace } from './meetplace.tsx';
 import { Stars } from './stars.tsx';
 import { LEVEL_NAME } from './levelname.ts';
 import { big } from './numbers.ts';
@@ -61,7 +64,6 @@ import { Waiting, useSavedGame } from './usesave.tsx';
 
 // ---- what is remembered in this browser (the progress itself: story.ts) -------------------------
 const LEVEL_KEY = 'jg-boss-level';
-const SEEN_KEY = 'jg-wizard-seen';
 /** The bosses that have made their entrance: next time it is a short one. */
 const MET_KEY = 'jg-boss-met';
 const store = storage;
@@ -104,9 +106,9 @@ export function arrive(b: Boss, from: Element | null = null): Arrival {
   if (!met.includes(b.id)) store.set(MET_KEY, [...met, b.id].join(' ').trim());
   return { boss: b, from, short: met.includes(b.id), line: pick(inCostume(b).lines.greet) };
 }
-/** The Sorcerer comes out of the cards of all the others. From then on he doesn't come by himself any more. */
+/** The Sorcerer comes out of the cards of all the others: those of the deck, on which whoever lost to him ended up. */
 export function SecretEntrance({ onDone }: { onDone: () => void }) {
-  return <Summon mode="appear" cards={WAY.map(bossCard)} name={inCostume(WIZARD).name} {...sheOf(WIZARD)} quote={inCostume(WIZARD).lines.greet[0]!} onDone={() => { store.set(SEEN_KEY, '1'); onDone(); }} />;
+  return <Summon mode="appear" cards={WAY.map(deckCard)} name={inCostume(WIZARD).name} {...sheOf(WIZARD)} quote={inCostume(WIZARD).lines.greet[0]!} onDone={onDone} />;
 }
 export const yourName = () => loadName().trim().slice(0, MAX_NAME_LENGTH) || 'You';
 
@@ -128,6 +130,11 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
   const [level, setLevel] = useState(() => table?.from.level ?? loadLevel());
   const [chosen, setChosen] = useState<BossId | null>(() => table?.from.boss ?? null);
   const [summon, setSummon] = useState(false);
+  /** The book is open (D-205): what it tells, and what comes when it is shut. */
+  const [book, setBook] = useState<{ pages: readonly Page[]; last: string; then: () => void } | null>(null);
+  /** The two books on their shelf: before anything has been told, and whenever somebody wants the other one. */
+  const [shelf, setShelf] = useState<'first' | 'again' | null>(() => (!table && atShelf() ? 'first' : null));
+  const [reading, setReading] = useState(false);
   /** A boss was chosen: its entrance lies over the page, which becomes the boss's own as soon as it is covered. */
   const [entering, setEntering] = useState<Arrival | null>(null);
   /** Fight was pressed: you against the boss, once per boss and visit; the table is laid out below. */
@@ -136,12 +143,18 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
   const boss = chosen && inCostume(bossById(chosen));
   useEffect(() => { window.scrollTo(0, 0); }, [chosen, table?.id]);
 
-  const meet = (b: Boss | null, from: Element | null = null) => {
+  const enter = (b: Boss | null, from: Element | null = null) => {
     if (!b || b.secret || reducedMotion()) { setEntering(null); setChosen(b?.id ?? null); leave(); return; }
     setEntering(arrive(b, from));
   };
+  /** To its page. The first time the book tells first what you find there. */
+  const meet = (b: Boss | null, from: Element | null = null) => {
+    const pages = b ? arrival(b.id) : [];
+    if (!b || !pages.length) return enter(b, from);
+    setBook({ pages, last: `Meet ${inCostume(b).name.replace(/^The /, 'the ')}`, then: () => { told(b.id); enter(b); } });
+  };
   // Back, one page at a time (a battle has its Menu).
-  useKeys({ Escape: () => (boss && table ? false : boss ? meet(null) : onBack()) });
+  useKeys({ Escape: () => (boss && table ? false : boss ? enter(null) : onBack()) });
   const begin = (id = chosen, at = level) => id && start({ boss: id as StoryBossId, level: at, name: yourName(), dealer: Math.floor(Math.random() * battlePlayers(bossById(id), '').length), seed: randomSeed() });
   const fight = () => makeRoom(() => {
     if (!chosen || reducedMotion() || fought.has(chosen)) return begin();
@@ -161,16 +174,36 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
       onCover={() => begin(versus)} onDone={() => setVersus(null)} />
   ) : null;
   /** All the others are beaten: he comes by himself, once, as soon as the tale is told so far. After that he waits at the end of the way. */
-  const secretWaits = isOpen(progress, WIZARD) && !store.get(SEEN_KEY);
-  const callWizard = () => { meet(null); setSummon(true); };
-  useEffect(() => { if (!chosen && secretWaits && (toTell()?.what ?? 'begin') === 'begin') callWizard(); }, [chosen]); // eslint-disable-line react-hooks/exhaustive-deps
+  const secretWaits = isOpen(progress, WIZARD) && !store.get(LAST_KEY);
+  const callWizard = () => { enter(null); setSummon(true); };
+  /** On the way: the book opens by itself as long as there is something new in it, then he comes who waits. */
+  const tell = () => {
+    const now = toTell();
+    if (!now) return void (secretWaits && callWizard());
+    const more = isOpen(loadProgress(), WIZARD) && !store.get(LAST_KEY);
+    setBook({ pages: now.pages, last: now.what === 'begin' ? 'Set out' : more ? 'Who is there?' : 'Go on', then: () => { for (const p of now.pages) told(p.what); tell(); } });
+  };
+  useLayoutEffect(() => { if (!chosen && !table && !summon && !shelf && !book) tell(); }, [chosen, !table, summon, shelf]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tales = shelf ? (
+    <Shelf again={shelf === 'again'} anew={shelf === 'first' && hadOldStory()} onBack={shelf === 'again' ? () => setShelf(null) : onBack}
+      onOpen={() => {
+        const world = worldToTell();
+        // The first time the letter follows at once; later the other book only tells of its world.
+        if (!atShelf() && world.length) setBook({ pages: world, last: 'Go on', then: () => { for (const p of world) told(p.what); } });
+        setShelf(null);
+      }} />
+  ) : reading ? (
+    (() => { const chapters = soFar(progress, listed(progress)); return <Book pages={chapters.flatMap((c) => c.pages)} chapters={chapters} last="Contents" onDone={() => setReading(false)} />; })()
+  ) : book ? (
+    <Book key={book.pages[0]!.id} pages={book.pages} last={book.last} onTold={told} onDone={() => { setBook(null); book.then(); }} />
+  ) : null;
 
-  if (summon) return <SecretEntrance onDone={() => { setSummon(false); meet(WIZARD); }} />;
+  if (summon) return <SecretEntrance onDone={() => { store.set(LAST_KEY, '1'); setSummon(false); meet(WIZARD); }} />;
   if (boss && table) {
     const from = table.from;
     const stop = nextStop(progress, bossById(from.boss));
     // The first win: what comes of it is told on the way, and there it goes on.
-    const next = toTell()?.what === from.boss ? { label: 'Go on', go: () => meet(null), way: true }
+    const next = toTell()?.what === from.boss ? { label: 'Go on', go: () => enter(null), way: true }
       : stop?.secret ? { label: secretWaits ? 'Who is there?' : 'Next boss', go: () => (secretWaits ? callWizard() : meet(stop)) }
       : stop && stop.id !== from.boss ? { label: 'Next boss', go: () => meet(stop) } : null;
     const way = helpFor(progress, bossById(from.boss), from.level);
@@ -180,14 +213,15 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
       go: () => makeRoom(() => { store.set(LEVEL_KEY, way.easier); setLevel(way.easier); begin(from.boss, way.easier); }),
     } : {
       text: `${lost} You can leave ${boss.name} for later and come back.`, label: 'Go on to the next boss',
-      go: () => { due('by'); setProgress(passBy(from.boss)); meet(null); },
+      go: () => { due('by'); setProgress(passBy(from.boss)); enter(null); },
     };
     return (
       <>
       {over}
+      {tales}
       {question}
       <StoryBattle key={table.id} table={table} over={decided} error={error} menu={menu} next={next} help={help} onAction={act} onNextRound={nextRound}
-        onAgain={() => makeRoom(() => begin(table.from.boss, table.from.level))} onList={() => meet(null)} onExit={onExit} onRules={onRules} />
+        onAgain={() => makeRoom(() => begin(table.from.boss, table.from.level))} onList={() => enter(null)} onExit={onExit} onRules={onRules} />
       </>
     );
   }
@@ -195,9 +229,10 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
     return (
       <>
       {over}
+      {tales}
       {question}
-      <Meet key={boss.id} arriving={entering ? (entering.short ? 'short' : 'long') : null} {...(entering ? { said: entering.line } : {})} boss={bossAt(boss, level)} level={level} onLevel={setLevel} place={taleNow().stops[boss.id].place} {...(isBeaten(progress, boss) ? {} : { tale: taleNow().stops[boss.id].arrive })} stars={progress[boss.id]?.stars[level] ?? 0}
-        onFight={fight} onBack={() => meet(null)} {...(offer?.from.boss === boss.id ? { waits: { label: `Go on: round ${offer.state.game.round}`, go: goBack } } : {})} {...(boss.secret ? { onSummon: () => setSummon(true) } : {})} />
+      <Meet key={boss.id} arriving={entering ? (entering.short ? 'short' : 'long') : null} {...(entering ? { said: entering.line } : {})} boss={bossAt(boss, level)} level={level} onLevel={setLevel} place={taleNow().stops[boss.id].place} stars={progress[boss.id]?.stars[level] ?? 0}
+        onFight={fight} onBack={() => enter(null)} {...(offer?.from.boss === boss.id ? { waits: { label: `Go on: round ${offer.state.game.round}`, go: goBack } } : {})} {...(boss.secret ? { onSummon: () => setSummon(true) } : {})} />
       </>
     );
   }
@@ -205,9 +240,10 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
   return (
     <>
     {over}
+    {tales}
     <StoryPage progress={progress} level={level} levelName={LEVELS[level].name} picker={<LevelPicker level={level} onChange={setLevel} />}
       waits={offer && <Waiting title="Your battle is waiting:" label="Go on fighting" onGo={goBack}>{foeOf(offer)}, {standOf(offer)}</Waiting>}
-      onMeet={meet} onCall={secretWaits ? callWizard : null} onBack={onBack} />
+      onMeet={(b, from) => (b.secret && secretWaits ? callWizard() : meet(b, from))} onRead={() => setReading(true)} onShelf={() => setShelf('again')} onBack={onBack} />
     </>
   );
 }
@@ -235,13 +271,13 @@ function battleTips(boss: Boss, level: Difficulty): RuleTip[] {
 }
 
 /** Before the battle: who it is, how it plays, what its own rules do. */
-export function Meet({ boss, arriving, said, place, tale, level = 'medium', onLevel, stars = 0, run, waits, onFight, onBack, onSummon }: {
-  /** Its entrance is still on: the card isn't on the page yet. After the long one it has already shown what it can do. */
+export function Meet({ boss, arriving, said, place, level = 'medium', onLevel, stars = 0, run, waits, onFight, onBack, onSummon }: {
+  /** Its entrance is still on: it isn't at its place yet. After the long one it has already shown what it can do. */
   arriving: 'long' | 'short' | null;
   /** The greeting it came with. */
   said?: string;
-  /** Where it sits (D-196), and what you find when you get there: told once. */
-  place?: string; tale?: string;
+  /** Where it sits (D-196). */
+  place?: string;
   boss: Boss; level?: Difficulty; onLevel?: (d: Difficulty) => void; stars?: number; onFight: () => void; onBack: () => void;
   /** On the Road (D-157): how the run stands, instead of the choice of a difficulty, the words about life, and what the way back is called. */
   run?: { head: ReactNode; life: ReactNode; back: string; more: ReactNode };
@@ -251,8 +287,6 @@ export function Meet({ boss, arriving, said, place, tale, level = 'medium', onLe
   onSummon?: () => void;
 }) {
   const [line] = useState(() => said ?? pick(boss.lines.greet));
-  const [news] = useState(() => (tale && !wasTold(boss.id) ? tale : null));
-  useEffect(() => { if (news) told(boss.id); }, [news, boss.id]);
   const [cue, setCue] = useState(arriving ? -1 : 0);
   const was = useRef(arriving);
   useEffect(() => {
@@ -266,13 +300,12 @@ export function Meet({ boss, arriving, said, place, tale, level = 'medium', onLe
   return (
     <div className={`setup setup-wide boss-meet ${boss.secret ? 'secret' : ''} ${arriving ? 'arriving' : ''}`}>
       <button className="boss-card cardbtn" onClick={onSummon ?? (() => setCue((n) => n + 1))} aria-label={`${boss.name}: show again`}>
-        <span className="cardwrap"><LivingCard card={bossCard(boss)} delay={250} cue={cue} fx /></span>
+        <MeetPlace id={boss.id} card={bossCard(boss)} delay={250} cue={cue} />
       </button>
       <div className="boss-about">
         {run?.head}
         {place && <p className="meet-place">{place}</p>}
         <h1>{boss.name} <span className="boss-title">{boss.title}</span></h1>
-        {news && <p className="meet-tale"><Spoken key={arriving ? 'soon' : 'now'} wait={arriving ? 1e9 : 200} text={news} /></p>}
         <p className="boss-quote">{line}</p>
         <p><b>How {boss.heads.length && !boss.mate ? 'it plays' : `${boss.name} plays`}</b>{boss.strategy}</p>
         {boss.twists.map((t) => <p key={t.title}><b>Boss rule: {inLook(t.title)}</b>{inLook(t.text)}</p>)}

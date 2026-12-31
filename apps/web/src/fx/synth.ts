@@ -1,7 +1,7 @@
 // Two small chiptune jingles for the score, made with Web Audio. The cards' own sounds are in cardsounds.ts.
 import { audio, getSoundSettings } from './audio.ts';
 
-type A = { ctx: BaseAudioContext; out: AudioNode };
+export type A = { ctx: BaseAudioContext; out: AudioNode };
 
 type ToneOpts = {
   type?: OscillatorType;
@@ -15,7 +15,7 @@ type ToneOpts = {
   curve?: 'exp' | 'lin';
 };
 
-function tone(a: A, o: ToneOpts) {
+export function tone(a: A, o: ToneOpts) {
   const t = a.ctx.currentTime + (o.at ?? 0);
   const osc = a.ctx.createOscillator();
   osc.type = o.type ?? 'square';
@@ -47,7 +47,7 @@ function tone(a: A, o: ToneOpts) {
 const semi = (f: number, n: number) => f * Math.pow(2, n / 12);
 
 /** Noise through a narrow filter, struck and fading. */
-function snap(a: A, at: number, freq: number, dur: number, vol: number, q = 1.4) {
+export function snap(a: A, at: number, freq: number, dur: number, vol: number, q = 1.4) {
   const t = a.ctx.currentTime + at;
   const buf = a.ctx.createBuffer(1, Math.ceil(a.ctx.sampleRate * dur), a.ctx.sampleRate);
   const d = buf.getChannelData(0);
@@ -65,7 +65,7 @@ function snap(a: A, at: number, freq: number, dur: number, vol: number, q = 1.4)
 }
 
 /** Air that is pushed aside: noise whose colour moves from `f0` to `f1`, swelling to `top` (0 to 1) of its length. */
-function air(a: A, at: number, f0: number, f1: number, dur: number, vol: number, top = 0.8, q = 1.1) {
+export function air(a: A, at: number, f0: number, f1: number, dur: number, vol: number, top = 0.8, q = 1.1) {
   const t = a.ctx.currentTime + at;
   const buf = a.ctx.createBuffer(1, Math.ceil(a.ctx.sampleRate * dur), a.ctx.sampleRate);
   const d = buf.getChannelData(0);

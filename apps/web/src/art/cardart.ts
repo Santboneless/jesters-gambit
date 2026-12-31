@@ -6,7 +6,6 @@ import { mix, suitColours } from './Pixel.tsx';
 import { FIG, SCENE } from './cards.ts';
 import { FACE_ELSE, FACES, PORTRAIT } from './portraits.ts';
 import type { Part } from './cards.ts';
-import { FIGURES } from './figures.ts';
 import { PACKS, activeLook } from './theme.ts';
 import type { LookId, Pack } from './theme.ts';
 
@@ -52,7 +51,7 @@ function art(key: string, card?: Card): { pack: Pack; card: Pack['cards'][string
   const pack = PACKS[look]!;
   const own = pack.cards[id]!;
   const boss = card && bossOn(card);
-  const figures = look === 'medieval' ? FIGURES : pack.figures;
+  const { figures } = pack;
   const parts = boss && figures?.of[boss];
   return parts ? { pack, card: { ...own, parts }, paints: figures! } : { pack, card: own, paints: pack };
 }
@@ -61,7 +60,7 @@ export const artName = (card: Card, look?: LookId): string => art(artKey(card, l
 const suitKey = (card: Card) => (card.kind === 'number' ? card.suit : '-');
 export const hasArt = (card: Card) => !!art(artKey(card)).card;
 
-function decode(code: string, size: number, codes: string): Uint8Array {
+export function decode(code: string, size: number, codes: string): Uint8Array {
   const out = new Uint8Array(size);
   let at = 0;
   let run = 0;

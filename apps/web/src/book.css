@@ -1,0 +1,74 @@
+/* The story book and its shelf (book.tsx, D-205). Both are painted; here is only what is written on them. */
+.book, .shelf { position: fixed; inset: 0; z-index: 54; overflow: hidden; background: #0d0a12; color: var(--ink); user-select: none; -webkit-user-select: none; }
+.book { cursor: pointer; animation: book-in 0.16s steps(4); }
+.book > canvas, .shelf > canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
+.book.gone { animation: book-out 0.16s steps(4) 0.42s forwards; pointer-events: none; }
+@keyframes book-in { from { opacity: 0; } }
+@keyframes book-out { to { opacity: 0; } }
+
+.book-words { position: absolute; display: flex; flex-direction: column; min-height: 0; color: #2c1a1c; }
+/* While a page turns its words are there, but not to be seen: a screen reader has them, and the button keeps the focus. */
+.book.moving .book-words { opacity: 0; pointer-events: none; }
+.book-room { flex: 1 1 0; min-height: 0; line-height: 1.32; }
+.book-room h2 { margin: 0 0 0.25em; font-size: 1.32em; line-height: 1.1; color: var(--crimson-dark); }
+.book-room .tale { margin: 0; }
+.book-foot { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.book-foot > .ghost { margin-right: auto; padding-inline: 6px; color: #2c1a1c; }
+.book-foot > .primary { min-width: 112px; }
+.book-count { font-size: 16px; color: #6a4a34; white-space: nowrap; }
+.book-skip {
+  position: absolute; right: max(10px, env(safe-area-inset-right)); top: max(8px, env(safe-area-inset-top)); min-height: 36px; padding: 2px 14px; font-size: 17px;
+  color: #f3e6c8; background: rgba(20, 12, 20, 0.78); border-color: #6a5540; box-shadow: none;
+}
+.book-skip:hover:not(:disabled) { background: #33202a; }
+
+/* What has been told so far. */
+.book-title { flex: none; margin: 0 0 8px; font-size: 26px; line-height: 1.1; color: var(--crimson-dark); }
+.book-list { flex: 1 1 0; min-height: 0; margin: 0 -4px; padding: 4px; list-style: none; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 10px; align-content: start; }
+.at-list { cursor: default; }
+button.book-part { width: 100%; min-height: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; padding: 3px; text-align: left; color: #2c1a1c; background: none; border-color: transparent; box-shadow: none; }
+button.book-part:hover:not(:disabled) { background: rgba(94, 48, 20, 0.14); }
+.book-part b, .book-part small { display: block; line-height: 1.15; }
+.book-part b { font-size: 18px; }
+.book-part small { font-size: 16px; color: #6a4a34; font-weight: 400; }
+
+/* A small picture: --w x --h of its pixels around --fx, --fy, each --px wide. */
+.place-pic { --px: 1px; position: relative; display: block; overflow: hidden; width: calc(var(--w) * var(--px)); height: calc(var(--h) * var(--px)); background: #241b2c; }
+.place-pic > img { position: absolute; max-width: none; image-rendering: pixelated; width: calc(136 * var(--px)); height: calc(96 * var(--px)); left: calc(50% - var(--fx) * var(--px)); top: calc(50% - var(--fy) * var(--px)); }
+.book-part .place-pic { outline: 2px solid #1d1622; }
+
+/* ---- the shelf ---- */
+.shelf { color: #f3e6c8; animation: book-in 0.2s steps(5); }
+.shelf-head { position: absolute; left: 0; right: 0; top: 0; padding: 14px max(20px, env(safe-area-inset-left)) 0; display: grid; gap: 6px; }
+.shelf-head h1 { font-size: 34px; color: #ffe9a8; }
+.shelf-head p { margin: 0; max-width: 74ch; font-size: 19px; line-height: 1.3; }
+.shelf-head .shelf-anew { color: #ffe27a; }
+.shelf-head .error { color: #ffb09c; }
+.shelf-books { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: clamp(12px, 9vw, 150px); }
+button.shelf-book { padding: 0; border: none; background: none; box-shadow: none; color: inherit; display: grid; justify-items: center; width: min(300px, 46vw); }
+button.shelf-book:hover:not(:disabled) { background: none; }
+button.shelf-book:active:not(:disabled) { transform: none; }
+.shelf-cover { display: block; line-height: 0; transition: transform 0.18s steps(4); }
+.shelf-cover canvas { image-rendering: pixelated; }
+.shelf-book:is(:hover, :focus-visible) .shelf-cover { transform: translateY(-14px); }
+.shelf-book:focus-visible { outline: none; }
+.shelf-book:focus-visible .shelf-cover { outline: 4px solid #ffe27a; outline-offset: 4px; }
+.shelf-label { height: var(--label); padding-top: 22px; display: grid; align-content: start; gap: 2px; text-align: center; }
+.shelf-label b { font-size: 24px; line-height: 1.05; color: #ffe9a8; }
+.shelf-label small { font-size: 17px; line-height: 1.2; font-weight: 400; }
+.shelf-book.taken .shelf-cover { transform: translateY(-46px) scale(1.16); transition-duration: 0.36s; transition-timing-function: steps(8); }
+.shelf.taking .shelf-book:not(.taken), .shelf.taking .shelf-label, .shelf.taking .shelf-head { opacity: 0.25; transition: opacity 0.2s steps(4); }
+
+@media (max-width: 640px) {
+  .shelf-head { padding: 10px 14px 0; } .shelf-head h1 { font-size: 26px; } .shelf-head p { font-size: 17px; }
+  .shelf-label b { font-size: 19px; } .shelf-label small { font-size: 15.5px; }
+  .book-foot > .primary { min-width: 96px; }
+}
+@media (min-aspect-ratio: 13/10) and (max-height: 520px) {
+  .shelf-head { gap: 2px; padding-top: 8px; } .shelf-head h1 { font-size: 24px; } .shelf-head p { font-size: 16px; line-height: 1.2; max-width: none; }
+  .shelf-label { padding-top: 15px; gap: 0; } .shelf-label b { font-size: 19px; } .shelf-label small { font-size: 15px; line-height: 1.1; }
+  .book-foot button { min-height: 38px; padding-block: 3px; font-size: 18px; }
+  .book-title { font-size: 21px; margin-bottom: 4px; }
+}
+@media (max-width: 359px) { .shelf-head p { font-size: 15.5px; } .shelf-label small { font-size: 14.5px; } }
+:root.calm { .book, .shelf, .shelf-cover { animation: none; transition: none; } }

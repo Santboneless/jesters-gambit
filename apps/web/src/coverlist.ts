@@ -1,9 +1,6 @@
 // The card backs, tablecloths and the other things to put on that there are, and what earns them (D-133, D-200). Without the drawings (covers.ts), so that the end of
 // a game can say what is new without loading them.
-import { BOSSES } from '@wizard/game-engine';
 import type { AchievementId, BossId } from '@wizard/game-engine';
-import { isBeaten } from './story.ts';
-import type { Progress } from './story.ts';
 
 /** `coin`: the metal it is made of. `frame`: around your own plate. `title`: below your name in a fight. Only you see them. */
 export const KINDS = ['back', 'cloth', 'coin', 'frame', 'title'] as const;
@@ -56,4 +53,3 @@ export const coversFor = (achievements: ReadonlySet<string>, bosses: ReadonlySet
   COVERS.filter((c: Earnable) => ('boss' in c.by ? bosses.has(c.by.boss) : achievements.has(c.by.achievement)) || (!!c.was && achievements.has(c.was)));
 /** "card back", as the end of a game calls it. */
 export const KIND_NAME: Record<Kind, string> = { back: 'card back', cloth: 'tablecloth', coin: 'coin', frame: 'plate', title: 'title' };
-export const beatenBosses = (story: Progress): Set<BossId> => new Set(BOSSES.filter((b) => isBeaten(story, b)).map((b) => b.id));

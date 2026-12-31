@@ -1,0 +1,6 @@
+/* The head of a page (pagehead.tsx, D-207). */
+.page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.page-head > h1 { margin: 0; }
+.page-head > .back { flex: none; }
+.page-head > .head-more { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-left: auto; }
+.page-head > .head-more:empty { display: none; }

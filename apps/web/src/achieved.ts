@@ -7,7 +7,7 @@ import { dailyStreak, load as loadDays } from './dailysaves.ts';
 import { asWritten, withRest } from './newer.ts';
 import { storage } from './platform.ts';
 import { loadStats } from './stats.ts';
-import { loadProgress } from './story.ts';
+import { beginAnew, loadProgress, oldProgress } from './story.ts';
 
 const KEY = 'jg-achievements';
 
@@ -38,8 +38,15 @@ export function found(id: FoundId): boolean {
 const looking = new Set<() => void>();
 /** The page of the achievements shows it at once. */
 export const onFound = (f: () => void): (() => void) => { looking.add(f); return () => looking.delete(f); };
-/** With what older saves prove. */
-export const loadAchieved = (p: Past = past()): Achieved => update((a) => catchUp(a, p));
+/** With what older saves prove, and once with the old story, before that begins anew (D-206). */
+export function loadAchieved(p: Past = past()): Achieved {
+  const was = oldProgress();
+  if (was) {
+    update((a) => catchUp(a, { ...p, story: was }));
+    beginAnew();
+  }
+  return update((a) => catchUp(a, p));
+}
 
 /** Those you have been told of, with the results of a game or on their page. A game that you left tells you nothing (#36). */
 const TOLD = 'jg-told';
