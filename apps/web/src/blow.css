@@ -7,14 +7,26 @@
 @keyframes blow-in { from { opacity: 0; } }
 .blow-word { font-size: calc(22px * var(--t, 1)); font-weight: 700; color: #fff2cf; text-shadow: 0 2px 0 var(--ink), 0 0 6px var(--ink); white-space: nowrap; animation: blow-word 0.14s ease-out; }
 @keyframes blow-word { from { transform: translateY(6px); } }
-.blow-stage .sum { font-size: calc(92px * var(--t, 1)); line-height: 1; font-variant-numeric: tabular-nums; color: #fff2cf; -webkit-text-stroke: 8px var(--ink); paint-order: stroke fill; }
-/* The more it was multiplied, the hotter it is. */
-.blow-stage .heat1 { color: #ffd95e; } .blow-stage .heat2 { color: #ffb13b; } .blow-stage .heat3 { color: #ff7d2e; } .blow-stage .heat4 { color: #ff4a2e; filter: drop-shadow(0 0 12px #f08a24); }
+.blow-stage .sum { font-size: calc(92px * var(--t, 1)); line-height: 1; font-variant-numeric: tabular-nums; -webkit-text-stroke: 8px var(--ink); paint-order: stroke fill; }
+/* The more it is, the hotter (force.ts, D-209). */
+.hot1 { --hot: #ffeaa6; } .hot2 { --hot: #ffd43f; } .hot3 { --hot: #ff9d2e; } .hot4 { --hot: #ff5a30; }
+/* From a million on a look of its own, painted over the number: molten metal, a night full of stars, dawn. All of it drifts slowly, and nothing flashes (D-102). */
+.hotmillion { --hot: #ff9a2e; --in: linear-gradient(#fffbe0 12%, #ffe05a 34%, #ff8a2a 56%, #e23a1c 82%); --glow: #ff7a1e; }
+.hotbillion { --hot: #9db8ff; --glow: #6f7dff; --in: radial-gradient(circle, #fff 1.6px, transparent 2px) 3px 7px / 23px 29px, radial-gradient(circle, #fff 1.1px, transparent 1.6px) 14px 19px / 17px 23px, linear-gradient(#e8f6ff 10%, #9cc4ff 36%, #7f7bff 62%, #b14fe0 90%); }
+.hottrillion { --hot: #ffe2a8; --glow: #ffc6e6; --in: radial-gradient(circle, #fff 1.6px, transparent 2px) 3px 7px / 23px 29px, linear-gradient(100deg, #fff6c8, #ffd05a 22%, #ff9ab8 44%, #b79bff 62%, #8fe6ff 80%, #fff6c8) 0 0 / 260% 100%; }
+.blow-stage .sum { color: var(--hot, #fff2cf); scale: var(--grow, 1); position: relative; }
+.blow-flies.number { color: var(--hot, #fff2cf); }
+:is(.blow-stage .sum, .blow-flies.number):is(.hotmillion, .hotbillion, .hottrillion)::after {
+  content: attr(data-n); position: absolute; inset: 0; background: var(--in); background-clip: text; -webkit-background-clip: text; color: transparent; -webkit-text-stroke: 0; animation: blow-drift 3.2s ease-in-out infinite alternate;
+}
+:is(.blow-stage .sum, .blow-flies.number):is(.hotmillion, .hotbillion, .hottrillion) { filter: drop-shadow(0 0 5px var(--glow)) drop-shadow(0 0 16px var(--glow)); }
+@keyframes blow-drift { to { background-position: 9px 2px, 7px 26px, 60% 0; } }
+.blow-dark { position: absolute; inset: -100vh; z-index: -1; background: #07040c; opacity: 0; pointer-events: none; }
 .blow-stage .thrown { opacity: 0; }
 /* Only patterns for what flies. */
 .blow-parts { position: absolute; visibility: hidden; }
 .blow-flies { box-sizing: border-box; list-style: none; padding: 0; position: fixed; z-index: calc(var(--z-overlay) + 3); margin: 0; pointer-events: none; white-space: nowrap; }
-.blow-flies.number { line-height: 1; font-weight: 700; color: #ffd95e; -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; }
-.blow-flies.his { color: #ff8b6e; }
+.blow-flies.number { line-height: 1; font-weight: 700; -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; }
+.blow-flies.number.his { color: #ff8b6e; }
 .blow-flies.deeds { margin: 0; } .blow-flies.deeds li { padding: 2px 8px 2px 2px; background: var(--paper-light); border: 2px solid var(--ink); }
 @media (max-height: 520px) { .blow-stage .sum { font-size: 60px; } .blow-word { font-size: 18px; } }

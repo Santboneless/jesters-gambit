@@ -29,10 +29,12 @@ import { BossEntrance, Versus } from './bossentrance.tsx';
 import { reducedMotion, useCountUp, useTimers } from './art/motion.ts';
 import { loadName } from './connection.ts';
 import { play } from './fx/audio.ts';
-import { blowEffect, lifeEffect, shake } from './fx/cardfx.ts';
+import { blowEffect, lifeEffect } from './fx/cardfx.ts';
+import { tremble } from './fx/tremble.ts';
 import { hitSound } from './fx/synth.ts';
 import { BlowStage } from './blow.tsx';
-import { roundBlow } from './roadsum.ts';
+import { forceOf, painOf, shakeOf, sizeOf, stopOf, towards } from './force.ts';
+import { landing, landingOnYou, roundBlow } from './roadsum.ts';
 import { fightHistory, whyHurt } from './fightsum.ts';
 import { FightSheet, LastRound, StoryDeeds, StoryEnd, StoryRound } from './fightresult.tsx';
 import { bidVerdict } from './stakes.tsx';
@@ -389,6 +391,8 @@ export function BattleView({ boss, level, id, game, drawn, error, onAction, onNe
   // The last blow is made on the table before the results come (blow.tsx, D-183). So many have landed, which the life bars wait
   // for, and so many may be read about. The coin and the hourglass only change what came of one: that is not made again.
   const [landed, setLanded] = useState(battle.blows.length);
+  /** Somebody has seen enough: the results are there already, and nothing may move under a finger. */
+  const quick = useRef(false);
   const [told, setTold] = useState(battle.blows.length);
   const last: (Blows & { after?: string }) | undefined = battle.blows.at(-1);
   const pending = told < battle.blows.length;
@@ -432,14 +436,14 @@ export function BattleView({ boss, level, id, game, drawn, error, onAction, onNe
         sheet: battle.blows.length ? <FightSheet boss={boss} rounds={fightHistory(battle, game.history, start)} from={start} max={battle.max.boss} /> : null,
       }}
       menu={{ ...menu, onRules: () => onRules('glance'), beside: { label: 'Emotes', button: <SoloEmotes players={view.players} you={YOU_ID} /> } }}
-      banner={(settled, decided) => <BattleBar boss={boss} yourName={game.players.find((p) => p.id === YOU_ID)!.name} battle={battle} waits={makes && landed < battle.blows.length} from={start} history={settled ? game.history : game.history.slice(0, -1)} coin={decided ? coin : null} tips={tips} onRise={() => setRise(true)} onPin={menu.onOpenChange} />}
+      banner={(settled, decided) => <BattleBar boss={boss} yourName={game.players.find((p) => p.id === YOU_ID)!.name} battle={battle} waits={makes && landed < battle.blows.length} quick={quick} from={start} history={settled ? game.history : game.history.slice(0, -1)} coin={decided ? coin : null} tips={tips} onRise={() => setRise(true)} onPin={menu.onOpenChange} />}
       house={house}
       first={tips}
       drawText="A draw! The coin decides"
       drawFace={faceURL(bossCard(boss))}
       {...(road?.stage ? { stage: road.stage } : {})}
       {...(makes ? { blow: (
-        <BlowStage key={battle.blows.length} blow={road?.blow ?? roundBlow(boss, battle, lastResult)} onLand={() => setLanded(battle.blows.length)} onDone={() => { const n = battle.blows.length; if (last.rose) later(() => setTold(n), RISE_MS); else setTold(n); }}>{road ? road.did : <StoryDeeds boss={boss} battle={battle} result={lastResult} />}</BlowStage>
+        <BlowStage key={battle.blows.length} blow={road?.blow ?? roundBlow(boss, battle, lastResult)} onLand={(enough) => { quick.current = enough; setLanded(battle.blows.length); }} onDone={() => { const n = battle.blows.length; if (last.rose) later(() => setTold(n), RISE_MS); else setTold(n); }}>{road ? road.did : <StoryDeeds boss={boss} battle={battle} result={lastResult} />}</BlowStage>
       ) } : {})}
       {...(over ? { verdict: { won, title: won ? 'Victory!' : 'Defeated', sub: won ? `${boss.name} is beaten${by}` : `${boss.name} wins this time${by}`, note: <div className="battle-end">{won && !road && <Stars n={battleStars(battle)} />}{!road && <StoryEnd boss={boss} battle={battle} history={game.history} />}{note}</div> } } : {})}
       aloud={[now && `${boss.name} loses ${now.toBoss}, you lose ${now.toYou}.`, ...(lastResult && now?.toYou ? whyHurt(boss, lastResult) : []), `Lives: ${boss.name} ${battle.boss} of ${battle.max.boss}, you ${battle.you} of ${battle.max.you}.`].filter(Boolean).join(' ')}
@@ -487,10 +491,10 @@ function remark(battle: Battle, blows: readonly Blows[], history: readonly Round
 /**
  * Both life bars above the table, the boss's face between them, right above its seat. It speaks from there: at the start
  * and after every round. `history`: the rounds whose result may be seen by now. `waits`: the last blow is still being made.
- * `from`: the life you came with.
+ * `quick`: it was cut short. `from`: the life you came with.
  */
-function BattleBar({ boss, yourName, battle, waits, from, history, coin, tips, onRise, onPin }: {
-  boss: Boss; yourName: string; battle: Battle; waits: boolean; from: number; history: readonly RoundResult[]; coin: string | null; tips: readonly RuleTip[]; onRise: () => void; onPin: (open: boolean) => void;
+function BattleBar({ boss, yourName, battle, waits, quick, from, history, coin, tips, onRise, onPin }: {
+  boss: Boss; yourName: string; battle: Battle; waits: boolean; quick: { current: boolean }; from: number; history: readonly RoundResult[]; coin: string | null; tips: readonly RuleTip[]; onRise: () => void; onPin: (open: boolean) => void;
 }) {
   const blows = battle.blows.filter((b) => b.round <= history.length);
   // How many blows the bars show. It only ever goes up, so no blow is shown twice.
@@ -507,19 +511,25 @@ function BattleBar({ boss, yourName, battle, waits, from, history, coin, tips, o
       const last = blows.at(-1)!;
       const n = blows.length;
       const [his, mine] = [bar.current?.querySelector('.battle-face') ?? null, bar.current?.querySelector('.life.you') ?? null];
-      setShown(n);
-      setBlow({ ...last, n, ...(last.rose ? { fallen: true } : {}) });
-      setSay({ id: n, text: pick(boss.lines[remark(battle, blows, history)]) });
-      if (last.toBoss) takesIt(his, last.toBoss / battle.max.boss, last.boss === 0 || !!last.rose);
-      // Second life: the bar runs empty first, then he rises and it fills again.
-      if (last.rose) {
-        later(onRise, 900);
-        later(() => setBlow((x) => (x?.n === n ? { ...x, fallen: false } : x)), 900 + 1500);
-      }
-      later(() => setBlow((x) => (x?.n === n ? null : x)), last.rose ? 4500 : 1900);
+      const calm = reducedMotion();
+      // It hits, the world stands still for a moment (D-209), and then everything goes at once.
+      const stop = calm || quick.current ? 0 : last.toBoss ? stopOf(sizeOf(last.toBoss)) : 0;
+      if (last.toBoss) takesIt(his, last.toBoss, last.toBoss / battle.max.boss, last.boss === 0 || !!last.rose, stop, quick.current);
+      if (calm) { if (last.toBoss + last.toYou > 0) play('chip', { delay: 120 }); }
       // Both are hit in the same moment (D-183).
-      if (reducedMotion()) { if (last.toBoss + last.toYou > 0) play('chip', { delay: 120 }); }
-      else if (last.toYou) youTakeIt(last.toBoss ? null : his, mine, last.toYou / battle.max.you);
+      else if (last.toYou) youTakeIt(last.toBoss ? null : his, mine, last.toYou / battle.max.you, stop, quick.current);
+      const falls = () => {
+        setShown(n);
+        setBlow({ ...last, n, ...(last.rose ? { fallen: true } : {}) });
+        setSay({ id: n, text: pick(boss.lines[remark(battle, blows, history)]) });
+        // Second life: the bar runs empty first, then he rises and it fills again.
+        if (last.rose) {
+          later(onRise, 900);
+          later(() => setBlow((x) => (x?.n === n ? { ...x, fallen: false } : x)), 900 + 1500);
+        }
+        later(() => setBlow((x) => (x?.n === n ? null : x)), last.rose ? 4500 : 1900);
+      };
+      if (stop) later(falls, stop); else falls();
     }, reducedMotion() ? 80 : 0);
     return () => clearTimeout(t);
   }, [blows.length, shown, waits]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -547,30 +557,40 @@ function BattleBar({ boss, yourName, battle, waits, from, history, coin, tips, o
   );
 }
 
-/** The blow lands on his face: he is thrown back, the harder the more it took of his life, and it hurts for a moment. `last`: it was the last of it. */
-function takesIt(face: Element | null, share: number, last = false): void {
+/**
+ * The blow lands on his face (D-209): it is pressed in for as long as the world stands still (`stop`), then he is thrown back,
+ * his bar with him, and the table shakes; all of it the harder the more it was (force.ts). `share`: of his life; `last`: it was
+ * the last of it; `quick`: the results are there already, and the table stays where it is.
+ */
+function takesIt(face: Element | null, hit: number, share: number, last: boolean, stop: number, quick: boolean): void {
   if (!face || reducedMotion()) return;
-  const power = share > 0.3 ? 3 : share > 0.12 ? 2 : 1;
-  hitSound('blow', 0.55 + 0.15 * power, 1);
-  if (power === 3) hitSound('crush', Math.min(1, 0.6 + share / 2));
-  if (last) hitSound('fall', 0.8);
-  blowEffect(face, power);
-  const [z, tilt] = [4 + 5 * power, 3 + 3.5 * power];
+  const force = forceOf(hit, share);
+  const much = towards(force, 3);
+  for (const x of landing(force, last)) hitSound(x.name, x.volume, x.pitch, x.tier, x.after);
+  blowEffect(face, hit, force, stop, last);
+  const [z, tilt] = [8 + 26 * much, 5 + 15 * much];
+  const long = stop + 400 + 320 * much;
+  const at = (ms: number) => Math.min(1, (stop + ms) / long);
+  const pressed = `translate(${z * 0.4}px, ${-z * 0.7}px) rotate(${tilt * 0.6}deg) scale(${1 - 0.2 * much}, ${1 - 0.28 * much})`;
+  const rest = (k: number) => at(k * (long - stop));
   face.animate([
-    { transform: 'none' }, { transform: `translate(${z * 0.7}px, ${-z}px) rotate(${tilt}deg) scale(${1 - 0.05 * power})`, offset: 0.12 }, { transform: `translate(${-z * 0.45}px, ${z * 0.35}px) rotate(${-tilt * 0.55}deg)`, offset: 0.4 },
-    { transform: `translate(${z * 0.2}px, ${-z * 0.1}px) rotate(${tilt * 0.22}deg)`, offset: 0.68 }, { transform: 'none' },
-  ], { duration: 380 + 90 * power, easing: 'ease-out' });
-  const hot = `sepia(1) saturate(${3 + power}) hue-rotate(-38deg) brightness(0.82)`;
-  face.querySelector('img')?.animate([{ filter: hot }, { filter: hot, offset: 0.35 }, { filter: 'sepia(0) saturate(1) hue-rotate(0deg) brightness(1)' }], { duration: 420 });
-  if (power === 3) shake(face.closest('.table'), true);
+    { transform: 'none' }, ...(stop ? [{ transform: pressed, offset: Math.min(0.1, 24 / long) }, { transform: pressed, offset: at(0) }] : []), { transform: `translate(${z * 0.7}px, ${-z}px) rotate(${tilt}deg) scale(${1 + 0.1 * much})`, offset: rest(0.1) },
+    { transform: `translate(${-z * 0.45}px, ${z * 0.35}px) rotate(${-tilt * 0.55}deg)`, offset: rest(0.38) }, { transform: `translate(${z * 0.22}px, ${-z * 0.12}px) rotate(${tilt * 0.24}deg)`, offset: rest(0.68) }, { transform: 'none' },
+  ], { duration: long, easing: 'ease-out' });
+  const hot = `sepia(1) saturate(${4 + 3 * much}) hue-rotate(-38deg) brightness(0.82)`;
+  face.querySelector('img')?.animate([{ filter: hot }, { filter: hot, offset: (stop + 140) / (stop + 420) }, { filter: 'sepia(0) saturate(1) hue-rotate(0deg) brightness(1)' }], { duration: stop + 420 });
+  shakeBar(face.parentElement?.querySelector('.life.boss') ?? null, -(3 + 13 * much), stop);
+  if (!quick) setTimeout(() => tremble(face.closest('.table'), shakeOf(force)), stop);
 }
-/** His blow lands on you: your bar shakes. `face`: he wasn't hit himself, so he lunges at you. */
-function youTakeIt(face: Element | null, bar: Element | null, share: number): void {
+/** His blow lands on you: your bar shakes, the more the greater the part of your life. `face`: he wasn't hit himself, so he lunges at you, and it is his blow that shakes the table. */
+function youTakeIt(face: Element | null, bar: Element | null, share: number, stop: number, quick: boolean): void {
   face?.animate([{ transform: 'none' }, { transform: 'translate(-20px, 2px) rotate(-9deg) scale(1.08)', offset: 0.3 }, { transform: 'none' }], { duration: 300, easing: 'ease-out' });
-  hitSound('hurt', Math.min(1, 0.6 + share));
-  const far = Math.min(9, 3 + 14 * share);
-  bar?.animate([0, -1, 0.7, -0.45, 0.2, 0].map((k) => ({ transform: `translate(${k * far}px, ${Math.abs(k) * far * 0.3}px)` })), { duration: 300 });
+  const { name, volume, pitch, tier } = landingOnYou(share);
+  hitSound(name, volume, pitch, tier);
+  shakeBar(bar, 4 + 15 * towards(painOf(share), 2), stop);
+  if (face && !quick) tremble(face.closest('.table'), shakeOf(painOf(share)));
 }
+const shakeBar = (bar: Element | null, far: number, delay: number) => bar?.animate([0, -1, 0.7, -0.45, 0.2, 0].map((k) => ({ transform: `translate(${k * far}px, ${Math.abs(k * far) * 0.3}px)` })), { duration: 300 + 8 * Math.abs(far), delay });
 
 /** The bar takes this long to its new length (.life-fill in styles.css), and crumbles on the way (D-102). */
 const LIFE_MS = 700;

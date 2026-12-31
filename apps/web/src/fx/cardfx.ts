@@ -3,6 +3,7 @@
 // hand: puffs share one ink outline and burn through a row of colours. Positions are the drawing's units
 // (0..32 across the card, y down), so an effect starts at a mouth, a hoof or a blade.
 import type { Card } from '@wizard/game-engine';
+import { burstOf, embersOf, tierOf, towards } from '../force.ts';
 import { artKey } from '../art/cardart.ts';
 import { suitColours } from '../art/Pixel.tsx';
 import { reducedMotion } from '../art/motion.ts';
@@ -145,8 +146,11 @@ function add(p: Partial<P> & Pick<P, 'kind' | 'x' | 'y'>) {
   }
 }
 
+/** Between these two moments everything in the air moves this fast: a blow stops the world for a moment (D-209). */
+let slow: { from: number; to: number; rate: number }[] = [];
 function frame(now: number) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  slow = slow.filter((x) => x.to > now);
+  const dt = Math.min(0.05, (now - last) / 1000) * (slow.find((x) => x.from <= now)?.rate ?? 1);
   last = now;
   live = live.filter((p) => (p.life += dt) < p.max);
   for (const p of live) {
@@ -763,31 +767,60 @@ export function lifeEffect(bar: Element, from: number, to: number, who: 'you' | 
 }
 
 const HOT: Ramp = ['#fffbe0', '#ffd95e', '#f08a24', '#b3281c'];
-/** Sparks from the number of a blow that has just been multiplied (D-181); `n`: how often by now. */
-export function embers(at: Element, n: number) {
+/** From a million on it is hotter than fire, from a billion on it comes from the stars. */
+const heatRamp = (tier: number): Ramp => (tier >= 11 ? ['#ffffff', '#ffe9b0', '#ff9fc0', '#9a7bff'] : tier >= 8 ? ['#ffffff', '#bfe4ff', '#7f9dff', '#5b3fd0'] : tier >= 5 ? ['#ffffff', '#fff0a0', '#ff9a2e', '#d2301c'] : HOT);
+/** On a phone there is less room, and less to paint it with. */
+const fewer = (n: number) => Math.round(n * (small() ? 0.6 : 1));
+/** Sparks from the number of a blow that has just been multiplied (D-181); `n`: what it stands at now. */
+export function embers(at: Element, n: number, force: number) {
   if (reducedMotion() || !stage(small() ? 1.5 : 2)) return;
   const r = at.getBoundingClientRect();
   if (!r.width) return;
-  const many = Math.min(46, 10 + 6 * n);
-  for (let i = 0; i < many; i++) {
+  const [ramp, wild] = [heatRamp(tierOf(n)), 60 + 240 * towards(force, 5)];
+  for (let i = 0, many = fewer(embersOf(force)); i < many; i++) {
     const side = i % 2 ? 1 : -1;
-    add({ kind: 'spark', x: (r.left + r.width / 2 + side * rnd(0.1, 0.55) * r.width) / cell, y: rnd(r.top + r.height * 0.2, r.bottom) / cell, vx: (side * rnd(20, 90 + 26 * n)) / cell, vy: rnd(-190 - 24 * n, -40) / cell, g: 520 / cell, max: rnd(0.3, 0.6), size: rnd(6, 11) / cell, w: 2, ramp: HOT, outline: false });
+    add({ kind: 'spark', x: (r.left + r.width / 2 + side * rnd(0.1, 0.55) * r.width) / cell, y: rnd(r.top + r.height * 0.2, r.bottom) / cell, vx: (side * rnd(20, 40 + wild)) / cell, vy: rnd(-150 - wild, -40) / cell, g: 520 / cell, max: rnd(0.3, 0.6), size: rnd(6, 11) / cell, w: 2, ramp, outline: false });
   }
 }
-/** The blow lands on the boss: a ring, and splinters away from where it came from (below). `power`: 1 to 3. */
-export function blowEffect(at: Element, power: number) {
+/** Before a huge one: light runs into the number from all around, for `ms`. */
+export function gather(at: Element, n: number, force: number, ms: number) {
+  if (reducedMotion() || !stage(small() ? 1.5 : 2)) return;
+  const r = at.getBoundingClientRect();
+  const [x, y, ramp] = [(r.left + r.width / 2) / cell, (r.top + r.height / 2) / cell, heatRamp(tierOf(n))];
+  for (let i = 0, many = fewer(12 * force); i < many; i++) {
+    const [a, far, late] = [rnd(0, TAU), rnd(150, 200 + 26 * force) / cell, rnd(0, 0.45) * (ms / 1000)];
+    const max = ms / 1000 - late;
+    add({ kind: 'spark', x: x + Math.cos(a) * far, y: y + Math.sin(a) * far * 0.7, vx: (-Math.cos(a) * far) / max, vy: (-Math.sin(a) * far * 0.7) / max, life: -late, max, size: rnd(16, 34) / cell, w: 2, ramp: [...ramp].reverse(), outline: false });
+  }
+}
+/**
+ * The blow lands on the boss (D-209): rings, cracks, splinters, coins, and stars from a million on, more and further the harder
+ * it is (`burstOf`). For `stop` ms they hang in the air just where they have burst out. `last`: it was the last of his life.
+ */
+export function blowEffect(at: Element, n: number, force: number, stop: number, last = false) {
   if (reducedMotion() || !stage(small() ? 1.5 : 2)) return;
   const r = at.getBoundingClientRect();
   if (!r.width) return;
   const [x, y] = [(r.left + r.width / 2) / cell, (r.top + r.height * 0.6) / cell];
   const z = r.width / cell;
-  add({ kind: 'ring', back: true, x, y, r0: z * 0.3, r1: z * (0.7 + 0.25 * power), w: (z * 0.09 * power) / 1.5, ramp: HOT, max: 0.34, flat: 0.85, outline: true });
-  for (let i = 0; i < 14 + 12 * power; i++) {
-    const a = rnd(0, TAU);
-    const v = rnd(90, 190 + 90 * power) / cell;
-    if (i % 3) add({ kind: 'spark', x, y, vx: Math.cos(a) * v * 1.4, vy: Math.sin(a) * v - 40 / cell, g: 300 / cell, drag: 2.4, max: rnd(0.25, 0.5), size: rnd(9, 16) / cell, w: 2, ramp: HOT, outline: false });
-    else add({ kind: 'sprite', im: sprite('chip', LIFE.boss), x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120 / cell, g: 640 / cell, max: rnd(0.5, 0.95), rot: rnd(0, TAU), vr: rnd(-11, 11), size: rnd(1.6, 3) / cell });
-  }
+  const [b, ramp, near] = [burstOf(force), heatRamp(tierOf(n)), small() ? 0.7 : 1];
+  const now = performance.now();
+  if (stop > 20) slow.push({ from: now + 34, to: now + 34 + stop, rate: 0.04 });
+  if (last && force > 2) slow.push({ from: now + 34 + stop, to: now + 34 + stop + 420, rate: 0.5 });
+  const burst = (late: number, k: number) => {
+    const life = -late;
+    if (force > 2.5) add({ kind: 'glow', back: true, x, y, r0: z, r1: (b.ring * 0.9 * k) / cell, w: 0.2 + 0.14 * towards(force, 6), ramp: [ramp[2]!], life, max: 1.1 });
+    for (let i = 0; i < b.cracks * k; i++) add({ kind: 'crack', back: true, x: x + rnd(-2, 2), y: y + z * 0.2, rot: (i / (b.cracks * k)) * TAU + rnd(-0.2, 0.2), size: (rnd(0.7, 1.2) * (9 + 34 * towards(force, 6)) * near) / cell, w: 1.6 + 2.6 * towards(force, 6), flat: 0.75, ramp, life, max: rnd(0.5, 0.8) + 0.05 * force });
+    for (let i = 0; i < b.rings; i++) add({ kind: 'ring', back: true, x, y, r0: z * 0.3, r1: (b.ring * k * near * (1 - 0.3 * i)) / cell, w: (b.width * (1 - 0.25 * i)) / cell, ramp, life: life - 0.09 * i, max: 0.34 + 0.5 * towards(force, 6), flat: 0.85, outline: true });
+    for (let i = 0; i < fewer(b.sparks * k); i++) { const [a, v] = [rnd(0, TAU), rnd(0.3, 1) * b.speed * 1.4 / cell]; add({ kind: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.8 - 40 / cell, g: 300 / cell, drag: 2.4, life, max: rnd(0.25, 0.5) + 0.04 * force, size: rnd(9, 16 + 2 * force) / cell, w: 2, ramp, outline: false }); }
+    const thrown = (name: string, many: number, size: number, up: number) => { for (let i = 0; i < fewer(many * k); i++) { const [a, v] = [rnd(0, TAU), rnd(0.35, 1) * b.speed / cell]; add({ kind: 'sprite', im: sprite(name, LIFE.boss), x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - up / cell, g: 640 / cell, drag: 0.5, life, max: rnd(0.55, 1) + 0.05 * force, rot: rnd(0, TAU), vr: rnd(-11, 11), size: (rnd(0.8, 1.4) * size) / cell }); } };
+    thrown('chip', b.chips, 2.3, 120);
+    thrown('coin', b.coins, 2.2, 160);
+    thrown('star', b.stars, 2.1, 140);
+  };
+  burst(0, 1);
+  // The last of it: he breaks once more when he falls.
+  if (last) burst(0.42, 0.7);
 }
 
 /** A short shake of an element. */
