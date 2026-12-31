@@ -1870,15 +1870,11 @@ button.boss-tile {
   width: 100%; height: 100%; display: grid; justify-items: center; align-content: start; gap: 6px; padding: var(--sp-3) var(--sp-2);
   background: var(--paper-light); color: var(--ink);
 }
-button.boss-tile .cardwrap { zoom: 0.75; }
-button.boss-tile:disabled { opacity: 1; background: rgba(29, 22, 34, 0.06); box-shadow: none; }
-button.boss-tile:disabled .cardwrap { filter: grayscale(0.7); opacity: 0.55; }
-button.boss-tile.next { background: #f6dc95; box-shadow: 0 0 0 3px var(--gold), var(--shadow-drop); }
+button.boss-tile:disabled { opacity: 1; }
 .boss-tile-name { font-size: 20px; font-weight: 700; text-align: center; }
 
 .setup.boss-meet { grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-5) calc(var(--sp-5) * 1.5); align-items: center; padding-top: var(--sp-4); }
 button.boss-card { padding: 0; border: none; background: none; box-shadow: none; }
-.boss-card .cardwrap { zoom: 1.4; }
 .boss-about { display: grid; gap: var(--sp-3); }
 .boss-about p { margin: 0; }
 .boss-about p > b:first-child { display: block; color: var(--crimson-dark); }
@@ -1946,7 +1942,6 @@ button.battle-face { width: 72px; min-width: 0; height: 66px; min-height: 0; mar
 
 @media (max-width: 860px) {
   .setup.boss-meet { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: var(--sp-3); padding-top: 0; }
-  .boss-card .cardwrap { zoom: 1; }
   .boss-about { width: 100%; }
   .boss-quote::before { left: 50%; top: -11px; border: 3px solid var(--ink); border-right: none; border-bottom: none; }
   .boss-quote { justify-self: center; }
@@ -1954,8 +1949,6 @@ button.battle-face { width: 72px; min-width: 0; height: 66px; min-height: 0; mar
 @media (max-width: 860px) { .boss-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 640px) {
   .boss-grid { gap: var(--sp-2); }
-  button.boss-tile { padding: var(--sp-2) 2px; }
-  button.boss-tile .cardwrap { zoom: 0.52; }
   .boss-tile-name { font-size: 16px; }
   .stars svg { width: 18px; height: 18px; }
 }
@@ -2010,10 +2003,6 @@ button.level.hard.on { background: #b3281c; }
 button.level.challenge.on { background: #442b74; color: var(--gold); }
 
 /* ---- the Sorcerer: his tile, his page, his entrance (summon.tsx, D-075) ---- */
-button.boss-tile.secret { background: #2c1d4d; color: #ffe9a8; box-shadow: 0 0 0 3px #b18af0, 0 0 22px 4px rgba(122, 76, 255, 0.55); }
-.boss-tile.secret .stars svg { fill: rgba(255, 255, 255, 0.22); }
-.boss-tile.secret .stars svg.on { fill: #ffd23f; }
-.boss-meet.secret .boss-card .pcard { box-shadow: 0 0 0 3px #b18af0, 0 0 40px 10px rgba(122, 76, 255, 0.6); }
 .battle-bar.secret .life.boss .life-fill { background: linear-gradient(#a06bff 0 45%, #6334c4 45%); }
 .battle-bar.secret .battle-face { box-shadow: 0 0 0 3px #b18af0; }
 .summon { position: fixed; inset: 0; z-index: 55; overflow: hidden; cursor: pointer; background: radial-gradient(circle at 50% 46%, #2a1850 0, #120a26 46%, #07040f 100%); animation: modal-fade 0.5s ease-out; }
@@ -2023,10 +2012,8 @@ button.boss-tile.secret { background: #2c1d4d; color: #ffe9a8; box-shadow: 0 0 0
 .summon-card .cardwrap { zoom: 0.62; }
 .summon-flash { position: absolute; inset: 0; z-index: 30; background: #fff; opacity: 0; pointer-events: none; animation: summon-flash 0.7s ease-out 1; }
 @keyframes summon-flash { 0% { opacity: 1; } 25% { opacity: 0.75; } 100% { opacity: 0; } }
-.summon-him { position: absolute; left: 50%; top: 46%; z-index: 20; transform: translate(-50%, -50%); }
-.summon-him .cardwrap { zoom: 1.5; }
-.summon-him .pcard { box-shadow: 0 0 0 2px #b18af0, 0 0 46px 14px rgba(122, 76, 255, 0.75); }
-.summon.rise .summon-him .cardwrap { zoom: 1.35; }
+.summon-him { position: absolute; left: 50%; top: 45%; z-index: 20; transform: translate(-50%, -50%); }
+.summon-him .cardwrap { zoom: min(1.25, calc(100vh / 610px)); }
 .summon-words { position: absolute; left: 16px; right: 16px; bottom: 5vh; z-index: 40; min-height: 170px; display: grid; justify-items: center; align-content: start; gap: 10px; text-align: center; }
 .summon-words h1 { margin: 0; justify-content: center; font-size: clamp(38px, 7vw, 68px); color: #ffe27a; text-shadow: 0 4px 0 #442b74, 0 0 24px rgba(177, 138, 240, 0.8); }
 .summon-words h1 > span[aria-hidden] { display: inline-block; animation: summon-letter 0.4s cubic-bezier(0.2, 1.6, 0.4, 1) backwards; animation-delay: calc(0.5s + var(--i) * 0.06s); }
@@ -2035,7 +2022,7 @@ button.boss-tile.secret { background: #2c1d4d; color: #ffe9a8; box-shadow: 0 0 0
 .summon-words p { margin: 0; max-width: 620px; font-size: clamp(19px, 2.4vw, 24px); color: #f1e6ff; animation: modal-fade 0.5s ease-out; }
 @media (max-width: 699px), (max-height: 520px) {
   .summon-card .cardwrap { zoom: 0.4; }
-  .summon-him .cardwrap, .summon.rise .summon-him .cardwrap { zoom: 1; }
+  .summon-him .cardwrap { zoom: 1; }
   button.rules-chip { min-height: 40px; min-width: 40px; padding: 6px 12px; justify-content: center; font-size: 18px; }
   .rules-chip-label { display: none; }
   .bar-extra { gap: 6px; }

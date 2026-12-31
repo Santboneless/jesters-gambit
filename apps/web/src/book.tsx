@@ -11,7 +11,7 @@ import { reducedMotion } from './art/motion.ts';
 import { showMs } from './art/moves.ts';
 import { FINE, airOf, bossAtPlace, focusOf, loadPlaces, paintPicture, stillURL, usePlaces } from './art/placeart.ts';
 import type { PlaceId } from './art/places.ts';
-import { coverGears, drawLeaf, paintCover, paintDesk, paintOpen, paintShelf, scribble, sheet } from './bookart.ts';
+import { coverGears, drawLeaf, pageGear, paintCover, paintDesk, paintOpen, paintShelf, scribble, sheet } from './bookart.ts';
 import { BOOK_MS, EDGE, HEARD, IDLE_MS, PIC, SHELF, bookLayout } from './bookplan.ts';
 import type { BookLayout } from './bookplan.ts';
 import { bookSound } from './fx/booksounds.ts';
@@ -54,6 +54,10 @@ function partsOf(look: LookId, L: BookLayout): Parts {
   const a = (tall ? L.left.h : L.left.w) + EDGE;
   const b = (tall ? L.right.h : L.right.w) + EDGE;
   const p = { desk: paintDesk(look, L.W, L.H), open: paintOpen(look, L), cover: enlarged(tall ? paintCover(look, C.w, b, true) : paintCover(look, b, C.h)), halves: { a, b } };
+  // The gears behind its window stand still while it is opened.
+  const g = p.cover.getContext('2d')!;
+  g.scale(FINE, FINE);
+  coverGears(g, look, 0, 0, tall ? C.w : b, tall ? b : C.h, 0);
   return { ...p, blank: { left: half(p, L, 'left', true), right: half(p, L, 'right', true) } };
 }
 function enlarged(c: HTMLCanvasElement): HTMLCanvasElement {
@@ -74,7 +78,14 @@ function half(p: Pick<Parts, 'open' | 'halves'>, L: BookLayout, side: 'left' | '
   const g = out.getContext('2d')!;
   g.imageSmoothingEnabled = false;
   g.drawImage(p.open, x, y, w, h, 0, 0, out.width, out.height);
-  if (picture) g.drawImage(picture, (L.pic.x - C.x - x) * FINE, (L.pic.y - C.y - y) * FINE);
+  if (picture) {
+    g.drawImage(picture, (L.pic.x - C.x - x) * FINE, (L.pic.y - C.y - y) * FINE);
+    g.save();
+    g.scale(FINE, FINE);
+    g.translate(-C.x - x, -C.y - y);
+    pageGear(g, chosenLook(), L, performance.now() / 1000);
+    g.restore();
+  }
   if (words && look) { g.scale(FINE, FINE); scribble(g, look, words, L.words.x - C.x - x, L.words.y - C.y - y, L.words.w, L.words.h); }
   return out;
 }
@@ -185,6 +196,7 @@ export function Book({ pages, last, chapters, onTold, onDone }: { pages: readonl
         return;
       }
       g.drawImage(picture.current!, L.pic.x, L.pic.y, PIC.w, PIC.h);
+      pageGear(g, look, L, calm ? 0 : now / 1000);
     };
     const card = () => bossAtPlace(live.current.place);
     const now0 = performance.now();
@@ -364,12 +376,14 @@ export function Shelf({ again = false, anew = false, onOpen, onBack }: { again?:
   const [lost, setLost] = useState(false);
   const wide = W * z >= 640;
   /** Below the board: a name and a line. */
-  const label = wide ? (H * z < 420 ? 66 : 96) : 128;
+  const label = wide ? (H * z < 420 ? 66 : 96) : W * z < 360 ? 150 : 128;
   const [free, setFree] = useState(0);
   useLayoutEffect(() => { setFree(window.innerHeight - label - Math.ceil(head.current!.getBoundingClientRect().bottom)); }, [z, W, H, label, lost]);
-  const h = Math.max(36, Math.min(88, Math.floor((free - 18) / z)));
+  const h = Math.max(36, Math.min(100, Math.floor((free - 26) / z)));
   const w = Math.min(Math.round(h * 0.78), Math.floor(W / 2) - 12);
-  const board = H - Math.round(label / z);
+  /** Where there is a lot of room the shelf hangs higher. */
+  const up = Math.max(0, Math.round((free - 40 - h * z) * 0.4));
+  const board = H - Math.round((label + up) / z);
   const ground = useRef<HTMLCanvasElement>(null);
   useEffect(() => { ground.current!.getContext('2d')!.drawImage(paintShelf(W, H, board), 0, 0); }, [W, H, board]);
   const take = (look: LookId) => {
@@ -397,7 +411,7 @@ export function Shelf({ again = false, anew = false, onOpen, onBack }: { again?:
       </div>
       <div className="shelf-books">
         {BOOKS.map((look) => (
-          <button key={look} className={`shelf-book ${taken === look ? 'taken' : ''}`} autoFocus={look === chosenLook()} onClick={() => take(look)} style={{ '--label': `${label}px`, '--book-w': `${w * z}px` } as CSSProperties}>
+          <button key={look} className={`shelf-book ${taken === look ? 'taken' : ''}`} autoFocus={look === chosenLook()} onClick={() => take(look)} style={{ '--label': `${label + up}px`, '--book-w': `${w * z}px` } as CSSProperties}>
             <span className="shelf-cover" aria-hidden="true"><Cover look={look} w={w} h={h} z={z} /></span>
             <span className="shelf-label"><b>{LOOKS[look].name}</b><small>{SHELF.lines[look]}</small></span>
           </button>

@@ -161,14 +161,11 @@
   .hero .showcase, .choice .card-fan, .choice .choice-art { display: none; }
   .panel.choice { gap: 8px; padding: 10px 14px 14px; }
   .setup.boss-meet { grid-template-columns: auto minmax(0, 1fr); align-items: start; justify-items: start; gap: 6px 20px; }
-  .boss-card .cardwrap { zoom: 0.8; }
   /* Fight stays in sight below a long rule, or below how you stand on the Road. */
   .boss-meet .setup-actions { position: sticky; bottom: 0; z-index: 5; justify-self: stretch; padding: 6px 0; background: var(--paper) var(--tex-speckle) 0 0 / 192px 192px; border-top: 3px solid var(--edge); }
   .boss-quote { justify-self: start; }
   .boss-quote::before { left: -11px; top: 14px; border: 3px solid var(--ink); border-right: none; border-top: none; }
   .boss-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-  button.boss-tile { padding: 6px 2px; }
-  button.boss-tile .cardwrap { zoom: 0.5; }
 
   body.game-screen .parchment { --in-x: 8px; --in-b: 2px; border-width: 8px; padding: 6px var(--in-x) var(--in-b); }
   .hand.dock .cardbtn.legal { transform: translateY(-6px); }

@@ -423,7 +423,7 @@ export function BossEntrance({ boss, card, from, line, short, onCover, onDone }:
     const size = Math.min(h * 0.51, w * 0.78);
     return { x: w / 2, y: h * (w < h ? 0.45 : 0.455), h: size };
   };
-  const [zoom] = useState(() => place().h / 216);
+  const [zoom] = useState(() => place().h / FIGURE.high);
 
   const frame = (t: number, dt: number): boolean => {
     const q = s.current;
@@ -454,7 +454,7 @@ export function BossEntrance({ boss, card, from, line, short, onCover, onDone }:
     if (t >= at.burst && kick > 0) h *= 1 + 0.14 * kick;
     if (!short && away2 > 0 && goal) { x = lerp(x, goal.x, away2); y = lerp(y, goal.y, away2); h = lerp(h, goal.h, away2); }
     const el = flyer.current!;
-    el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${h / (216 * zoom)}) rotate(${heat ? rnd(-1.6, 1.6) * heat : 0}deg)`;
+    el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${h / (FIGURE.high * zoom)}) rotate(${heat ? rnd(-1.6, 1.6) * heat : 0}deg)`;
     // Before the flash only its shadow is there.
     el.style.filter = !short && t < at.burst ? 'brightness(0)' : '';
 

@@ -32,9 +32,9 @@ button.book-part:hover:not(:disabled) { background: rgba(94, 48, 20, 0.14); }
 .book-part b { font-size: 18px; }
 .book-part small { font-size: 16px; color: #6a4a34; font-weight: 400; }
 
-/* A small picture: --w x --h of its pixels around --fx, --fy, each --px wide. */
-.place-pic { --px: 1px; position: relative; display: block; overflow: hidden; width: calc(var(--w) * var(--px)); height: calc(var(--h) * var(--px)); background: #241b2c; }
-.place-pic > img { position: absolute; max-width: none; image-rendering: pixelated; width: calc(136 * var(--px)); height: calc(96 * var(--px)); left: calc(50% - var(--fx) * var(--px)); top: calc(50% - var(--fy) * var(--px)); }
+/* A small picture: --w x --h of its pixels around --fx, --fy, each --px wide (1px if nobody says otherwise). */
+.place-pic { position: relative; display: block; overflow: hidden; width: calc(var(--w) * var(--px, 1px)); height: calc(var(--h) * var(--px, 1px)); background: #241b2c; }
+.place-pic > img { position: absolute; max-width: none; image-rendering: pixelated; width: calc(136 * var(--px, 1px)); height: calc(96 * var(--px, 1px)); left: calc(50% - var(--fx) * var(--px, 1px)); top: calc(50% - var(--fy) * var(--px, 1px)); }
 .book-part .place-pic { outline: 2px solid #1d1622; }
 
 /* ---- the shelf ---- */
@@ -67,6 +67,8 @@ button.shelf-book:active:not(:disabled) { transform: none; }
 @media (min-aspect-ratio: 13/10) and (max-height: 520px) {
   .shelf-head { gap: 2px; padding-top: 8px; } .shelf-head h1 { font-size: 24px; } .shelf-head p { font-size: 16px; line-height: 1.2; max-width: none; }
   .shelf-label { padding-top: 15px; gap: 0; } .shelf-label b { font-size: 19px; } .shelf-label small { font-size: 15px; line-height: 1.1; }
+  .book-room h2 { padding-right: 62px; }
+  .book-skip { top: 6px; right: 6px; min-height: 32px; font-size: 16px; }
   .book-foot button { min-height: 38px; padding-block: 3px; font-size: 18px; }
   .book-title { font-size: 21px; margin-bottom: 4px; }
 }

@@ -27,7 +27,7 @@ let held: { dir: Arrow; pad: number; next: number; place: unknown[] } | null = n
 const inGame = (): boolean => document.body.classList.contains('in-game');
 const lastOf = (sel: string): HTMLElement | undefined => [...document.querySelectorAll<HTMLElement>(sel)].filter((e) => e.getClientRects().length > 0).at(-1);
 /** What lies on top and has the buttons to itself: a dialog, the open sound panel, the open chat, a question; otherwise the page. */
-const scope = (): HTMLElement => lastOf('.modal') ?? lastOf('.sound-ctl.open, .sound-tool.open') ?? lastOf('.chat-panel') ?? lastOf('.intro-meet, .summon, .guide-nav.open') ?? document.body;
+const scope = (): HTMLElement => lastOf('.modal') ?? lastOf('.sound-ctl.open, .sound-tool.open') ?? lastOf('.chat-panel') ?? lastOf('.intro-meet, .summon, .book, .shelf, .guide-nav.open') ?? document.body;
 const TYPED = 'textarea, input:not([type=checkbox], [type=radio], [type=range])';
 const things = (box: HTMLElement): HTMLElement[] =>
   [...box.querySelectorAll<HTMLElement>('button, a[href], select, input, textarea, [tabindex="0"]')].filter((e) => ready(e) && !e.closest('[inert]') && getComputedStyle(e).visibility !== 'hidden');
@@ -46,7 +46,7 @@ function begin(): void {
   choose(all.find((e) => e.matches('.boss-tile.next')) ?? all.find((e) => e.matches('[data-autofocus], .primary')) ?? all.find(inSight) ?? all[0]);
 }
 /** Changes when another screen or dialog comes up. */
-const place = (): unknown[] => [location.hash, scope(), lastOf('.setup, .game, .rules, .be, .vs')];
+const place = (): unknown[] => [location.hash, scope(), lastOf('.setup, .game, .rules, .be, .vs, .book, .shelf')];
 
 // ---- what the buttons do -------------------------------------------------------------------------------
 /** The next choice of a list that would open for a mouse. */

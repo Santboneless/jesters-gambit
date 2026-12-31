@@ -299,9 +299,12 @@ export function Meet({ boss, arriving, said, place, level = 'medium', onLevel, s
   const others = [...boss.heads, ...boss.bystanders];
   return (
     <div className={`setup setup-wide boss-meet ${boss.secret ? 'secret' : ''} ${arriving ? 'arriving' : ''}`}>
-      <button className="boss-card cardbtn" onClick={onSummon ?? (() => setCue((n) => n + 1))} aria-label={`${boss.name}: show again`}>
-        <MeetPlace id={boss.id} card={bossCard(boss)} delay={250} cue={cue} />
-      </button>
+      <div className="meet-side">
+        <button className="back" onClick={onBack}>{run?.back ?? 'All bosses'}</button>
+        <button className="boss-card cardbtn" onClick={onSummon ?? (() => setCue((n) => n + 1))} aria-label={`${boss.name}: show again`}>
+          <MeetPlace id={boss.id} card={bossCard(boss)} delay={250} cue={cue} />
+        </button>
+      </div>
       <div className="boss-about">
         {run?.head}
         {place && <p className="meet-place">{place}</p>}
@@ -315,7 +318,6 @@ export function Meet({ boss, arriving, said, place, level = 'medium', onLevel, s
         <div className="row setup-actions">
           {waits && <button className="primary" ref={fightRef} onClick={waits.go}>{waits.label}</button>}
           <button {...(waits ? {} : { className: 'primary', ref: fightRef })} onClick={onFight}>Fight</button>
-          <button onClick={onBack}>{run?.back ?? 'All bosses'}</button>
           {run?.more}
           {stars > 0 && <Stars n={stars} />}
         </div>

@@ -1,5 +1,5 @@
 // A boss as he is, without a card (D-204, D-205): he stands there and breathes, and plays the same show as on his card. The box
-// has the size of a card (150 x 216, as PixelCard), so that whatever flies there or comes out of him finds him where it would on one.
+// is as large as a card (150 wide, as PixelCard), so that whatever flies there or comes out of him finds him where it would on one.
 import { useEffect, useRef } from 'react';
 import type { Card } from '@wizard/game-engine';
 import { breath } from '../bookplan.ts';
@@ -15,7 +15,7 @@ import { FINE, paintSomebody } from './placeart.ts';
 /** Room for him around the box, in pixels of the card: as on a card, and as much below it as he is cut off lower. */
 const BELOW = 6;
 const [W, H] = [SCENE.w + 2 * STAGE.side, STAGE.top + SCENE.h + BELOW];
-export const FIGURE = { w: W * FINE, h: H * FINE, style: { left: `${(-STAGE.side / SCENE.w) * 100}%`, top: `${(-STAGE.top / SCENE.h) * 100}%`, width: `${(W / SCENE.w) * 100}%`, height: `${(H / SCENE.h) * 100}%` } } as const;
+export const FIGURE = { /** The box, in the page's pixels. */ wide: 150, high: (150 * SCENE.h) / SCENE.w, w: W * FINE, h: H * FINE, style: { left: `${(-STAGE.side / SCENE.w) * 100}%`, top: `${(-STAGE.top / SCENE.h) * 100}%`, width: `${(W / SCENE.w) * 100}%`, height: `${(H / SCENE.h) * 100}%` } } as const;
 /** Where he is cut off: he comes out of the dark, and what is below that stays there. In four steps of dots, as everywhere here. */
 const FADE = 11;
 const DOTS = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]] as const;
@@ -70,5 +70,5 @@ export function LivingFigure({ card, delay = 0, cue = 0 }: { card: Card; delay?:
     }, delay);
     return () => { clearTimeout(t); if (since.current !== null && performance.now() - since.current < showMs(card) * 0.9) hush(); };
   }, [card.id, cue]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <span className="figure" ref={box}><canvas ref={ref} width={FIGURE.w} height={FIGURE.h} style={FIGURE.style} /></span>;
+  return <span className="figure" ref={box} style={{ width: FIGURE.wide, height: FIGURE.high }}><canvas ref={ref} width={FIGURE.w} height={FIGURE.h} style={FIGURE.style} /></span>;
 }

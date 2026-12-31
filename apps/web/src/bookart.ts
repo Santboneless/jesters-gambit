@@ -206,18 +206,28 @@ export function paintOpen(look: LookId, L: BookLayout): HTMLCanvasElement {
   const metal = iron ? COPPER : GOLD;
   for (const [x, y, sx, sy] of [[1, 1, 1, 1], [C.w - 1, 1, -1, 1], [1, C.h - 1, 1, -1], [C.w - 1, C.h - 1, -1, -1]] as const) corner(g, x, y, sx, sy, 9, metal);
   if (iron) for (let x = 24; x < C.w - 14; x += 20) { rivet(g, x, 2); rivet(g, x, C.h - 3); }
-  // A frame for the picture, and a flourish below it if there is room.
+  // A frame for the picture, and a flourish below it if there is room (in the Clockwork Court a gear turns in it: pageGear).
   const [fx, fy] = [L.pic.x - C.x, L.pic.y - C.y];
   box(g, paper[1]!, fx - 3, fy - 3, L.pic.w + 6, L.pic.h + 6);
   box(g, paper[4]!, fx - 2, fy - 2, L.pic.w + 4, L.pic.h + 4);
   box(g, INK, fx - 1, fy - 1, L.pic.w + 2, L.pic.h + 2);
-  const room = L.left.y + L.left.h - (L.pic.y + L.pic.h + 3);
-  if (room >= 12) {
-    const [mx, my] = [fx + Math.floor(L.pic.w / 2), fy + L.pic.h + 3 + Math.floor(room / 2) - 1];
-    for (const s of [-1, 1]) for (let i = 5; i < 30; i++) if (i < 24 || i % 2) box(g, paper[1]!, mx + s * i, my + (i > 9 && i < 15 ? -1 : 0), 1, 1);
-    if (iron) { round(g, mx, my, 3, paper[0]!); box(g, paper[4]!, mx, my, 1, 1); } else for (let i = 0; i < 4; i++) { box(g, '#9b3a2c', mx - 3 + i, my - i, 7 - 2 * i, 1); box(g, '#9b3a2c', mx - 3 + i, my + i, 7 - 2 * i, 1); }
+  const spot = flourish(L);
+  if (spot) {
+    const [mx, my] = [spot.x - C.x, spot.y - C.y];
+    for (const s of [-1, 1]) for (let i = 5; i < 30; i++) if ((i < 24 || i % 2) && (!iron || i > 7)) box(g, paper[1]!, mx + s * i, my + (i > 9 && i < 15 ? -1 : 0), 1, 1);
+    if (!iron) for (let i = 0; i < 4; i++) { box(g, '#9b3a2c', mx - 3 + i, my - i, 7 - 2 * i, 1); box(g, '#9b3a2c', mx - 3 + i, my + i, 7 - 2 * i, 1); }
   }
   return c;
+}
+/** The middle of the flourish under the picture, on the whole stage. */
+function flourish({ left, pic }: BookLayout): { x: number; y: number } | null {
+  const from = pic.y + pic.h + 3;
+  const room = left.y + left.h - from;
+  return room >= 12 ? { x: pic.x + Math.floor(pic.w / 2), y: from + Math.floor(room / 2) - 1 } : null;
+}
+export function pageGear(g: G, look: LookId, L: BookLayout, t: number): void {
+  const at = look === 'clockwork' && flourish(L);
+  if (at) cog(g, at.x + 0.5, at.y + 0.5, 5.4, Math.floor(t * 4) / 32, 8, ['#ffe27a', '#c98a2b', '#7a4a1c'], 0);
 }
 /** Writing that can't be read, on a page that is turning. x, y: where the words begin on this sheet. */
 export function scribble(g: G, look: LookId, text: string, x: number, y: number, w: number, h: number): void {

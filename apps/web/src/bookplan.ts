@@ -28,7 +28,7 @@ export function bookLayout(w: number, h: number, dpr = 1): BookLayout {
   if (tall) {
     const pw = clamp(inW - 2, PIC.w + 4, 176);
     const top = PIC.h + 10;
-    const low = clamp(inH - top - 2, 100, 156);
+    const low = clamp(inH - top - 2, 100, 172);
     const [x, y] = [Math.floor((W - pw) / 2), Math.floor((H - top - low) / 2)];
     return {
       z, tall, W, H, cover: { x: x - EDGE, y: y - EDGE, w: pw + 2 * EDGE, h: top + low + 2 * EDGE },
