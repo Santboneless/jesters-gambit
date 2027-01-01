@@ -4,7 +4,7 @@ import { createRng } from '@wizard/game-engine';
 import { burstOf, embersOf, forceOf, kickOf, painOf, shakeOf, sizeOf, tierOf, tremor } from '../../apps/web/src/force.ts';
 import { landing, landingOnYou, score, timing } from '../../apps/web/src/roadsum.ts';
 
-/** Lines for games.txt: `B`, the blow, and all the numbers that come out of it. */
+/** Lines for games.txt: `Y`, a blow, and all the numbers that come out of it. */
 export function* blowLines(many = 400) {
   const dice = createRng(209);
   const upTo = (n) => Math.floor(dice() * (n + 1));
@@ -29,6 +29,6 @@ export function* blowLines(many = 400) {
     const out = [...at, ...rolls, draws, goes, lands, stop, ends, sizeOf(total), tierOf(total), force, painOf(share), shake.far, shake.ms, shake.turn, kick.far, now.x, now.y, now.turn, now.room,
       burst.ring, burst.width, burst.rings, burst.sparks, burst.speed, burst.chips, burst.cracks, burst.coins, burst.stars, embersOf(force),
       ...[...score(blow), ...landing(force, last), landingOnYou(share)].flatMap(heard)];
-    yield `B ${JSON.stringify({ base, total, share, last, parts: parts.map((p) => [p.hit ?? 0, p.times ?? 0, p.what === 'armour' ? '' : (p.what ?? p.id ?? '')]), out: out.map((x) => (typeof x === 'number' ? +x.toFixed(5) : x)) })}`;
+    yield `Y ${JSON.stringify({ base, total, share, last, parts: parts.map((p) => [p.hit ?? 0, p.times ?? 0, p.what === 'armour' ? '' : (p.what ?? p.id ?? '')]), out: out.map((x) => (typeof x === 'number' ? +x.toFixed(5) : x)) })}`;
   }
 }
