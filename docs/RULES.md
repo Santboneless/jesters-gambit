@@ -194,7 +194,7 @@ A separate game. Its rules follow a published card game by Stefan Dorra; its nam
 9. **Winner:** the fewest penalty points. Players tied on the fewest share the win.
 10. Bots play each possible prediction out in their heads (40 imagined deals) and take the seals, or the doomsayer, that cost the least on average.
 
-## 11. Boss battles (Play solo → Story mode, built 2026-12-22, D-070)
+## 11. Boss battles (Solo → Story mode, built 2026-12-22, D-070)
 
 Short games against one opponent with a character of its own, at a normal table for 4 (you, the boss opposite you, two others who only play cards). Two bosses have another table (D-196): Dax plays two against two, and at King Ralf's there are seven.
 
@@ -229,7 +229,7 @@ First those who play plain cards, then one new rule after the other. The seven t
 
 **Secret (spoiler!):** when all sixteen are beaten, at any difficulty, the seventeenth boss appears: **the Sorcerer**, the hardest of all. Two rules of his own: the deck holds **eight Sorcerers** instead of four (64 cards), and he has a **second life**: the first time his life runs out he rises with 60% of it, and from then on every round is played with **absolute chaos** (§9) and every blow counts 1.5 times, both ways (D-079). If you fall in the round he rises in, you have lost.
 
-## 12. The Road (Play solo → The Road, built 2026-12-25, D-157)
+## 12. The Road (Solo → The Road, built 2026-12-25, D-157)
 
 Battles as in §11, one after the other, with one life for all of them, against three opponents.
 
