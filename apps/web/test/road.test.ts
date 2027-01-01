@@ -7,7 +7,7 @@ import { NOTHING, endlessOpen, opened, pointsOf, atStake, battleOf, better, bite
 import type { Fight, RoadMove, Run, Saved } from '../src/road.ts';
 
 import { big } from '../src/numbers.ts';
-import { blowMs, bossParts, heard, passed, restOf, slipsOf, stepUp, sums, timing } from '../src/roadsum.ts';
+import { blowMs, bossParts, heard, passed, restOf, score, slipsOf, sums, timing } from '../src/roadsum.ts';
 import { roadText } from '../src/roadtext.ts';
 import { CODES, COLOURS, ROOM, ROOMS, THING, THINGS } from '../src/art/keepsakes.ts';
 
@@ -336,13 +336,22 @@ describe('the endless road and what a walked road opens', () => {
     assert.deepEqual(parts.map((p) => ('what' in p ? p.what : 'id' in p ? p.id : '')), ['slip', 'purse', 'glass', 'armour', 'shame', 'fury']);
     assert.deepEqual(sums({ base: 20, parts, total: 224 }), [20, 30, 50, 150, 144, 149, 224]);
   });
-  test('what is heard while the damage grows: additions climb step by step, the hammer by whole tones, and the boss has sounds of his own (D-203)', () => {
-    const all = heard([{ what: 'slip', hit: 10 }, { id: 'purse', hit: 20 }, { id: 'coat', hurt: -7 }, { id: 'sock', hit: 15 }, { id: 'glass', times: 3 }, { id: 'shell', times: 1.5 }, { id: 'worm', hit: 20 }, { what: 'armour', hit: -6 }, { what: 'fury', times: 1.5 }]);
-    assert.deepEqual(all.map((x) => x.name), ['slip', 'add', 'add', 'times', 'times', 'bite', 'bounce', 'fury']); // (what only protects you is heard with the blow)
-    assert.ok(all[2]!.pitch > all[1]!.pitch && all[4]!.pitch > all[3]!.pitch && all[4]!.volume > all[3]!.volume);
-    assert.ok(heard(Array.from({ length: 40 }, () => ({ hit: 5 }))).every((x) => x.pitch <= 4 && x.volume <= 1));
-    assert.equal(stepUp(5), 2);
+  test('what is heard while the damage grows: the number has a note that only ever climbs, a × is a hammer, and the boss has sounds of his own (D-203, D-209)', () => {
+    const parts = [{ what: 'slip', hit: 10 }, { id: 'purse', hit: 20 }, { id: 'coat', hurt: -7 }, { id: 'sock', hit: 15 }, { id: 'glass', times: 3 }, { id: 'shell', times: 1.5 }, { id: 'worm', hit: 20 }, { what: 'armour', hit: -6 }, { what: 'fury', times: 1.5 }] as const;
+    const all = heard({ base: 20, parts });
+    assert.deepEqual(all.map((x) => x[0]!.name), ['slip', 'add', 'add', 'times', 'times', 'bite', 'bounce', 'fury']); // (what only protects you is heard with the blow)
+    const note = (x: { pitch: number; tier: number }) => x.pitch * 2 ** x.tier;
+    const notes = all.flat().filter((x) => x.name === 'add' || x.name === 'bell').map(note);
+    assert.deepEqual(notes, [...notes].sort((a, b) => a - b));
+    assert.ok(all[4]![0]!.pitch > all[3]![0]!.pitch && all[4]![0]!.volume > all[3]![0]!.volume);
+    // Forty additions never run off, and nothing is ever louder than whole or higher than there are sounds for.
+    for (const blow of [{ base: 10, parts: Array.from({ length: 40 }, () => ({ hit: 5 })) }, { base: 100, parts: Array.from({ length: 60 }, () => ({ times: 2 })), total: 9e15 }]) for (const x of score(blow)) assert.ok(x.volume <= 1 && x.tier <= 4 && x.pitch <= 2.01 && x.after >= 0, JSON.stringify(x));
     assert.deepEqual([passed(40, 90), passed(40, 100), passed(100, 900), passed(90, 12_000), passed(0, 0), passed(500, 100)], [0, 100, 0, 10_000, 0, 0]);
+    // A thousand, a million, a billion and a trillion have a fanfare each, and everything is heard before it lands.
+    for (const [k, to] of [1e3, 1e6, 1e9, 1e12].entries()) assert.deepEqual(heard({ base: 50, parts: [{ times: to / 50 }], total: to }).flat().filter((x) => x.name === 'fanfare').map((x) => x.tier), [k]);
+    const long = { base: 50, parts: [{ times: 100 }, { times: 100 }, { times: 100 }], total: 5e7 };
+    const names = score(long).map((x) => x.name);
+    assert.ok(names.includes('riser') && names.at(-1) === 'wind' && score(long).every((x) => x.after < timing(long).lands));
   });
 });
 

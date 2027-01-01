@@ -3,7 +3,7 @@
 // packages/game-engine/test/road.test.ts; the controller: controller.spec.ts.
 import { expect, test } from '@playwright/test';
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@playwright/test';
-import { DIFFICULTIES, ROAD, ROADS, YOU_ID, cardsPlayedThisRound, chooseBotMove, createRng, currentPlayerId, foundBehind, getPlayerView, keepsake, lifeWith, roadOrder, roadView, sortHand } from '@wizard/game-engine';
+import { DIFFICULTIES, KEEPSAKES, ROAD, ROADS, YOU_ID, cardsPlayedThisRound, chooseBotMove, createRng, currentPlayerId, foundBehind, getPlayerView, keepsake, lifeWith, mostOf, roadOrder, roadView, sortHand } from '@wizard/game-engine';
 import type { BossId, KeepsakeId, RoadLevel } from '@wizard/game-engine';
 import type { ClassicClientAction } from '@wizard/shared-types';
 import { NOTHING, atStake, battleOf, biteOf, bossOf, choose, nextStep, offerOf, openFight, sleeping, startRun, withFight, yourMove } from '../apps/web/src/road.ts';
@@ -903,6 +903,58 @@ test('a click ends the blow: it has landed, and the results are there', async ({
   await expect(page.locator('.blow-stage')).toHaveCount(0);
   await expect(page.locator('.battle-damage')).toContainText(`−${big(blow.toBoss)}`);
   await expect(page.locator('.life.boss [role=meter]')).toHaveAttribute('aria-valuenow', String(blow.boss));
+});
+
+/** A bag that does millions, and the heart to live through what comes back. */
+const HEAVY: Partial<Run> = { level: 'endless', bosses: 50, kit: [...KEEPSAKES.filter((k) => k.kind === 'blade' && k.id !== 'worm').flatMap((k) => Array<KeepsakeId>(Math.min(3, mostOf(k.id, 'endless'))).fill(k.id)), ...Array<KeepsakeId>(60).fill('heart')] };
+const millions = (f: Fight) => battleOf(f).winner === null && battleOf(f).you > 0 && battleOf(f).blows.at(-1)!.toBoss >= 1e6;
+/** Where the table is, how big its room and what is on it, picture by picture, for so long. */
+const watchTable = (page: Page, until: string) => page.evaluate(async (until) => {
+  const all: { x: number; y: number; room: number; seats: string; wide: number }[] = [];
+  // Every look of the number, also one that a slow computer paints in no picture of its own.
+  const hot = new Set<string>();
+  new MutationObserver(() => document.querySelectorAll('.blow-stage .sum, .blow-flies.number').forEach((e) => hot.add(/hot\w+/.exec(e.className)?.[0] ?? ''))).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  const table = document.querySelector<HTMLElement>('.table.game')!;
+  for (let i = 0; i < 900; i++) {
+    const [x = 0, y = 0] = getComputedStyle(table).translate.split(' ').map((v) => parseFloat(v) || 0);
+    const scene = table.querySelector('.table-scene')!.getBoundingClientRect();
+    const frame = table.parentElement!.getBoundingClientRect();
+    all.push({ x, y, room: Math.max(scene.left - frame.left, frame.right - scene.right, scene.top - frame.top, frame.bottom - scene.bottom), wide: document.documentElement.scrollWidth - innerWidth,
+      seats: [...document.querySelectorAll<HTMLElement>('.seat')].map((e) => `${e.offsetLeft},${e.offsetTop},${e.offsetWidth}`).join(' ') });
+    if (document.querySelector(until)) break;
+    await new Promise(requestAnimationFrame);
+  }
+  return { all, hot: [...hot] };
+}, until);
+test('a blow of millions shakes the whole table, shows nothing behind its edges, and has died away when the results come (D-209)', async ({ browser }) => {
+  const { page } = await blowAtTheTable(browser, HEAVY, millions);
+  const { all: seen, hot } = await watchTable(page, '.table-overlay');
+  const far = seen.map((s) => Math.hypot(s.x, s.y));
+  expect(Math.max(...far)).toBeGreaterThan(12);
+  expect(Math.max(...far)).toBeLessThan(45);
+  expect(far.at(-1)!).toBeLessThan(2);
+  expect(seen.every((s) => Number.isInteger(s.x) && Number.isInteger(s.y))).toBe(true);
+  // Wherever it is, the room behind it reaches as far as it does when it stands still; nothing changes its place, and no scroll bar comes.
+  expect(Math.max(...seen.map((s) => s.room))).toBeLessThanOrEqual(seen[0]!.room + 1);
+  expect(new Set(seen.map((s) => s.seats)).size).toBe(1);
+  expect(Math.max(...seen.map((s) => s.wide))).toBeLessThanOrEqual(0);
+  // The number gets hotter on its way.
+  expect(hot.length).toBeGreaterThan(3);
+  expect(hot.join(' ')).toMatch(/hot(million|billion|trillion)/);
+});
+test('whoever clicks a blow of millions away has the results at once, and the buttons in them stand still; with less motion there is no blow at all', async ({ browser }) => {
+  const { page } = await blowAtTheTable(browser, HEAVY, millions);
+  await page.locator('.blow-stage').click();
+  await expect(page.locator('.next-round-btn')).toBeVisible({ timeout: 900 });
+  const after = await page.evaluate(async () => { const all: string[] = []; for (let i = 0; i < 30; i++) { all.push(getComputedStyle(document.querySelector('.table.game')!).translate); await new Promise(requestAnimationFrame); } return all; });
+  expect(new Set(after)).toEqual(new Set(['none']));
+  // The same round with less motion.
+  const run = (await kept(page)).run!;
+  const calm = await newPage(await profile(browser, { ...NOTHING, run: { ...run, moves: run.moves.slice(0, -1) } }, 1));
+  await calm.evaluate(() => { const w = window as unknown as { moved: number }; w.moved = 0; new MutationObserver(() => { if (document.querySelector('.blow-stage, .blow-flies')) w.moved++; }).observe(document.body, { childList: true, subtree: true }); });
+  await play(calm, true, 1);
+  await expect(calm.locator('.next-round-btn')).toBeVisible();
+  expect(await calm.evaluate(() => [(window as unknown as { moved: number }).moved, getComputedStyle(document.querySelector('.table.game')!).translate])).toEqual([0, 'none']);
 });
 
 test('far down the road the results say why its points cost you more, and after a win where your new life comes from', async ({ browser }) => {

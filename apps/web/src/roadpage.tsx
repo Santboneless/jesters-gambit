@@ -387,8 +387,9 @@ function Deeds({ deeds, own, boss }: { deeds: readonly Deed[]; own: readonly Bos
 /** The last round for the stage before the results (blow.tsx): the numbers, and how the keepsakes look that fly there. */
 export function blowOf(battle: RoadBattle, boss: Boss, from: number): RoundBlow {
   const { toBoss, toYou, deeds, own } = lastRound(battle, boss, from);
-  const { base = 0, mate } = battle.blows.at(-1)!;
+  const { base = 0, mate, rose, boss: left } = battle.blows.at(-1)!;
   return {
+    share: toBoss / battle.max.boss, last: left === 0 || !!rose,
     base, ...(boss.mate ? { word: 'Half of your points' } : {}),
     parts: [...(mate ? [{ name: `Half of ${boss.mate}'s`, hit: mate, seat: MATE_ID }] : []), ...bossParts(slipsOf(own), boss), ...deeds.map((d) => ({ ...d, name: say(keepsake(d.id).name) })), ...bossParts(restOf(own), boss)], total: toBoss, hurt: toYou,
   };

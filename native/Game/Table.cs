@@ -275,10 +275,16 @@ public sealed partial class Table : IScreen {
             if (Tossing) Toss(); else Summary();
             if (tutor is not null) Coach(ms);
         }
-        d.TornEdge(new(16, 16, d.W - 32, d.H - 32), 16);
         TopBar();
+        fight?.Dim();
         fight?.Bar(this);
+        // (The frame stays where it is when the table shakes.)
+        var (dx, dy) = (d.Dx, d.Dy);
+        (d.Dx, d.Dy) = (0, 0);
+        d.TornEdge(new(16, 16, d.W - 32, d.H - 32), 16);
+        (d.Dx, d.Dy) = (dx, dy);
         fight?.Show(id => id.StartsWith("seat:", StringComparison.Ordinal) ? PlateOf(Array.FindIndex(g.Players, p => p.Id == id[5..])) : bag.TryGetValue(id, out var b) ? b : null);
+        if (fight is { Making: true }) Parts.Add(("blow", Box.Mid(d.W / 2, d.H / 2, 300, 120)));
         app.Particles.Show(false);
         Popup();
         PowerAsk();
@@ -312,14 +318,16 @@ public sealed partial class Table : IScreen {
         }
     }
 
-    /// <summary>A hard blow in a fight.</summary>
-    public void Quake() => (shakeAt, strong) = (now, true);
+    /// <summary>The room is so much larger while the table shakes that nothing shows at the edges of the window.</summary>
+    float wider;
     void Shake() {
-        if (fight is { Making: true } && app.Prefs.Shake) (d.Dx, d.Dy) = fight.Nudge;
+        wider = 0;
+        if (app.Calm || !app.Prefs.Shake) return;
+        if (fight?.Nudge is { Room: > 0 } n) { (d.Dx, d.Dy, wider) = (n.X, n.Y, 2 * (n.Far + 2) / d.H * n.Room); return; }
         double t = (now - shakeAt) / (strong ? 520 : 380);
-        if (app.Calm || !app.Prefs.Shake || t is < 0 or > 1) return;
+        if (t is < 0 or > 1) return;
         float k = (float)(1 - t) * (strong ? 9 : 5);
-        (d.Dx, d.Dy) = (MathF.Sin((float)t * 40) * k, MathF.Cos((float)t * 53) * k * .7f);
+        (d.Dx, d.Dy, wider) = (MathF.Sin((float)t * 40) * k, MathF.Cos((float)t * 53) * k * .7f, 2 * k / d.H);
     }
 
     void Room() {
@@ -328,7 +336,7 @@ public sealed partial class Table : IScreen {
         var room = Art.Rooms.Where(r => r.Battle == battle).MinBy(r => Math.Abs((float)r.W / r.H - shape))!;
         var name = $"room/{room.W}x{room.H}{(battle ? "b" : "")}";
         var pic = d.Pic(name);
-        var box = new Box(16, 16, d.W - 32, d.H - 32);
+        var box = Box.Mid(d.W / 2, d.H / 2, (d.W - 32) * (1 + wider), (d.H - 32) * (1 + wider));
         float kx = box.W / pic.W, ky = box.H / pic.H;
         d.Put(pic, box);
         foreach (var part in room.Live) {

@@ -365,22 +365,39 @@ same stage over the table (`Stage`, D-182); only who has which side differs. Cro
 - *Less motion:* no flight; after 0.7 seconds the side that is up lies there.
 - In C#: `Coin.cs`, the same motion, and `CoinStage.cs`; the pictures come from `bake.mjs`, the five sounds (`coinNotes` in `fx/synth.ts`) from `sounds.mjs`.
 
-## A blow in a fight (D-181, D-183, D-203)
+## A blow in a fight (D-181, D-183, D-203, D-209)
 
-`blow.tsx` (what you see), `roadsum.ts` (when: a pure function, tested), `BattleView` and `BattleBar` in `boss.tsx` (how it lands); in C# `Blow.cs` and `Fight.cs`. In this order, and nothing on the page says before how it ends:
+`blow.tsx` (what you see), `force.ts` (how much of everything), `roadsum.ts` (when, and what is heard: pure functions, tested), `BattleView` and `BattleBar` in `boss.tsx` (how it lands); in C# `Engine/Force.cs` (both of those; `npm run test:native` compares 400 blows, `native/tools/blow.mjs`), `Blow.cs` and `Fight.cs`. In this order, and nothing on the page says before how it ends:
 
 1. **The number** that your bid was worth, large in the middle of the table, for 0.6 seconds. A missed bid starts at 0.
 2. **What did something brings its share:** the item hops in the bag, a copy of it with "+8" or "×2" flies into the number. What is added takes 0.15 seconds each, every × 0.43: the number swells, sparks fly,
-   from the second × on it shakes. Each one sounds a whole tone higher, and the number goes from ink over orange to crimson. With many of them all of it gets faster (`ADDS`, `TIMES`). His own missed bid
-   is the first thing that is added, from his face, because it is multiplied with the rest (D-202); his stone, his guests and his fury come last. In the story too (D-197); half of your partner's points fly there from their plate.
-3. **Both blows land in the same moment:** yours on the boss's face, his on your bar, while whatever protects or heals you flies there from the bag. He is thrown back in three strengths (12 % and 30 % of his life), both bars fall, and he speaks.
+   the table gets a small kick. With many of them all of it gets faster (`ADDS`, `TIMES`). His own missed bid is the first thing that is added, from his face, because it is
+   multiplied with the rest (D-202); his stone, his guests and his fury come last. In the story too (D-197); half of your partner's points fly there from their plate.
+   What it looks like goes by what it is: white, light, gold from 1,000, orange from 10,000, red from 100,000, molten metal from a million, a night with stars from a billion, dawn from a trillion (`heatOf`, `blow.css`).
+   Before a huge one (from about 100,000 on) it holds its breath: the table gets darker, light runs into the number, and nothing is heard.
+3. **Both blows land in the same moment:** yours on the boss's face, his on your bar, while whatever protects or heals you flies there from the bag. The world stands still for a moment (`stopOf`), his face pressed in and the sparks hanging in the air; then he is thrown back, the table shakes, rings, cracks, splinters, coins and stars burst out of him, both bars fall, and he speaks. The last blow bursts twice, the second time in slow motion.
 4. **Then the results**, the end of the fight, its music, or the coin.
 
-**What is heard** (D-203; `HIT_SOUNDS` in `fx/synth.ts`, which one when: `heard` in `roadsum.ts`, in C# the `Sound` of a `Gain`): a drum when the number is put down; every addition a step higher in the music's own scale; every × a hammer, a whole tone higher each time, while the number runs up (`ROLL_MS`); bells when it passes 100, 1,000, 10,000 …; his missed bid, his stone, the Bookworm and his fury each have a sound of their own; a wind while it flies; then the hit, with stones that fall from 30 % of his life on, and a fall when it was the last of it; a shield or something warm where you were protected or healed. A small blow measures about 5 dB less than a huge one, and the hugest stays below the limit.
+**One measure for all of it** (D-209, `forceOf`): the order of magnitude of the damage, 0.7 for 50, 5 for a million, 8 for a billion, and up to 1.2 more for the part of his life that it takes, which is what counts in the story. It has no end; what must have one on a screen comes closer to it all the time (`towards`). His blow on you goes by the part of your life (`painOf`).
+
+| Damage | Highest note | The hit | Shakes at most | Stands still | Until the results |
+|---|---|---|---|---|---|
+| 50 | 490 Hz | −32 LUFS | 5 px, 0.3 s | 25 ms | as ever |
+| 500 | 740 Hz | −30 | 11 px, 0.4 s | 54 ms | as ever |
+| 5,000 | 1,170 Hz | −28 | 16 px, 0.5 s | 79 ms | as ever |
+| 50,000 | 1,480 Hz | −28 | 21 px, 0.6 s | 99 ms | +0.1 s |
+| 1 million | 2,350 Hz | −27 | 25 px, 0.6 s | 119 ms | +0.2 s |
+| 50 million | 2,960 Hz | −24 | 30 px, 0.7 s | 140 ms | +0.3 s |
+| 1 billion | 3,520 Hz | −24 | 33 px, 0.7 s | 151 ms | +0.3 s |
+| 1 trillion | 4,700 Hz | −22 | 37 px, 0.8 s | 168 ms | +0.4 s |
+
+The pixels are those of a screen 768 high, and whole ones (`fx/tremble.ts`; `Table.Shake`). While the table shakes the room behind it is a little larger, so that nothing shows at the edges. Whoever has clicked the blow away has the results already: then nothing shakes and nothing stands still, so no button moves. Everything that flies stays below 330 pieces, on a phone less. No ring is ever white, and the darkness comes and goes softly (D-102).
+
+**What is heard** (D-203, D-209; `HIT_SOUNDS` in `force.ts`, made in `fx/synth.ts`, which one when: `score` and `landing` in `roadsum.ts`): a drum when the number is put down. From then on **the number has a note** in the music's own scale (`stepOf`): additions climb to it step by step; every × is a hammer, and the number runs up to its new note over all the steps between. Glass, softer the higher it is, and nothing in it above 7,000 Hz. A few bells at 100, 10,000 …, and a fanfare at a thousand, a million, a billion and a trillion, richer every time. Under three × and more something rises. His missed bid, his stone, the Bookworm and his fury each have a sound of their own; a wind while it flies. Then the hit, in ten sizes: deeper and wider, stones that fall from 500 on, glass out of the music's scale from a million; a fall when it was the last of it, which opens into the music's chord after a big one; a shield or something warm where you were protected or healed. In C# every size and octave is a clip of its own (`blow-0` to `blow-9`).
 
 A click, Space or Enter lands it at once. What waits is `landed` in `BattleView`, and `blow` in `GameTable`: as long as it is there, no results. In C# `fight.Making` and `ResultsAt`. A round that was over
 when the page was loaded, the coin and the hourglass, and *less motion* count nothing. The coach waits, too (`blowMs`). Everything that multiplies is one factor before anything is rounded, as in the rules
-(`sums`): `node tools/balance/combos.ts sweep` compares it for all pairs. Sounds: `hitNotes` in `fx/synth.ts`.
+(`sums`): `node tools/balance/combos.ts sweep` compares it for all pairs.
 
 ## Examples that play by themselves (D-158)
 

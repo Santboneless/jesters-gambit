@@ -90,7 +90,7 @@ native/
     Layout.cs     Who sits where (tablelayout.ts)            Wheel.cs     The turn wheel
     Coin.cs       The coin, how it turns (coin.ts)              CoinStage.cs  Its stage: draws, and Double or Nothing
     FightPages.cs The results of a fight and its rounds, FightWords.cs: the words and numbers of them (fightresult.tsx, fightsum.ts)
-    Blow.cs       The blow after a round: counted, multiplied, thrown (blow.tsx)
+    Blow.cs       The blow after a round: counted, multiplied, thrown (blow.tsx); how much of everything and when: Engine/Force.cs (D-209)
     Ui.cs         Buttons, mouse and keyboard                Draw.cs      Pictures, paper, words
     Cards.cs      Card faces, characters that move           Art.cs       Unpacks art.bin
     Atlas.cs      Many small pictures on few textures        Particles.cs What flies about, on a grid of big pixels

@@ -72,10 +72,11 @@ const { sounds, music } = await inWebApp(async ({ RATE, MUSIC, look, only }) => 
     synth.coinNotes({ ctx, out: ctx.destination }, name);
     sounds.push(packed(name, mono(await ctx.startRendering())));
   }
-  for (const name of look ? [] : synth.HIT_SOUNDS) {
-    const ctx = new OfflineAudioContext(1, 1.1 * RATE, RATE);
-    synth.hitNotes({ ctx, out: ctx.destination }, name);
-    sounds.push(packed(name, mono(await ctx.startRendering())));
+  // The sounds of a blow, those with several sizes or octaves once each (D-209): "blow-0" to "blow-9".
+  for (const name of look ? [] : synth.HIT_SOUNDS) for (let tier = 0, most = synth.HIT_TIERS[name]; tier <= (most ?? 0); tier++) {
+    const ctx = new OfflineAudioContext(1, 2.6 * RATE, RATE);
+    synth.hitNotes({ ctx, out: ctx.destination }, name, 1, tier);
+    sounds.push(packed(most === undefined ? name : `${name}-${tier}`, mono(await ctx.startRendering())));
   }
   // The story book (D-205): leather, paper, and one breath of the place that is on its picture.
   for (const name of look ? [] : book.BOOK_SOUNDS) {

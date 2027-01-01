@@ -55,7 +55,7 @@ public sealed class RoadPlay {
         Gain Own(BossDid x) => new(x.Hit, x.Times, null, Does(x), char.ToUpperInvariant(x.What[0]) + x.What[1..], Sound: x.Slip ? "slip" : x.Times > 0 ? "fury" : x.Hit < 0 ? "bounce" : null);
         return [.. mate, .. own.Where(x => x.Slip).Select(Own), .. did.Select(x => new Gain(x.Hit, x.Times, x.Id, Said(x), Theme.Say(Road.Of(x.Id).Name), x.Hurt > 0, Sound: x.Id == "worm" ? "bite" : x.Hit != 0 || x.Times > 0 ? null : x.Hurt < 0 ? "ward" : x.Heal > 0 ? "mend" : null)), .. own.Where(x => !x.Slip).Select(Own)];
     }
-    public RoundBlow Blow() { var (toBoss, toYou, _, _, _, _, _) = At.LastRound(); return new(At.Battle.Blows[^1].Base, Gains(), toBoss, toYou, At.Boss.Mate is null ? null : "Half of your points"); }
+    public RoundBlow Blow() { var (toBoss, toYou, _, _, _, _, _) = At.LastRound(); return new(At.Battle.Blows[^1].Base, Gains(), toBoss, toYou, At.Boss.Mate is null ? null : "Half of your points", toBoss / (double)At.Boss.Life.Boss, At.Battle.Blows[^1] is { Boss: 0 } or { Rose: true }); }
 
     // ---- words ----------------------------------------------------------------------------------------
     /// <summary>What starting over means.</summary>
