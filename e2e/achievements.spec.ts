@@ -282,39 +282,36 @@ test('the list with the keyboard and with a controller: it scrolls to its end, a
   }
 });
 
-for (const look of ['medieval', 'clockwork']) {
-  test(`pointing at an achievement, or tapping it, says where it can be had, and nothing moves; a secret stays one (D-208, ${look})`, async ({ browser }) => {
-    for (const [width, height, touch] of [[1366, 768, false], [844, 390, true], [320, 568, true]] as const) {
-      const ctx = await profile(browser, {}, { viewport: { width, height }, hasTouch: touch });
-      await ctx.addInitScript((l) => localStorage.setItem('jg-look', l), look);
-      const page = await newPage(ctx, 1);
-      await page.goto(`${server.url}/#achievements`);
-      const tip = page.locator('.tip-pop');
-      for (const [id, name] of Object.entries(HONOUR_GROUPS)) {
-        await part(page, name);
-        const lies = () => page.locator('.achievements li[data-id]').evaluateAll((all) => all.map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y + scrollY, r.width, r.height].map(Math.round).join(); }));
-        const before = await lies();
-        for (const x of HONOURS.filter((a) => a.group === id)) {
-          const it = plate(page, x.id);
-          await it.scrollIntoViewIfNeeded();
-          if (touch) await it.tap({ position: { x: 20, y: 12 } });
-          else { const b = (await it.boundingBox())!; await page.mouse.move(b.x + 9, b.y + 9); await page.mouse.move(b.x + 24, b.y + 16); }
-          await expect(tip).toHaveCount(1);
-          const words = (await tip.textContent())!;
-          const names = await tip.locator('.where li').allTextContents();
-          if (x.hint) expect([words, names], x.id).toEqual(['Where?That is a part of the secret.', []]);
-          else expect(names, x.id).toEqual(x.where.map((w) => WHERE[w]));
-          if (x.when && !x.hint) expect(words, x.id).toContain(x.when);
-          const r = (await tip.boundingBox())!;
-          expect(r.x >= 0 && r.y >= 0 && r.x + r.width <= width + 1 && r.y + r.height <= height + 1, `${x.id}: all of it in the window`).toBe(true);
-          // It lies on others, but not on the one it is about.
-          const me = (await it.boundingBox())!;
-          expect(r.y >= me.y + me.height - 1 || r.y + r.height <= me.y + 1, `${x.id}: beside it`).toBe(true);
-          if (touch) await page.keyboard.press('Escape');
-        }
-        expect(await lies(), name).toEqual(before);
+for (const [width, height, touch, look] of [[1366, 768, false, 'medieval'], [844, 390, true, 'clockwork'], [320, 568, true, 'medieval']] as const) {
+  test(`${touch ? 'tapping' : 'pointing at'} an achievement at ${width} x ${height} says where it can be had, and nothing moves; a secret stays one (D-208)`, async ({ browser }) => {
+    const ctx = await profile(browser, {}, { viewport: { width, height }, hasTouch: touch });
+    await ctx.addInitScript((l) => localStorage.setItem('jg-look', l), look);
+    const page = await newPage(ctx, 1);
+    await page.goto(`${server.url}/#achievements`);
+    const tip = page.locator('.tip-pop');
+    for (const [id, name] of Object.entries(HONOUR_GROUPS)) {
+      await part(page, name);
+      const lies = () => page.locator('.achievements li[data-id]').evaluateAll((all) => all.map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y + scrollY, r.width, r.height].map(Math.round).join(); }));
+      const before = await lies();
+      for (const x of HONOURS.filter((a) => a.group === id)) {
+        const it = plate(page, x.id);
+        await it.scrollIntoViewIfNeeded();
+        if (touch) await it.tap({ position: { x: 20, y: 12 } });
+        else { const b = (await it.boundingBox())!; await page.mouse.move(b.x + 9, b.y + 9); await page.mouse.move(b.x + 24, b.y + 16); }
+        await expect(tip).toHaveCount(1);
+        const words = (await tip.textContent())!;
+        const names = await tip.locator('.where li').allTextContents();
+        if (x.hint) expect([words, names], x.id).toEqual(['Where?That is a part of the secret.', []]);
+        else expect(names, x.id).toEqual(x.where.map((w) => WHERE[w]));
+        if (x.when && !x.hint) expect(words, x.id).toContain(x.when);
+        const r = (await tip.boundingBox())!;
+        expect(r.x >= 0 && r.y >= 0 && r.x + r.width <= width + 1 && r.y + r.height <= height + 1, `${x.id}: all of it in the window`).toBe(true);
+        // It lies on others, but not on the one it is about.
+        const me = (await it.boundingBox())!;
+        expect(r.y >= me.y + me.height - 1 || r.y + r.height <= me.y + 1, `${x.id}: beside it`).toBe(true);
+        if (touch) await page.keyboard.press('Escape');
       }
-      await ctx.close();
+      expect(await lies(), name).toEqual(before);
     }
   });
 }

@@ -126,8 +126,11 @@ test('controller alone: from the title page through the setup, a bid and a card 
   await expect(bots).toBeFocused();
   await press(page, 'dleft');
   await expect(bots).toHaveValue('2');
+  // Above everything stands the way back (D-207), and down leads from there into the page again.
   await press(page, 'up');
-  await expect(bots).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Back' })).toBeFocused();
+  await press(page, 'down');
+  await expect(name).toBeFocused();
   await press(page, 'down');
   await press(page, 'bottom');
   await expect(page.getByRole('radio').first()).toBeChecked();
@@ -191,7 +194,7 @@ test('controller alone: from the title page through the setup, a bid and a card 
   await expect(dialog).toContainText('Leave to the main menu?');
   await press(page, 'dright');
   await press(page, 'bottom');
-  await expect(solo).toBeFocused();
+  await expect(page.getByRole('button', { name: /^Story mode/ })).toBeFocused();
 });
 
 test('controller: hints and the frame only while it is used; without one nobody is asked', { tag: '@quick' }, async ({ browser }) => {
@@ -226,14 +229,14 @@ test('controller: hints and the frame only while it is used; without one nobody 
   await plug(page, 2);
   await looked(page);
   await press(page, 'right', 2);
-  await expect(page.getByRole('button', { name: 'Start the story' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Set up a game' })).toBeVisible();
   // Two at once: both may.
   await plug(page, 0);
   await looked(page);
   await press(page, 'bottom', 0);
-  await expect(page.getByRole('heading', { name: 'Free play' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Set up a game' })).toBeVisible();
   await press(page, 'right', 2);
-  await expect(page.getByRole('button', { name: /^Story mode/ })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Set up a game' })).toBeFocused();
 });
 
 test('controller: a held button does nothing on the next screen, and nothing happens in the background', async ({ browser }) => {
@@ -381,7 +384,7 @@ test('controller: the Road, from the home page over a keepsake to the first bid 
   await expect(page.getByRole('button', { name: 'Fight' })).toBeFocused();
   await press(page, 'bottom');
   await setSpeed(page, FAST);
-  await expect(page.locator('button.bid').first()).toBeFocused({ timeout: 30_000 });
+  await expect(page.locator('button.bid:enabled').first()).toBeFocused({ timeout: 30_000 }); // (Wanda may forbid the first one)
   await setSpeed(page, 1);
   await press(page, 'bottom');
   await expect(page.locator('.seat.me .seat-stats')).not.toContainText('bidding');
