@@ -40,6 +40,7 @@ button.book-part:hover:not(:disabled) { background: rgba(94, 48, 20, 0.14); }
 /* ---- the shelf ---- */
 .shelf { color: #f3e6c8; animation: book-in 0.2s steps(5); }
 .shelf-head { position: absolute; left: 0; right: 0; top: 0; padding: 14px max(20px, env(safe-area-inset-left)) 0; display: grid; gap: 6px; }
+.shelf .shelf-head > .page-head { position: static; margin: 0; padding: 0; background: none; border: none; } /* on the wall, not on paper */
 .shelf-head h1 { font-size: 34px; color: #ffe9a8; }
 .shelf-head p { margin: 0; max-width: 74ch; font-size: 19px; line-height: 1.3; }
 .shelf-head .shelf-anew { color: #ffe27a; }
@@ -74,3 +75,9 @@ button.shelf-book:active:not(:disabled) { transform: none; }
 }
 @media (max-width: 359px) { .shelf-head p { font-size: 15.5px; } .shelf-label small { font-size: 14.5px; } }
 :root.calm { .book, .shelf, .shelf-cover { animation: none; transition: none; } }
+@media (min-aspect-ratio: 13/10) and (max-height: 520px) {
+  .shelf-head { padding-top: 6px; gap: 2px; }
+  .shelf-head p { max-width: none; font-size: 15px; line-height: 1.15; }
+  .shelf .shelf-head h1 { font-size: 24px; } .shelf .shelf-head .back { min-height: 38px; }
+  .shelf-label { padding-top: 12px; } .shelf-label b { font-size: 19px; } .shelf-label small { font-size: 14px; line-height: 1.1; }
+}

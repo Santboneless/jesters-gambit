@@ -88,6 +88,8 @@ test('the tale: two books, the world, the letter, a win, what comes of it, and o
   // Nobody hears of an old story who had none.
   await expect(page.getByRole('dialog', { name: 'Two books' })).toBeVisible();
   await expect(page.getByText('written anew')).toHaveCount(0);
+  // Its name stands on the dark wall, not on a strip of paper, where nobody could read it.
+  expect(await page.locator('.shelf .page-head').evaluate((e) => getComputedStyle(e).backgroundImage + getComputedStyle(e).backgroundColor)).toBe('nonergba(0, 0, 0, 0)');
   await button(page, /^The Old Kingdom/).click();
   // The world and the letter, page by page, with Enter alone.
   for (const text of [...TALE.world, ...TALE.begin]) {
