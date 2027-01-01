@@ -551,7 +551,7 @@ wait 300
 shot 49-its-story
 # What has been told so far can be read again.
 click tale
-until book:next
+until book:part:goblin
 wait 600
 shot 49-its-contents
 key esc
