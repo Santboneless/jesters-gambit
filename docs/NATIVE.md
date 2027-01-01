@@ -36,7 +36,7 @@ Still missing: chat and emotes when you play online (NEW-14 in [the plan](PLAN.m
 
 It uses the same save file as the Electron program, so stars, progress and statistics are the same in both ([DESKTOP.md](DESKTOP.md) says where it lies). Don't run both at once. Only a game that is on stays in the program it was begun in (D-194).
 
-What is there: the title page and the Jester's welcome, the tutorial, lessons for each mode, for the first boss and for playing well, examples that play by themselves (*Watch*), How to play with both of them, free play with every option (3 to 12 players), a short game with one click, the whole story with its seventeen bosses, their entrances and its tale, the four roads with their 15 bosses, all keepsakes and *Double or Nothing*, the daily deal, the weekly challenge, Sealed Fate with its lessons, achievements with the card backs and tablecloths they bring, days in a row, the trick that decided a game, your statistics, the coin toss, scoreboard, rules at hand, sound and music, the effects of every card, both themes, Settings (picture, movement, sound, your own keys; also in the middle of a game), playing with a controller, online with friends in the browser or in this program (*Play online* on the Solo page), ranked play there with your rating, its chart and the ladder, full screen, any window shape, and *Less motion* (in the Settings): nothing shakes, flies or flickers. Until you choose, it is as Windows is set (*Accessibility > Visual effects*). What is not there: Sealed Fate online (alone against bots it is); a room that is set to it says so.
+What is there: the title page and the Jester's welcome, the tutorial, lessons for each mode, for the first boss and for playing well, examples that play by themselves (*Watch*), How to play with both of them, free play with every option (3 to 12 players), a short game with one click, the whole story with its seventeen bosses, their entrances and its tale, the four roads with their 15 bosses, all keepsakes and *Double or Nothing*, the daily deal, the weekly challenge, Sealed Fate with its lessons, achievements with the card backs and tablecloths they bring, days in a row, the trick that decided a game, your statistics, the coin toss, scoreboard, rules at hand, sound and music, the effects of every card, both themes, Settings (picture, movement, sound, your own keys; also in the middle of a game), playing with a controller, online with friends in the browser or in this program (*Play online* on the home page), ranked play there with your rating, its chart and the ladder, full screen, any window shape, and *Less motion* (in the Settings): nothing shakes, flies or flickers. Until you choose, it is as Windows is set (*Accessibility > Visual effects*). What is not there: Sealed Fate online (alone against bots it is); a room that is set to it says so.
 
 ## Two versions, one game
 The danger of a second version is that the two drift apart. These things keep them together:
@@ -52,7 +52,7 @@ The danger of a second version is that the two drift apart. These things keep th
 - **Lessons and How to play are written once.** The same script takes the lessons from `packages/game-engine/src/tutorial.ts` the examples from `showcases.ts`, and the words and signs of How to play and of the Jester's welcome from `howto.tsx` and `intro.tsx`: `lessons.json`, `showcases.json` and `guide.json`. It reads the page itself (`tools/words.mjs`), so there is nothing to keep in step by hand, and it stops when the page is built in another way. How each example stands after every step is compared like the games (`tools/showcases.mjs`). **So after changing a lesson, an example or How to play: `node native/tools/share.mjs`**, or the check on GitHub fails.
 - **Art is drawn once.** `node native/tools/bake.mjs` opens the web app in a browser, lets it paint the cards, their moves, the room, the night and the icons, and packs all of it into `Game/data/art.bin` (0.5 MB). The effects of the cards are played there too, and what they throw when is written down in `effects.bin`. Run it after changing any of these.
 - **Sounds are made once.** `node native/tools/sounds.mjs` does the same with the recordings, the cards' own sounds and the music: `sounds.bin` and `music.bin` (5.7 MB, D-104). `node native/tools/entrances.mjs` records the sounds of the entrances the same way, into a file of their own: `entrances.bin` (0.4 MB, D-116).
-- **Themes are files of their own** (D-115). `art.bin`, `effects.bin` and `sounds.bin` hold the Old Kingdom and what all themes share; `art-clockwork.bin` (0.7 MB), `effects-clockwork.bin`, `sounds-clockwork.bin` (1.1 MB), `entrances-clockwork.bin` (0.1 MB), and `music-clockwork.bin` and `music-airship.bin` (its two bands, 4.4 MB each, D-123, D-125) only what is different in the Clockwork Court; `looks.bin` what the themes are called. `bake.mjs` writes all of them, `bake.mjs clockwork` only that theme's; the sounds: `node native/tools/sounds.mjs clockwork`, or only one band's music: `… sounds.mjs clockwork airship`; the entrances: `node native/tools/entrances.mjs clockwork`. Who can play in which theme is a list at the top of `Sound.cs`; a test of the web app compares it with the browser's (`themes/clockwork/bands.ts`). A new theme of the web version needs these commands, a line in `share.mjs`, and what stands round its bosses (`Scenery` in `Entrance.cs`); apart from that and the list, nothing in C# knows the themes by name except the old one.
+- **Themes are files of their own** (D-115). `art.bin`, `effects.bin`, `book.bin` (the pictures of its book, D-205) and `sounds.bin` hold the Old Kingdom and what all themes share; `art-clockwork.bin` (0.7 MB), `effects-clockwork.bin`, `sounds-clockwork.bin` (1.1 MB), `entrances-clockwork.bin` (0.1 MB), and `music-clockwork.bin` and `music-airship.bin` (its two bands, 4.4 MB each, D-123, D-125) only what is different in the Clockwork Court; `looks.bin` what the themes are called. `bake.mjs` writes all of them, `bake.mjs clockwork` only that theme's; the sounds: `node native/tools/sounds.mjs clockwork`, or only one band's music: `… sounds.mjs clockwork airship`; the entrances: `node native/tools/entrances.mjs clockwork`. Who can play in which theme is a list at the top of `Sound.cs`; a test of the web app compares it with the browser's (`themes/clockwork/bands.ts`). A new theme of the web version needs these commands, a line in `share.mjs`, and what stands round its bosses (`Scenery` in `Entrance.cs`); apart from that and the list, nothing in C# knows the themes by name except the old one.
 
 Is port 5198 taken? `PORT=5199 node native/tools/bake.mjs`. Art comes out the same every time; sounds differ in a few bits from one run to the next, so only commit them when they were changed.
 
@@ -82,14 +82,16 @@ native/
     data/         Made by tools/share.mjs
   Game/         The program: window, screens, drawing
     Program.cs    The window, the loop, and the robot that plays for the tests
-    StoryPages.cs The way of the story and its tale (storypage.tsx)
-    Screens.cs    Title, solo, free play, a boss             Table.cs     The table: seats, cards, trump
+    StoryPages.cs The way of the story (storypage.tsx)
+    Book.cs       The book and its shelf (book.tsx); BookArt.cs: covers, paper, leaves; PlaceArt.cs: the living pictures. Numbers: Engine, from bookplan.ts
+    Home.cs       The first page, and free play with its twists (homepanels.tsx, solomenu.tsx)
+    Screens.cs    Title, setting up a game, a boss           Table.cs     The table: seats, cards, trump
     TableWords.cs What you can do, results, coin, menu       Fight.cs     Life bars and what a boss says
     Stakes.cs     How the bids stand: glow, heartbeat, crack
     Layout.cs     Who sits where (tablelayout.ts)            Wheel.cs     The turn wheel
     Coin.cs       The coin, how it turns (coin.ts)              CoinStage.cs  Its stage: draws, and Double or Nothing
     FightPages.cs The results of a fight and its rounds, FightWords.cs: the words and numbers of them (fightresult.tsx, fightsum.ts)
-    Blow.cs       The blow after a round: counted, multiplied, thrown (blow.tsx)
+    Blow.cs       The blow after a round: counted, multiplied, thrown (blow.tsx); how much of everything and when: Engine/Force.cs (D-209)
     Ui.cs         Buttons, mouse and keyboard                Draw.cs      Pictures, paper, words
     Cards.cs      Card faces, characters that move           Art.cs       Unpacks art.bin
     Atlas.cs      Many small pictures on few textures        Particles.cs What flies about, on a grid of big pixels
@@ -100,11 +102,11 @@ native/
     Cover.cs      What lies over a page for a while, and the grid it is painted on
     Entrance.cs   A boss's entrance, you against it          Summon.cs    The Sorcerer's entrance, and his second life
     Theme.cs      Which theme is worn, its colours and words, the sky and towers beside the pages
-    Picker.cs     Where a theme is chosen                    DailyDeal.cs The daily deal: Solo page, table, line to copy
+    Picker.cs     Where a theme is chosen                    DailyDeal.cs The daily deal: table, line to copy
     Statistics.cs The page with your numbers               Controller.cs Its buttons as keys of Ui.cs
     RoadPages.cs  The Road: which of the five, your best runs, the choice before a fight, what stands on its boss's page
     RoadTable.cs  A fight on the Road: what you carry, what you can use, what a round did
-    Keepsakes.cs  Their pictures, tiles and tips           WeeklyChallenge.cs  The week: its panel and its page
+    Keepsakes.cs  Their pictures, tiles and tips           WeeklyChallenge.cs  The week: the page before it, and its table
     SealedTable.cs  Sealed Fate's own table; SealedWords.cs its bar, results and Menu; SealedTutor.cs its lessons
     KeptGames.cs  Games that wait for you: "Go on playing", and the question before a new one
     Honours.cs    Achievements, card backs, tablecloths, days in a row, the deciding trick

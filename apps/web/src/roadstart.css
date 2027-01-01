@@ -43,7 +43,6 @@ button.road-pick {
 }
 @media (max-height: 520px) and (min-aspect-ratio: 13/10) {
   .road-start { gap: 8px; }
-  .road-start .setup-head { padding-right: 40px; }
   .road-start-panel { grid-template-columns: 1fr minmax(0, 1.15fr); padding: 8px 12px; gap: 6px 14px; }
   .roads, .road-about { grid-column: 1 / -1; } .roads { gap: 6px; }
   button.road-pick { padding: 4px 8px 6px; gap: 2px; } .road-pick-name { font-size: 18px; } .road-pick-count { font-size: 14px; } .road-pips { gap: 2px; } .road-pips i { height: 6px; }
@@ -64,10 +63,12 @@ button.road-pick {
 /* The smallest phones on their side: "Set out" in sight. */
 @media (max-height: 350px) and (min-aspect-ratio: 13/10) {
   .road-start { gap: 5px; }
-  .road-start .setup-head .muted { display: none; }
-  .road-start .setup-head h1 { font-size: 22px; line-height: 1; }
   .road-start-panel { padding-block: 5px; gap: 3px 12px; }
   .road-how li:nth-child(4) { display: none; } /* the treasures: the way there shows them in gold */
   .road-start .road-stars-at { display: none; } /* the stars stand on the roads, and at the end of one it says how many points the next takes */
   .road-how { font-size: calc(12px / var(--page, 1)); line-height: 1.08; gap: 1px; }
+}
+/* On a phone held sideways "Set out" stays in reach, whatever there is to read. */
+@media (max-height: 520px) and (min-aspect-ratio: 13/10) {
+  .road-start > .setup-actions { position: sticky; bottom: 0; z-index: 5; margin: 0 -8px; padding: 5px 8px; background: var(--paper) var(--tex-speckle) 0 0 / 192px 192px; }
 }

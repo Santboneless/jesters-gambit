@@ -1,0 +1,45 @@
+{
+ "BOOK_MS": {"rise":260,"open":760,"turn":560,"shut":420,"gone":160,"parallax":2600,"taken":420,"step":14},
+ "CAST_SUIT": {
+  "medieval": {"1":"hearts","3":"clubs","4":"clubs","5":"diamonds","9":"spades","10":"spades","12":"diamonds","14":"diamonds","23":"hearts","27":"spades"},
+  "clockwork": {
+   "1": "diamonds",
+   "2": "spades",
+   "3": "hearts",
+   "4": "clubs",
+   "5": "diamonds",
+   "6": "clubs",
+   "7": "spades",
+   "9": "diamonds",
+   "10": "spades",
+   "11": "hearts",
+   "12": "diamonds",
+   "23": "hearts",
+   "28": "spades"
+  }
+ },
+ "DEPTH": {"back":3,"cast":1,"boss":0,"front":-5},
+ "EDGE": 5,
+ "HEARD": {
+  "leaves": "air-wind",
+  "snow": "air-wind",
+  "petals": "air-wind",
+  "rain": "air-rain",
+  "embers": "air-fire",
+  "steam": "air-steam",
+  "bubbles": "air-water",
+  "stars": "air-night",
+  "fireflies": "air-night"
+ },
+ "IDLE_MS": 66,
+ "MANY": {"leaves":11,"snow":30,"rain":42,"embers":16,"dust":16,"stars":18,"steam":9,"bubbles":13,"fireflies":11,"petals":13},
+ "PIC": {"w":136,"h":96},
+ "SHELF": {
+  "title": "Two books",
+  "again": "The books",
+  "about": "Which one shall be read? The whole game will look like the book you open. You can change that at any time in Settings.",
+  "anew": "The tale has been written anew, so it begins again for everybody. What you had unlocked is still yours.",
+  "lines": {"medieval":"A letter, an empty card, and a long way to the Jester.","clockwork":"A telegram, a brass key, and a machine that is tired of losing."},
+  "lost": "That book could not be fetched. Check your connection and try again."
+ }
+}

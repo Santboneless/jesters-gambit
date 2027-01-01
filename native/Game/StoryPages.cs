@@ -1,6 +1,6 @@
-// The way of story mode (storypage.tsx, D-196): all stops in their order, like steps on a map. Above it stands where you are: the
-// piece of the tale that is due, letter by letter, then the next stop. Whoever is in a hurry clicks on a boss. And the tale so
-// far, to read it again.
+// The way of story mode (storypage.tsx, D-196, D-205): first the next stop, large, with its place and who sits there; below it all stops
+// in their order, one behind the other like steps on a map: small windows on the places, shut where nobody has been. The tale
+// itself is told in the book (Book.cs), which opens over this page; when it does is decided here.
 namespace JestersGambit.Desktop;
 using Engine;
 using static Draw;
@@ -8,36 +8,57 @@ using static Draw;
 public sealed class Story : Page {
     static readonly Dictionary<string, Suit> suits = new() { ["goblin"] = Suit.Clubs, ["witch"] = Suit.Clubs, ["crusader"] = Suit.Diamonds, ["basilisk"] = Suit.Clubs, ["hydra"] = Suit.Spades, ["sphinx"] = Suit.Diamonds, ["dragon"] = Suit.Hearts, ["lich"] = Suit.Spades,
         ["queen"] = Suit.Hearts, ["golem"] = Suit.Diamonds, ["kraken"] = Suit.Spades, ["giant"] = Suit.Clubs, ["siren"] = Suit.Hearts, ["demon"] = Suit.Hearts, ["king"] = Suit.Diamonds };
-    public static Card CardOf(Boss b) => b.Card == "wizard" ? Card.Wizard(1) : b.Card == "jester" ? Card.Jester(1) : Card.Number(suits.GetValueOrDefault(b.Id, Suit.Hearts), int.Parse(b.Card));
-    /// <summary>For the solo page: how far the story is, who comes next, and three faces for the picture.</summary>
-    public static (int Beaten, Boss[] List, Boss? Next, Boss[] Faces) SoFar(Save s) {
+    /// <summary>The boss as it is; it moves and sounds like the card with its picture.</summary>
+    public static Card CardOf(Boss b) => AsCard(b) with { Boss = (byte)(1 + Bosses.All.TakeWhile(x => x.Id != b.Id).Count()) };
+    /// <summary>Its card in the deck.</summary>
+    public static Card AsCard(Boss b) => b.Card == "wizard" ? Card.Wizard(1) : b.Card == "jester" ? Card.Jester(1) : Card.Number(suits.GetValueOrDefault(b.Id, Suit.Hearts), int.Parse(b.Card));
+    /// <summary>For the home page: how far the story is, and who comes next.</summary>
+    public static (int Beaten, Boss[] List, Boss? Next) SoFar(Save s) {
         var way = s.Way;
         Boss[] list = [.. way.Listed.Select(Theme.Dress)];
         var next = way.Next();
-        int i = Array.FindIndex(Journey.Stops, b => b.Id == next?.Id), mid = Math.Clamp(i < 0 ? Journey.Stops.Length - 2 : i, 1, Journey.Stops.Length - 2);
-        return (list.Count(b => way.Of[b.Id].Beaten), list, next is null ? null : Theme.Dress(next), Journey.Stops[(mid - 1)..(mid + 2)]);
+        return (list.Count(b => way.Of[b.Id].Beaten), list, next is null ? null : Theme.Dress(next));
     }
 
-    /// <summary>What is told now, on which page, since when, and whether the reader was faster.</summary>
-    string? what;
-    int page;
-    double since;
-    bool all;
-    public Story(App app) : base(app) => (what, since) = (app.Save.Tale.Now, app.Ui.Now + 250);
-    public override void Dressed() => page = 0;
-    protected override float Full => RoadPage.Broad(D);
+    // ---- the book ---------------------------------------------------------------------------------------
+    static Boss Last => Bosses.All.First(b => b.Secret);
+    /// <summary>All the others are beaten: the last one comes by himself, once, as soon as the tale is told so far.</summary>
+    static bool Waits(App app) => app.Save.Way.Open(Last) && !app.Save.LastCame;
+    static void Told(App app, IEnumerable<string> what) { using var _ = app.Save.Together(); foreach (var w in what.Distinct()) app.Save.Tale = app.Save.Tale.Tell(w); }
+    /// <summary>A book was taken from the shelf.</summary>
+    bool chosen;
+    /// <summary>On the way the book opens by itself as long as there is something new in it; before anything has been told, the two books stand on their shelf.</summary>
+    void Tell() {
+        var now = App.Save.Tale;
+        if (now.AtShelf && !chosen) { App.Lay(new Shelf(App, again: false, () => chosen = true, App.Home)); return; }
+        var pages = Theme.Tale.ToTell(now);
+        if (pages.Length == 0) { if (Waits(App)) Entrance.Choose(App, Last); return; }
+        App.Lay(new Book(App, pages, now.Now == "begin" ? "Set out" : Waits(App) ? "Who is there?" : "Go on", () => Told(App, pages.Select(p => p.What)), what => Told(App, [what])));
+    }
+    /// <summary>The other book: it only tells of its world, if that hasn't been told. (Whoever has heard nothing yet hears the letter at once: Tell.)</summary>
+    void Books() => App.Lay(new Shelf(App, again: true, () => {
+        var world = App.Save.Tale.AtShelf ? [] : Theme.Tale.WorldToTell(App.Save.Tale);
+        if (world.Length > 0) App.Lay(new Book(App, world, "Go on", () => Told(App, world.Select(p => p.What))));
+    }, () => { }));
+    /// <summary>To a boss's page. The first time the book tells first what you find there. `from`: where it is on the page.</summary>
+    public static void Meet(App app, Boss boss, (float X, float Y, float Z)? from = null) {
+        if (boss.Secret && Waits(app)) { Entrance.Choose(app, boss); return; }
+        var pages = Theme.Tale.Arrival(boss.Id, app.Save.Tale);
+        if (pages.Length == 0) { Entrance.Choose(app, boss, from); return; }
+        var name = Theme.Dress(boss).Name;
+        app.Lay(new Book(app, pages, $"Meet {(name.StartsWith("The ", StringComparison.Ordinal) ? "the " + name[4..] : name)}", () => { Told(app, [boss.Id]); Entrance.Choose(app, boss); }));
+    }
 
+    // ---- the page ---------------------------------------------------------------------------------------
+    public Story(App app) : base(app) => Art.Book(Theme.Worn); // its pictures, beside the game
+    protected override float Full => RoadPage.Broad(D);
     const int Across = 9;
-    const float Gap = 15, Now = 128;
+    const float Gap = 14, Down = 14;
     /// <summary>The way goes to the right in the first row and back in the next.</summary>
     static (int Row, int Col) Spot(int i) => (i / Across, i / Across % 2 == 0 ? i % Across : Across - 1 - i % Across);
 
-    /// <summary>The last one waits to make his entrance.</summary>
-    bool Waits => App.Save.Way.Listed.Any(b => b.Secret) && App.Save[Summon.SeenKey] is null;
-    /// <summary>Told, or the player has gone on without it.</summary>
-    void Told() { if (what is not null) App.Save.Tale = App.Save.Tale.Tell(what); }
-
     protected override void Inside() {
+        if (App.Cover is null) { Tell(); if (App.Cover is not null || App.Screen != this) return; }
         var s = App.Save;
         var way = s.Way;
         var level = s.Level;
@@ -45,173 +66,117 @@ public sealed class Story : Page {
         bool whole = list.Length > Journey.Stops.Length;
         var next = way.Next() is { } n ? Theme.Dress(n) : null;
         float right = X + Full;
-        float w = D.Text("Story mode", X, Top + 22, 40, Ink);
+        float at0 = Back(() => App.Go(new Home(App))), w = at0 - X + D.Text("Story mode", at0, Top + 22, 40, Ink);
         var tag = $"{list.Count(b => way.Of[b.Id].Stars.GetValueOrDefault(level) > 0)} of {list.Length} beaten on {level}";
         D.Sheet(new(X + w + 14, Top + 9, D.Width(tag, 18) + 20, 29), Light, 2, 0);
         D.Text(tag, X + w + 24, Top + 23, 18, Ink);
-        float levels = Enum.GetValues<Difficulty>().Sum(l => Ui.Wide(l.ToString()) + 3) - 9;
-        App.Levels(right - levels, Top + 3);
-        D.Para(Theme.Story(whole) ?? (whole ? "The Jester was only the messenger. The one who dealt the first card has taken his seat."
-            : "The Jester has challenged the whole kingdom, and it is a long way to his table. Points you score hurt your opponent, points you lose hurt you."), X, Top + 48, Full - levels - 30, 18, Muted, 1.05f);
+        App.Levels(right - Enum.GetValues<Difficulty>().Sum(l => Ui.Wide(l.ToString()) + 3) + 9, Top);
 
-        // Where you are.
-        var b = new Box(X, Top + 96, Full, Now);
-        if (App.Cover is null && Waits && what is null or "begin") Then = () => Entrance.Choose(App, list[^1]);
-        bool night = what is null && next is { Secret: true };
-        D.Sheet(b, night ? "#2c1d4d" : "#e2d1a4", 3, 0);
-        if (what is not null) Telling(b); else Next(b, next, night, list.Length);
+        // The way first: how much room is left above it is the next stop's.
+        float px = Math.Max(1, MathF.Round(D.K)) / D.K, wide = (Full - (Across - 1) * Gap) / Across;
+        int cw = Math.Min(BookPlan.PicW, (int)((wide - 6) / px)), ch = Math.Min(BookPlan.PicH, (int)(78 / px));
+        float pw = cw * px + 6, ph = ch * px + 6, tall = ph + 57, y = Bottom - 2 * tall - Down + 2;
+        Box Tile(int i) { var (row, col) = Spot(i); return new(X + col * (wide + Gap), y + row * (tall + Down), wide, tall); }
+        Box Pic(int i) => Tile(i) is var q ? new(q.Cx - pw / 2, q.Y, pw, ph) : default;
 
-        // The way.
-        float y = b.B + 20, h = Math.Min(176, (Bottom - 60 - y - 24) / 2), wide = (Full - (Across - 1) * Gap) / Across, z = Math.Min(.5f, (h - 74) / CardH);
-        Box Tile(int i) { var (row, col) = Spot(i); return new(X + col * (wide + Gap), y + row * (h + 24), wide, h); }
+        // What there is to read and to watch.
+        void Again() => App.Go(new Story(App));
+        float line = y - 50, at = X;
+        void Small(string id, string label, Action go) { float tw = Ui.Wide(label, 17); Press(id, new(at, line, tw, 38), label, go, Desktop.Look.Paper, 17); at += tw + 8; }
+        Small("tale", "The tale so far", () => App.Lay(new Book(App, Theme.Tale.SoFar(App.Save.Way, App.Save.Tale), () => { })));
+        Small("books", "The books", Books);
+        float watch = Watch.Wide(D, "Watch a battle", 17);
+        Watch.Offer(App, "story", at + watch, line + 19, Again, label: "Watch a battle", high: 38);
+        at += watch + 8;
+        Small("learn", "Play the lesson", () => Tutor.Start(App, Lessons.Battle.Id, Again));
+        at += 10;
+
+        NextStop(new(X, Top + 70, Full, line - 12 - Top - 70), next, list.Length);
+
         for (int i = 0; i + 1 < list.Length; i++) {
-            var (a, c) = (Tile(i), Tile(i + 1));
+            var (a, c) = (Pic(i), Pic(i + 1));
             var tone = way.Of[list[i].Id] is { Beaten: true } or { Passed: true } ? Crimson : Edge;
             bool down = Spot(i).Row != Spot(i + 1).Row;
-            float x0 = down ? a.Cx : Math.Min(a.R, c.R), y0 = down ? a.B + 5 : a.Cy;
-            for (int k = 0; k < (down ? 3 : 2); k++) D.Fill(down ? x0 - 2 : x0 + 2 + k * 7, down ? y0 + k * 7 : y0 - 2, 4, 4, tone);
+            // Down beside the words of the last stop of a row, to the right or to the left between the windows.
+            float x0 = down ? X + Full + 3 : (Math.Min(a.R, c.R) + Math.Max(a.X, c.X)) / 2, y0 = down ? a.B : a.Cy;
+            if (down) { D.Fill(a.R + 1, a.Cy - 3, x0 - a.R + 1, 5, tone); D.Fill(c.R + 1, c.Cy - 3, x0 - c.R + 1, 5, tone); for (float q = a.Cy + 7; q < c.Cy - 8; q += 10) D.Fill(x0 - 3, q, 5, 6, tone); }
+            else for (int k = -1; k < 1; k++) D.Fill(x0 + k * 9 + 2, y0 - 3, 5, 5, tone);
         }
         for (int i = 0; i < list.Length; i++) {
             var boss = list[i];
             bool open = way.Open(boss), here = boss.Id == next?.Id, passed = way.Passed(boss);
-            var q = Tile(i);
+            Box q = Tile(i), pic = Pic(i);
             var id = $"boss:{boss.Id}";
-            bool hit = Ui.Hit(id, q, open), up = open && (Ui.Hover(id) || Ui.Marked(id));
-            if (here || (boss.Secret && open)) D.Fill(q.Grow(4), boss.Secret ? "#b18af0" : Gold);
-            D.Sheet(q, !open ? "#ded0aa" : boss.Secret ? "#2c1d4d" : here ? "#f6dc95" : up ? "#fff6dd" : Light, 3, open ? 4 : 0);
-            var card = (X: q.Cx, Y: q.Y + 8 + CardH * z / 2 - (up ? 3 : 0), Z: z);
-            if (App.Cover is Entrance e && e.Boss.Id == boss.Id) { } // its card has left the tile
-            else if (open) D.Card(CardOf(boss), card.X, card.Y, z); else D.Back(card.X, card.Y, z, a: .5);
-            float below = q.Y + 14 + CardH * z;
-            var name = open ? boss.Name : $"Boss {i + 1}";
-            var (ink, soft) = boss.Secret ? ((Color)"#ffe9a8", (Color)"#d9c4f5") : (Ink, Muted);
-            D.Text(name, q.Cx, below + 8, D.Fit(name, wide - 10, 18), ink, .5f);
-            if (open) {
-                var place = Theme.Tale.Stops[boss.Id].Place.Replace("The ", ""); // there is little room
-                D.Text(place, q.Cx, below + 25, D.Fit(place, wide - 8, 14.5f, 10), soft, .5f);
-                App.Stars(q.Cx, below + 41, way.Of[boss.Id].Stars.GetValueOrDefault(level), 15);
-            } else D.Text("Locked", q.Cx, below + 26, 15, Muted, .5f);
-            if (way.Of[boss.Id].Beaten) Honours.Tick(D, new(q.R - 27, q.Y + 6, 23, 18));
-            if (passed) { var band = new Box(q.X + 5, q.Y + 38, q.W - 10, 22); D.Sheet(band, Wood, 2, 0); D.Text("Passed by", band.Cx, band.Cy, 15, Cream, .5f); }
-            Ui.Mark(id, q);
-            if (hit) { if (boss.Secret && Waits) Then = () => { Told(); Entrance.Choose(App, boss); }; else Then = () => { Told(); Entrance.Choose(App, boss, card); }; }
+            bool hit = Ui.Hit(id, q, open), lit = open && (Ui.Hover(id) || Ui.Marked(id));
+            if (here) { D.Fill(new Box(pic.X, pic.Y + 6, pic.W, pic.H).Grow(3), Ink.At(.22)); D.Fill(pic.Grow(4), Gold); }
+            else if (lit || (boss.Secret && open)) D.Fill(pic.Grow(3), boss.Secret ? "#7a4cff" : "#c98a1b");
+            D.Fill(pic, Ink);
+            var inner = pic.Grow(-3);
+            if (!open) { D.Shutter(inner, cw, ch); continue; }
+            D.Window(boss.Id, inner, cw, ch);
+            if (way.Of[boss.Id].Beaten) Check(pic.R - 32, pic.Y + 5);
+            D.Text(boss.Name, q.Cx, pic.B + 13, D.Fit(boss.Name, wide, 18), Ink, .5f);
+            if (passed) D.Text("Passed by", q.Cx, pic.B + 30, 15.5f, Crimson, .5f); else App.Stars(q.Cx, pic.B + 30, way.Of[boss.Id].Stars.GetValueOrDefault(level), 16);
+            var place = Theme.Tale.Stops[boss.Id].Place;
+            float size = D.Fit(place, wide + 8, 15.5f, 1);
+            if (size < 13) place = Theme.Tale.Stops[boss.Id].Within[4..]; // there is little room
+            D.Text(place, q.Cx, pic.B + 47, Math.Max(12, D.Fit(place, wide + 8, 15.5f, 1)), Muted, .5f);
+            Ui.Mark(id, pic);
+            if (hit) Then = () => Meet(App, boss, (pic.Cx, pic.Cy, pic.H * 1.2f / FigureHigh));
         }
 
-        // Below it: the way back, and what there is to read and to watch.
-        void Again() => App.Go(new Story(App));
-        Back(() => App.Go(new Solo(App)));
-        float at = X + 98;
-        if (what != "begin") { float tw = Ui.Wide("The tale so far", 17); Press("tale", new(at, Bottom - 44, tw, 44), "The tale so far", () => { Told(); App.Go(new TaleBook(App)); }, Desktop.Look.Paper, 17); at += tw + 10; }
-        float lesson = Ui.Wide("Play the lesson", 17);
-        Press("learn", new(at, Bottom - 44, lesson, 44), "Play the lesson", () => Tutor.Start(App, Lessons.Battle.Id, Again), Desktop.Look.Paper, 17);
-        at += lesson + 10;
-        float watch = Watch.Wide(D, "Watch a battle", 17);
-        Watch.Offer(App, "story", at + watch, Bottom - 22, Again, label: "Watch a battle", high: 44);
-        at += watch + 16;
-        // A battle that waits is worth more than how it all works.
-        if (KeptGames.OfferBattle(App, new(at, Bottom - 48, right - at, 52))) return;
+        // Beside it, what comes: a battle that waits is worth more than how it all works.
+        if (KeptGames.OfferBattle(App, new(at, line - 5, right - at, 46))) return;
         if (next is null) return;
         Boss[] left = [.. list.Where(way.Passed)];
         var note = "Beat a boss at any difficulty to open the next one." + (left.Length > 0 ? $" You have passed by {(left.Length == 1 ? left[0].Name : $"{left.Length} of them")}. There is one more stop, but only for those who have beaten all {Journey.Stops.Length}."
             : whole ? "" : $" They say something happens when all {Journey.Stops.Length} are beaten.");
-        float size = 16;
-        while (size > 12 && D.Height(note, size, right - at, 1.1f) > 48) size -= .5f;
-        D.Para(note, at, Bottom - 22 - D.Height(note, size, right - at, 1.1f) / 2, right - at, size, Muted, 1.1f);
+        float small = 16;
+        while (small > 12 && D.Height(note, small, right - at, 1.1f) > 46) small -= .5f;
+        D.Para(note, at, line + 19 - D.Height(note, small, right - at, 1.1f) / 2, right - at, small, Muted, 1.1f);
     }
 
-    /// <summary>One piece of the tale after the other. A first press says all of it, the next one goes on.</summary>
-    void Telling(Box b) {
-        var pages = Theme.Tale.Pages(what!);
-        var (title, text, boss) = pages[Math.Min(page, pages.Length - 1)];
-        Picture(b, boss is null ? null : Bosses.ById(boss));
-        bool more = page < pages.Length - 1;
-        float x = b.X + 100, room = b.W - 100 - 200, size = 19;
-        while (size > 15 && D.Height(text, size, room, 1.14f) > b.H - 42) size -= .5f;
-        D.Text(title, x, b.Y + 20, 23, Crimson);
-        double t = all ? 1e9 : Ui.Now - since;
-        D.Speak(text, x, b.Y + 36, room, size, 1.14f, t);
-        bool said = D.Calm || Spoken.Said(text, t) >= text.Length;
-        void Go() {
-            if (!said) { all = true; return; }
-            all = false;
-            since = Ui.Now;
-            if (more) { page++; return; }
-            Done();
+    static readonly string[] check = [".......XX", "......XXX", "XX...XXX.", "XXX.XXX..", ".XXXXX...", "..XXX....", "...X....."];
+    /// <summary>It is beaten.</summary>
+    void Check(float x, float y) {
+        for (int pass = 0; pass < 2; pass++) for (int j = 0; j < check.Length; j++) for (int i = 0; i < 9; i++) if (check[j][i] == 'X') {
+            var b = new Box(x + i * 3, y + j * 3, 3, 3);
+            D.Fill(pass == 0 ? b.Grow(2) : b, pass == 0 ? Ink : "#3fa757");
         }
-        void Done() {
-            Told();
-            (what, page, since, all) = (App.Save.Tale.Now, 0, Ui.Now, false);
-            if (what is null && Waits) Then = () => Entrance.Choose(App, Bosses.All.First(x => x.Secret));
-        }
-        var last = what == "begin" ? "Set out" : Waits ? "Who is there?" : "Go on";
-        if (Ui.Button("go", new(b.R - 176, b.Y + (pages.Length > 1 ? 18 : 40), 158, 46), more ? "Go on" : last, Desktop.Look.Gold)) Go();
-        Ui.First("go");
-        if (pages.Length == 1) return;
-        D.Text($"{page + 1} of {pages.Length}", b.R - 28, b.Y + 92, 16, Muted, 1);
-        if (more && Ui.Button("skip", new(b.R - 176, b.Y + 76, 80, 34), "Skip", Desktop.Look.Paper, size: 17)) Done();
     }
-    void Picture(Box b, Boss? boss) {
-        const float z = .48f;
-        if (boss is not null) D.Card(CardOf(boss), b.X + 50, b.Cy, z); else D.Back(b.X + 50, b.Cy, z);
-    }
-    /// <summary>Where the way goes on.</summary>
-    void Next(Box b, Boss? next, bool night, int beaten) {
-        bool gone = App.Cover is Entrance e && e.Boss.Id == next?.Id;
-        if (!gone) Picture(b, next);
-        float x = b.X + 100;
+    /// <summary>Where the way goes on: the place as in the book, and beside it who sits there.</summary>
+    void NextStop(Box b, Boss? next, int beaten) {
+        bool night = next is { Secret: true };
+        if (night) D.Fill(b.Grow(3), "#b18af0");
+        D.Sheet(b, night ? "#2c1d4d" : "#e9d9b0", 3, 0);
+        // Whole pixels if that leaves it large enough.
+        float most = (b.H - 24) / BookPlan.PicH, z = D.Even(most);
+        if (z < most * .8f) z = most;
+        var pic = new Box(b.X + 12, b.Cy - BookPlan.PicH * z / 2, BookPlan.PicW * z, BookPlan.PicH * z);
+        float x = pic.R + 26, w = b.R - 20 - x;
         if (next is null) {
-            D.Text("The End of the Way", x, b.Y + 40, 26, Crimson);
-            D.Text($"All {beaten} are beaten. Whoever wants more finds more stars on the other difficulties.", x, b.Y + 74, 19, Ink);
+            D.Fill(pic.Grow(z), Ink);
+            D.Window("end2", pic, BookPlan.PicW, BookPlan.PicH);
+            D.Text("The End of the Way", x, b.Y + 50, 32, Crimson);
+            D.Para($"All {beaten} are beaten. Whoever wants more finds more stars on the other difficulties.", x, b.Y + 78, w, 20, Ink, 1.25f);
             return;
         }
+        D.Scene(next.Id, CardOf(next), pic.X, pic.Y, z, Ui.Now);
         var stop = Theme.Tale.Stops[next.Id];
         bool passed = App.Save.Way.Passed(next);
-        D.Text(stop.Place, x, b.Y + 42, 28, night ? "#ffe27a" : Crimson);
-        float w = D.Text(next.Secret ? "The last stop: " : passed ? "You have passed by here: " : $"Stop {Array.FindIndex(Journey.Stops, q => q.Id == next.Id) + 1} of {Journey.Stops.Length}: ", x, b.Y + 78, 20, night ? "#d9c4f5" : Muted);
-        D.Text($"{next.Name} {next.Title}", x + w, b.Y + 78, D.Fit($"{next.Name} {next.Title}", b.W - 96 - w - 330, 20), night ? "#ffe9a8" : Ink);
+        var (ink, soft) = night ? ((Color)"#ffe9a8", (Color)"#d9c4f5") : (Ink, Muted);
+        var find = App.Save.Tale.Told.Contains(next.Id) ? stop.Arrive : Theme.Say(next.Strategy);
+        float size = 20;
+        while (size > 15 && 24 + 38 + 30 + D.Height(find, size, w, 1.2f) + 10 + 46 > b.H - 16) size -= .5f;
+        float y = b.Cy - (24 + 38 + 30 + D.Height(find, size, w, 1.2f) + 10 + 46) / 2;
+        D.Text(night ? "The last stop" : passed ? "You have passed by here" : $"Stop {Array.FindIndex(Journey.Stops, q => q.Id == next.Id) + 1} of {Journey.Stops.Length}", x, y + 11, 17, soft);
+        D.Text(stop.Place, x, y + 42, 32, night ? "#ffe27a" : Crimson);
+        float nw = D.Text(next.Name + " ", x, y + 74, 20, ink);
+        D.Text(next.Title, x + nw, y + 74, D.Fit(next.Title, w - nw, 20), soft);
+        y += 92;
+        y += D.Para(find, x, y, w, size, ink, 1.2f) + 10;
         var label = $"{(passed ? "Back to" : "On to")} {stop.Within}";
-        float wide = Math.Min(330, Ui.Wide(label) + 10);
-        if (Ui.Button("go", new(b.R - wide - 18, b.Cy - 24, wide, 48), label, Desktop.Look.Gold)) Then = () => Entrance.Choose(App, next, (b.X + 50, b.Cy, .48f));
+        if (Ui.Button("go", new(x, y, Ui.Wide(label) + 10, 44), label, Desktop.Look.Gold)) Then = () => Meet(App, next);
         Ui.First("go");
-    }
-}
-
-/// <summary>Everything that has been told, to read it again.</summary>
-public sealed class TaleBook(App app) : Page(app) {
-    float pos, want, tall;
-    protected override float Full => 760;
-    protected override void Inside() {
-        D.Text("The tale so far", X, Top + 14, 40, Ink);
-        var view = new Box(X, Top + 50, Full, Bottom - 58 - (Top + 50));
-        float far = Math.Max(0, tall - view.H);
-        // The arrows scroll as long as there is more to see.
-        if (want < far - 1 && Ui.Pressed(Key.Down)) want += 90;
-        if (want > 1 && Ui.Pressed(Key.Up)) want -= 90;
-        if (Ui.Pressed(Key.PageDown)) want += 400;
-        if (Ui.Pressed(Key.PageUp)) want -= 400;
-        if (Ui.Pressed(Key.Home)) want = 0;
-        if (Ui.Pressed(Key.End)) want = far;
-        if (Ui.Active && Ui.Rolled != 0) want -= Ui.Rolled * 90;
-        want = Math.Clamp(want, 0, far);
-        pos = App.Calm || Math.Abs(want - pos) < .5f ? want : pos + (want - pos) * (1 - MathF.Exp(-(float)Ms / 70));
-        D.Clip(view);
-        const float size = 20, line = 1.2f;
-        float y = view.Y - pos + 4, w = view.W - 40;
-        foreach (var (title, boss, texts) in Theme.Tale.SoFar(App.Save.Way, App.Save.Tale)) {
-            float tw = D.Text(title, X, y + 14, 25, Crimson);
-            if (boss is not null) D.Text(Theme.Dress(Bosses.ById(boss)).Name, X + tw + 12, y + 16, 18, Muted);
-            y += 32;
-            foreach (var text in texts) {
-                float h = D.Height(text, size, w, line);
-                if (y + h > view.Y && y < view.B) D.Para(text, X, y, w, size, Ink, line);
-                y += h + 9;
-            }
-            y += 14;
-        }
-        tall = y - (view.Y - pos);
-        D.Unclip();
-        if (far > 0 && Ui.Scrollbar("scroll", new(view.R - 14, view.Y, 14, view.H), pos, view.H, tall, false) is { } to) want = pos = to;
-        Back(() => App.Go(new Story(App)));
-        Ui.First("back");
     }
 }

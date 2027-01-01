@@ -1,16 +1,15 @@
-// The Sorcerer's own entrance (summon.tsx, D-075): the cards of all the beaten bosses fly in, circle faster and faster over a
-// magic circle and melt into one card, and he steps out of it. And once more in the middle of a battle, when he rises for his
+// The Sorcerer's own entrance (summon.tsx, D-075): the cards of all who have lost to him fly in, circle faster and faster over a
+// magic circle and burn up in one light, and he steps out of it, no card around him (D-205). And once more in the middle of a battle, when he rises for his
 // second life. The night, the circle, the light and the lightning are painted on the Board; the cards are the game's own.
 namespace JestersGambit.Desktop;
 using Engine;
 using static Draw;
 
 public sealed class Summon : Cover {
-    /// <summary>He has made his entrance; from then on he waits on the list (the browser's key).</summary>
-    public const string SeenKey = "jg-wizard-seen";
     static readonly Color[] violet = ["#ffffff", "#e3d0ff", "#b18af0", "#7a4cff", "#442b74"], gold = ["#fffbe0", "#ffe27a", "#f2b632"];
     static readonly Color bright = "#cfd6ff", warm = "#ffe9a8";
-    static readonly Card[] beaten = [.. Bosses.All.Where(b => !b.Secret).Select(Story.CardOf)];
+    /// <summary>The ordinary ones of the deck.</summary>
+    static readonly Card[] beaten = [.. Bosses.All.Where(b => !b.Secret).Select(Story.AsCard)];
 
     sealed class Spark { public float X, Y, Vx, Vy, Life, Max; public Color[] Ramp = violet; }
     readonly Boss boss;
@@ -49,8 +48,12 @@ public sealed class Summon : Cover {
         if (T >= ends) App.Uncover();
     }
     protected override void Skip() { if (rises) App.Uncover(); else if (Waits) Face(); else Jump(speaks); }
-    void Face() { App.Save[SeenKey] = "1"; App.Go(new Meet(App, boss, null, run)); }
-    float Size => rises ? 1.35f : 1.5f;
+    void Face() {
+        if (run is not null) { App.Go(new Meet(App, boss, null, run)); return; }
+        App.Save.LastCame = true;
+        Story.Meet(App, boss);
+    }
+    const float Size = 1.15f;
 
     /// <summary>So many cards fit on one ring. With more there is a second one inside it, which turns the other way (D-196: there are sixteen).</summary>
     const int Ring = 10;
@@ -81,8 +84,8 @@ public sealed class Summon : Cover {
         }
         if (t < flash) return;
         D.Glow(cx, cy, CardW * Size * 1.15f, CardH * Size * .95f, violet[3].At(.9));
-        D.Fill(Box.Mid(cx, cy, CardW * Size + 4, CardH * Size + 4), violet[2]);
-        D.Alive(card, cx, cy, Size, 0, (float)((t - steps) / ShowMs(card)), drop: 0, behind: () => App.Particles.Show(true));
+        App.Particles.Show(true);
+        D.Living(card, cx, cy, Size, Size, (float)((t - steps) / ShowMs(card)), Ui.Now);
         App.Particles.Show(false);
         float white = (t - (float)flash) / 700;
         if (white < 1) D.Fill(0, 0, D.W, D.H, White.At(white < .25f ? 1 - white : .75f * (1 - (white - .25f) / .75f)));

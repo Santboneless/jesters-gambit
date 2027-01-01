@@ -1,5 +1,5 @@
-// Choosing a story boss (D-086). `BossEntrance`: the card flies out of its tile, trembles and bursts, the boss leaps out
-// of it, says its name and its greeting, and the card lands on the boss's page. `Versus`: you against the boss, before
+// Choosing a story boss (D-086, D-205). `BossEntrance`: somebody comes up out of the dark, nothing but a shadow, trembles, and a
+// flash shows who it is: no card around it. It shows what it can do, says its name and its greeting, and goes to its place on the page. `Versus`: you against the boss, before
 // the cards are dealt. Both lie over the page and never move it; the page below changes while it is covered.
 // They are children of the page's body, so that they lie over everything and still under the effects of the cards.
 // Walls, banners, gears and sparks are painted on one coarse grid (whole pixels, like the cards), the characters and
@@ -8,11 +8,10 @@ import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Boss, Card } from '@wizard/game-engine';
-import { STAGE, LivingCard, drawShow } from './art/LivingCard.tsx';
+import { FIGURE, LivingFigure, drawFigure } from './art/LivingFigure.tsx';
 import { CardBack } from './art/PixelCard.tsx';
 import { useTitle } from './art/cover.ts';
 import { mix, suitColours } from './art/Pixel.tsx';
-import { SCENE } from './art/cards.ts';
 import { hitMs, moveOf } from './art/moves.ts';
 import { chosenLook } from './art/theme.ts';
 import type { LookId } from './art/theme.ts';
@@ -56,7 +55,7 @@ function disc(g: G, x: number, y: number, r: number) {
   }
 }
 /** A cogwheel: ink round it, lit from above. */
-function cog(g: G, x: number, y: number, r: number, turn: number, teeth: number, [light, mid, dark]: Ramp, spokes = 0) {
+export function cog(g: G, x: number, y: number, r: number, turn: number, teeth: number, [light, mid, dark]: Ramp, spokes = 0) {
   const shape = (rr: number, dy: number) => {
     g.beginPath();
     for (let i = 0; i < teeth; i++) {
@@ -385,15 +384,15 @@ const boxOf = (el: Element | null | undefined): Box | null => {
   return r?.height ? { x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height } : null;
 };
 const LONG = { arrive: 400, burst: 860, name: 1060, title: 1420, line: 1560 };
-/** The boss has been here before: a card, a bang, a name. */
+/** The boss has been here before: out of its window, a bang, a name. */
 const SHORT = { arrive: 330, burst: 330, name: 300, title: 440, line: 0, out: 720, end: 1000 };
-/** The flash falls into the first steps out of the card. */
+/** The flash falls into the first moments of its show. */
 const LEAD = 130;
 
 export function BossEntrance({ boss, card, from, line, short, onCover, onDone }: {
   boss: Boss;
   card: Card;
-  /** The card in the list that was clicked: it flies from there. */
+  /** The picture in the list that was clicked: it comes from there. */
   from: Element | null;
   /** The greeting (the boss's page says the same). */
   line: string;
@@ -405,7 +404,7 @@ export function BossEntrance({ boss, card, from, line, short, onCover, onDone }:
   const f = FLAVOURS[chosenLook()];
   const tint = tintOf(card);
   const at = short ? SHORT : LONG;
-  // The character has to be back in its card before that lands on the page.
+  // The show has to be over before it goes to its place on the page.
   const out = short ? SHORT.out : LONG.burst - LEAD + moveOf(card).ms * 0.97;
   const end = short ? SHORT.end : out + 380;
   const back = useRef<HTMLCanvasElement>(null);
@@ -424,7 +423,7 @@ export function BossEntrance({ boss, card, from, line, short, onCover, onDone }:
     const size = Math.min(h * 0.51, w * 0.78);
     return { x: w / 2, y: h * (w < h ? 0.45 : 0.455), h: size };
   };
-  const [zoom] = useState(() => place().h / 216);
+  const [zoom] = useState(() => place().h / FIGURE.high);
 
   const frame = (t: number, dt: number): boolean => {
     const q = s.current;
@@ -438,28 +437,26 @@ export function BossEntrance({ boss, card, from, line, short, onCover, onDone }:
     const [cx, cy] = [mid.x / cell, mid.y / cell];
     if (!q.covered && t >= (short ? 150 : at.arrive)) { q.covered = true; cover.current(); }
     // Where the page has its card; asked again every time, the page may still be scrolled when it comes up.
-    const goal = q.covered && (short || t >= out) ? boxOf(document.querySelector('.boss-meet .boss-card .cardwrap')) : null;
+    const goal = q.covered && (short || t >= out) ? boxOf(document.querySelector('.boss-meet .figure-at')) : null;
 
-    const src = start ?? { x: window.innerWidth / 2, y: window.innerHeight * 1.2, h: mid.h * 0.7 };
-    // The card: out of its tile, spinning, to the middle; it trembles until it bursts; at the end it lands on the page.
+    // The long one comes up from below, out of the dark; the short one leaps from its window.
+    const src = short && start ? { ...start, h: start.h * 1.2 } : { x: mid.x, y: mid.y + window.innerHeight * 0.5, h: mid.h * 0.86 };
     const known = short && goal ? smooth(150, at.arrive, t) : 0;
     const lands = known ? { x: lerp(mid.x, goal!.x, known), y: lerp(mid.y, goal!.y, known), h: lerp(src.h, goal!.h, known) } : short ? { ...mid, h: src.h } : mid;
     const k = smooth(0, at.arrive, t);
     const away2 = smooth(out, end - 30, t);
     let x = lerp(src.x, lands.x, k);
-    let y = lerp(src.y, lands.y, k) - Math.sin(k * Math.PI) * window.innerHeight * 0.07;
-    let h = lerp(src.h, lands.h, k) * (1 + 0.12 * Math.sin(k * Math.PI));
-    let spin = short || t > at.arrive ? 1 : Math.cos(k * TAU);
+    let y = lerp(src.y, lands.y, k) - (short ? Math.sin(k * Math.PI) * window.innerHeight * 0.07 : 0);
+    let h = lerp(src.h, lands.h, k) * (1 + (short ? 0.12 * Math.sin(k * Math.PI) : 0));
     const heat = short ? 0 : smooth(at.arrive, at.burst, t) * (t < at.burst ? 1 : 0);
     if (heat) { const a = 2 + 9 * heat; x += rnd(-a, a); y += rnd(-a, a); h *= 1 + 0.1 * heat; }
     const kick = clamp(1 - (t - at.burst) / 240);
     if (t >= at.burst && kick > 0) h *= 1 + 0.14 * kick;
     if (!short && away2 > 0 && goal) { x = lerp(x, goal.x, away2); y = lerp(y, goal.y, away2); h = lerp(h, goal.h, away2); }
-    if (Math.abs(spin) < 0.06) spin = 0.06;
     const el = flyer.current!;
-    el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${(h / (216 * zoom)) * Math.abs(spin)}, ${h / (216 * zoom)}) rotate(${short ? 0 : heat ? rnd(-2.4, 2.4) * heat : (1 - k) * -10}deg)`;
-    el.classList.toggle('turned', spin < 0);
-    el.style.filter = heat ? `brightness(${1 + 1.3 * heat ** 2})` : '';
+    el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${h / (FIGURE.high * zoom)}) rotate(${heat ? rnd(-1.6, 1.6) * heat : 0}deg)`;
+    // Before the flash only its shadow is there.
+    el.style.filter = !short && t < at.burst ? 'brightness(0)' : '';
 
     // Behind it
     const seen = smooth(0, short ? 140 : at.arrive - 40, t) * (1 - (short ? smooth(SHORT.out - 100, end, t) : smooth(out, end - 60, t)));
@@ -498,11 +495,8 @@ export function BossEntrance({ boss, card, from, line, short, onCover, onDone }:
     frame,
     () => {
       s.current = { bits: [], front: [], wall: null, stage: 0, covered: false, burst: false, over: false };
-      // The card isn't in its tile while it flies.
-      const tile = from as HTMLElement | null;
-      if (tile) tile.style.visibility = 'hidden';
       const hush = entranceSound({ arrive: at.arrive, burst: at.burst, name: at.name, letters: boss.name.length, brass: f.cls === 'brass', short });
-      return () => { if (!s.current.over) { hush(); stopCardFx(); } if (tile) tile.style.visibility = ''; };
+      return () => { if (!s.current.over) { hush(); stopCardFx(); } };
     },
     () => { if (!s.current.covered) cover.current(); onDone(); },
   );
@@ -512,8 +506,7 @@ export function BossEntrance({ boss, card, from, line, short, onCover, onDone }:
     <div className="be" ref={root} aria-hidden="true" onClick={skip}>
       <canvas ref={back} className="be-back" />
       <div className="be-card" ref={flyer}>
-        <span className="cardwrap be-face" style={{ zoom }}><LivingCard card={card} delay={LONG.burst - LEAD} cue={short ? -1 : 0} fx /></span>
-        <span className="cardwrap be-rear" style={{ zoom }}><CardBack /></span>
+        <span className="cardwrap" style={{ zoom }}><LivingFigure card={card} delay={LONG.burst - LEAD} cue={short ? -1 : 0} /></span>
       </div>
       <canvas ref={front} className="be-front" />
     </div>
@@ -605,11 +598,11 @@ export function Versus({ boss, card, you, onCover, onDone }: {
       if (el) el.style.transform = tall ? `translate(${sx * cell}px, ${((side ? -1 : 1) * apart + sy) * cell}px)` : `translate(${((side ? 1 : -1) * apart + sx) * cell}px, ${sy * cell}px)`;
     });
 
-    // The boss is out of its card and strikes when the two sides clash.
+    // The boss strikes when the two sides clash.
     const move = moveOf(card);
     const hit = hitMs(card) / move.ms;
     const pose = t < VS.clash ? lerp(Math.max(0.14, hit - 0.3), hit, clamp((t - 120) / (VS.clash - 120))) : Math.min(0.86, hit + ((t - VS.clash) / move.ms) * 0.7);
-    drawShow(figure.current!.getContext('2d')!, card, pose);
+    drawFigure(figure.current!.getContext('2d')!, card, pose, { fade: false });
 
     // Sparks: along the whole seam when they shut, out of the middle at the clash, and a glow while they push
     const along = (n: number, v: number) => { for (let i = 0; i < n; i++) { const p = rnd(0, tall ? W : H); const m = seam(p); const [x, y] = tall ? [p, m] : [m, p]; q.bits.push(bit({ x, y, ...away(v), g: v * 0.7, max: rnd(0.25, 0.6), ramp: EMBER, size: 2 })); } };
@@ -652,7 +645,7 @@ export function Versus({ boss, card, you, onCover, onDone }: {
         {plate(you, boss.life.you, title)}
       </div>
       <div className="vs-side boss" ref={(el) => { sides.current[1] = el; }}>
-        <canvas ref={figure} className="vs-figure" width={(SCENE.w + 2 * STAGE.side) * 2} height={(SCENE.h + STAGE.top) * 2} />
+        <canvas ref={figure} className="vs-figure" width={FIGURE.w} height={FIGURE.h} />
         {plate(boss.name, boss.life.boss)}
       </div>
       {stage > 1 && <p className="vs-vs"><span>V</span><span>S</span></p>}

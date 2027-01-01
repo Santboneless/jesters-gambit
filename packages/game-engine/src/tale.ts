@@ -18,6 +18,8 @@ export type Stop = {
   after: string;
 };
 export type Tale = {
+  /** The first two pages of the book, before the letter: what kind of world this is, and what cards are to it (D-205). */
+  world: readonly [string, string];
   /** What brings the invitation: the title of the first pages. */
   letter: string;
   /** Page by page, before the first boss, and after the last one. */
@@ -31,6 +33,10 @@ export type Tale = {
 export const TALE_WORDS = 45;
 
 export const TALE: Tale = {
+  world: [
+    'This is the Old Kingdom. There is a castle on the hill, a dragon on the mountain, and something in every bog. The roads are bad, the soup is good, and after dark everybody bolts the door.',
+    'Nobody goes to war here any more. For three hundred years every quarrel has been settled at a table, with a pack of cards. You say how many tricks you will win. Then you win exactly so many.',
+  ],
   letter: 'The Letter',
   begin: [
     'One evening in autumn there is a letter under every door in the kingdom. “Come to my table and beat me,” it says, “if you can.” It is signed by the Jester, with a drawing of himself, laughing.',
@@ -133,6 +139,7 @@ export const TALE: Tale = {
 };
 /** Its texts one after the other, with where they stand: for the tests. */
 export const taleTexts = (t: Tale): [string, string][] => [
+  ...t.world.map((x, i): [string, string] => [`world ${i + 1}`, x]),
   ...t.begin.map((x, i): [string, string] => [`begin ${i + 1}`, x]), ['by', t.by],
   ...Object.entries(t.stops).flatMap(([id, s]): [string, string][] => [[`${id}, arrive`, s.arrive], [`${id}, after`, s.after]]),
   ...t.end.map((x, i): [string, string] => [`end ${i + 1}`, x]),

@@ -102,13 +102,17 @@ something; a fist that floats beside a head looks wrong. A limb that goes up in 
 
 ## Boss battles (`boss.tsx`, D-070)
 
-Three screens. **The way** (`storypage.tsx`, `storypage.css`, D-196): all stops in play order, to the right, down and back to the
-left (6 in a row, 3 on a phone held upright, 9 in C#), joined by a dotted path that turns red behind you. A stop shows the boss's
-card, its name, its place and the stars; beaten ones have a tick, those passed by a ribbon, those to come are card backs. Above it
-a panel says where you are: the piece of the tale that is due (letter by letter; the first press says all of it, the next goes on),
-then the next stop with the one golden button. It is in sight at once in every window, and never a dialog: whoever is in a hurry
-clicks on a boss. The panel keeps its height while it speaks. No piece of the tale is longer than 45 words (`tale.ts`, tested).
-**Meet:** the place, and the first time what you find there; the card plays its show, a line in a speech bubble, how it plays, its own rule, life. **Battle:**
+**The book** (`book.tsx`, `bookart.ts`, `bookplan.ts`, D-205): the tale is told in a book that fills the screen, a leather one with a clasp or one of brass with gears
+that turn. On the left page lives the picture of the place (`art/placeart.ts`: back, others, lights, the boss, front, what is in the air; the layers come together when it
+opens; the boss breathes and shows its own move once when the words are all there), on the right are its name and the words, letter by letter. One cell of the book is one pixel of
+the picture, a whole number of device pixels. Upright phones have one page above the other. A press anywhere, Enter, Space or right: first the whole text, then the next page; left: back; *Skip* and
+Escape shut it, and it counts as told. It opens by itself when there is something new: the world and the letter, `arrive` before you meet somebody, `after` when it is won (`tales.ts`). No piece is longer
+than 45 words. **The shelf:** two books before anything has been told; opening one puts its look on. *The books* leads back to it, *The tale so far* to a list of everything told. With *less motion* nothing turns or moves.
+
+Three screens. **The way** (`storypage.tsx`, `storypage.css`, D-196): the next stop, large, with its place and the one golden button, in sight at once in every window. Below it all stops in play order,
+to the right, down and back to the left (6 in a row, 3 on a phone held upright), joined by a dotted path that turns red behind you: small windows on the places, with name and stars; beaten ones have a tick,
+those to come have their shutters closed. In the story nobody is a card: a boss is its figure (`LivingFigure`, `MeetPlace`), also in the entrance and in *you against it*. Only the Sorcerer is called by cards, the ordinary ones of the deck.
+**Meet:** the boss at its place, a press shows what it can do, a line in a speech bubble, how it plays, its own rule, life; the way back is at the top left. **Battle:**
 the normal table with a strip under the top bar (`GameTable`'s `banner`): your life on the left, the boss's on the right,
 its face between them. The boss's seat is right below the face, at the top of the table opposite you (D-072); its speech
 bubble comes out beside that seat (on phones: below the face). Both bars empty towards the edges. The bars move only when the round's last trick has been swept; the
@@ -266,11 +270,22 @@ smaller with distance and fade into haze, the table throws a shadow on the floor
 | ≤ 400 wide | Menu shows only its icon (its accessible name stays "Menu") |
 | ≤ 360 wide | smallest cards (0.43 / 0.38); smaller round label, the trump chip without its mini card |
 
-Menus keep the castle frame. Home: hero, then "Solo" (left) and "Multiplayer" (right) side by
-side, stacked below 640 px, where an invited player gets Multiplayer first (D-073). "Play solo" opens two more panels of
-the same kind: "Story mode" and "Free play", with the daily deal as a strip below them. Solo setup and lobby: two columns down to 860 px; on phones the Start row
-sticks to the bottom of the screen (focused fields scroll clear of it). Lobby: your name and "I'm ready"
-come first, then the players and "Add a computer player", then the rules.
+Menus keep the castle frame.
+
+## The menus (D-207)
+
+- **Home** (`online.tsx`, `homepanels.tsx`; in C# `Home.cs`): the hero, then three squares side by side: *Solo* (story mode, free play, the Road), *Today* (daily deal,
+  weekly challenge) and *Multiplayer*. A line is a sign, a name and how it stands there: who comes next, the run under way, played or not, how long until the next
+  one (`nextdeal.ts`). The lines of a square share its height. Without scrolling from 667 × 331 up; below 640 px one square under the other. The daily deal and the
+  week stand here and nowhere else. With an invite link there is only a name and one button (D-143).
+- **Free play** (`solomenu.tsx`, still `#solo`): the game, Sealed Fate, and the eight twists with their words; each leads to where it is set up.
+- **Every page begins with `PageHead`** (`pagehead.tsx`; in C# `Head` and `Back` in `Screens.cs`): Back at the top left with an arrow, the name of the page beside it, then at most a few
+  short things. It stays at the top while the page scrolls. Never a Back at the bottom. Esc and a controller's B do the same; the page says so itself, because it can mean more ("stop looking").
+  Sentences about the page go below it (`.page-lead`); a short one in the head disappears where there is no room.
+- What starts something is the one golden button, at the lower left; on setting-up pages its row stays in sight (`.setup-actions`).
+- Setting up a game and the lobby have two columns down to 860 px. Lobby: your name and "I'm ready" come first, then the players and "Add a computer player", then the rules.
+- **Achievements** (D-208): the text says what to do and nothing else. Where one can be had is data (`where`, `when` in `achievements.ts`), proven by tests, and stands in a small
+  display beside the tile you point at, choose or tap (`TipItem` in `ruletips.tsx`). A secret one doesn't say where. The arrows go from one to the next; left and right on the parts turn the page.
 
 ## Future ideas (not done)
 
@@ -350,22 +365,39 @@ same stage over the table (`Stage`, D-182); only who has which side differs. Cro
 - *Less motion:* no flight; after 0.7 seconds the side that is up lies there.
 - In C#: `Coin.cs`, the same motion, and `CoinStage.cs`; the pictures come from `bake.mjs`, the five sounds (`coinNotes` in `fx/synth.ts`) from `sounds.mjs`.
 
-## A blow in a fight (D-181, D-183, D-203)
+## A blow in a fight (D-181, D-183, D-203, D-209)
 
-`blow.tsx` (what you see), `roadsum.ts` (when: a pure function, tested), `BattleView` and `BattleBar` in `boss.tsx` (how it lands); in C# `Blow.cs` and `Fight.cs`. In this order, and nothing on the page says before how it ends:
+`blow.tsx` (what you see), `force.ts` (how much of everything), `roadsum.ts` (when, and what is heard: pure functions, tested), `BattleView` and `BattleBar` in `boss.tsx` (how it lands); in C# `Engine/Force.cs` (both of those; `npm run test:native` compares 400 blows, `native/tools/blow.mjs`), `Blow.cs` and `Fight.cs`. In this order, and nothing on the page says before how it ends:
 
 1. **The number** that your bid was worth, large in the middle of the table, for 0.6 seconds. A missed bid starts at 0.
 2. **What did something brings its share:** the item hops in the bag, a copy of it with "+8" or "×2" flies into the number. What is added takes 0.15 seconds each, every × 0.43: the number swells, sparks fly,
-   from the second × on it shakes. Each one sounds a whole tone higher, and the number goes from ink over orange to crimson. With many of them all of it gets faster (`ADDS`, `TIMES`). His own missed bid
-   is the first thing that is added, from his face, because it is multiplied with the rest (D-202); his stone, his guests and his fury come last. In the story too (D-197); half of your partner's points fly there from their plate.
-3. **Both blows land in the same moment:** yours on the boss's face, his on your bar, while whatever protects or heals you flies there from the bag. He is thrown back in three strengths (12 % and 30 % of his life), both bars fall, and he speaks.
+   the table gets a small kick. With many of them all of it gets faster (`ADDS`, `TIMES`). His own missed bid is the first thing that is added, from his face, because it is
+   multiplied with the rest (D-202); his stone, his guests and his fury come last. In the story too (D-197); half of your partner's points fly there from their plate.
+   What it looks like goes by what it is: white, light, gold from 1,000, orange from 10,000, red from 100,000, molten metal from a million, a night with stars from a billion, dawn from a trillion (`heatOf`, `blow.css`).
+   Before a huge one (from about 100,000 on) it holds its breath: the table gets darker, light runs into the number, and nothing is heard.
+3. **Both blows land in the same moment:** yours on the boss's face, his on your bar, while whatever protects or heals you flies there from the bag. The world stands still for a moment (`stopOf`), his face pressed in and the sparks hanging in the air; then he is thrown back, the table shakes, rings, cracks, splinters, coins and stars burst out of him, both bars fall, and he speaks. The last blow bursts twice, the second time in slow motion.
 4. **Then the results**, the end of the fight, its music, or the coin.
 
-**What is heard** (D-203; `HIT_SOUNDS` in `fx/synth.ts`, which one when: `heard` in `roadsum.ts`, in C# the `Sound` of a `Gain`): a drum when the number is put down; every addition a step higher in the music's own scale; every × a hammer, a whole tone higher each time, while the number runs up (`ROLL_MS`); bells when it passes 100, 1,000, 10,000 …; his missed bid, his stone, the Bookworm and his fury each have a sound of their own; a wind while it flies; then the hit, with stones that fall from 30 % of his life on, and a fall when it was the last of it; a shield or something warm where you were protected or healed. A small blow measures about 5 dB less than a huge one, and the hugest stays below the limit.
+**One measure for all of it** (D-209, `forceOf`): the order of magnitude of the damage, 0.7 for 50, 5 for a million, 8 for a billion, and up to 1.2 more for the part of his life that it takes, which is what counts in the story. It has no end; what must have one on a screen comes closer to it all the time (`towards`). His blow on you goes by the part of your life (`painOf`).
+
+| Damage | Highest note | The hit | Shakes at most | Stands still | Until the results |
+|---|---|---|---|---|---|
+| 50 | 490 Hz | −32 LUFS | 5 px, 0.3 s | 25 ms | as ever |
+| 500 | 740 Hz | −30 | 11 px, 0.4 s | 54 ms | as ever |
+| 5,000 | 1,170 Hz | −28 | 16 px, 0.5 s | 79 ms | as ever |
+| 50,000 | 1,480 Hz | −28 | 21 px, 0.6 s | 99 ms | +0.1 s |
+| 1 million | 2,350 Hz | −27 | 25 px, 0.6 s | 119 ms | +0.2 s |
+| 50 million | 2,960 Hz | −24 | 30 px, 0.7 s | 140 ms | +0.3 s |
+| 1 billion | 3,520 Hz | −24 | 33 px, 0.7 s | 151 ms | +0.3 s |
+| 1 trillion | 4,700 Hz | −22 | 37 px, 0.8 s | 168 ms | +0.4 s |
+
+The pixels are those of a screen 768 high, and whole ones (`fx/tremble.ts`; `Table.Shake`). While the table shakes the room behind it is a little larger, so that nothing shows at the edges. Whoever has clicked the blow away has the results already: then nothing shakes and nothing stands still, so no button moves. Everything that flies stays below 330 pieces, on a phone less. No ring is ever white, and the darkness comes and goes softly (D-102).
+
+**What is heard** (D-203, D-209; `HIT_SOUNDS` in `force.ts`, made in `fx/synth.ts`, which one when: `score` and `landing` in `roadsum.ts`): a drum when the number is put down. From then on **the number has a note** in the music's own scale (`stepOf`): additions climb to it step by step; every × is a hammer, and the number runs up to its new note over all the steps between. Glass, softer the higher it is, and nothing in it above 7,000 Hz. A few bells at 100, 10,000 …, and a fanfare at a thousand, a million, a billion and a trillion, richer every time. Under three × and more something rises. His missed bid, his stone, the Bookworm and his fury each have a sound of their own; a wind while it flies. Then the hit, in ten sizes: deeper and wider, stones that fall from 500 on, glass out of the music's scale from a million; a fall when it was the last of it, which opens into the music's chord after a big one; a shield or something warm where you were protected or healed. In C# every size and octave is a clip of its own (`blow-0` to `blow-9`).
 
 A click, Space or Enter lands it at once. What waits is `landed` in `BattleView`, and `blow` in `GameTable`: as long as it is there, no results. In C# `fight.Making` and `ResultsAt`. A round that was over
 when the page was loaded, the coin and the hourglass, and *less motion* count nothing. The coach waits, too (`blowMs`). Everything that multiplies is one factor before anything is rounded, as in the rules
-(`sums`): `node tools/balance/combos.ts sweep` compares it for all pairs. Sounds: `hitNotes` in `fx/synth.ts`.
+(`sums`): `node tools/balance/combos.ts sweep` compares it for all pairs.
 
 ## Examples that play by themselves (D-158)
 

@@ -162,7 +162,7 @@ public sealed class Tutor : ICoach<Table, Move> {
 public static class Learned {
     const string Done = "wizard.tutorial.v1", Met = "jg-met-jester";
     /// <summary>Things only somebody who has played before has in the file.</summary>
-    static readonly string[] traces = ["jg-bosses", "jg-tale", "jg-boss-met", "jg-look", "wizard.name"];
+    static readonly string[] traces = ["jg-story", "jg-story-old", "jg-boss-met", "jg-bosses", "jg-look", "wizard.name"];
 
     /// <summary>The ids of the lessons played to the end: a list, also of lessons that are only in the web version.</summary>
     public static List<string> Lessons(this Save s) {

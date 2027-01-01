@@ -1,4 +1,4 @@
-// The date for pages that may stay open over midnight (#33): the solo page and the results of a daily deal or a week.
+// The date for pages that may stay open over midnight (#33): the home page and the results of a daily deal or a week.
 import { useEffect, useReducer, useState } from 'react';
 import { today } from './dailysaves.ts';
 

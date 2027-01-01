@@ -6,6 +6,7 @@ import type { Stats } from '@wizard/game-engine';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
 import { installSpeed } from './speed.ts';
+import { skipTale } from './told.ts';
 
 let server: TestServer;
 test.beforeEach(async ({}, info) => {
@@ -20,6 +21,7 @@ test.afterEach(async () => {
 /** A browser profile without sound and animations that has seen the title page. */
 async function profile(browser: Browser, opts: BrowserContextOptions = {}): Promise<BrowserContext> {
   const ctx = await browser.newContext({ reducedMotion: 'reduce', ...opts });
+  await skipTale(ctx);
   open.push(ctx);
   await ctx.addInitScript(() => {
     localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: true, volume: 0.7, music: false, musicVolume: 0.6 }));

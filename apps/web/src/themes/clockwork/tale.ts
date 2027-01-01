@@ -4,6 +4,10 @@
 import type { Tale } from '@wizard/game-engine';
 
 export const TALE: Tale = {
+  world: [
+    'This is the Clockwork Court, a city of brass and fog. The trams run on steam and some of the houses can walk. At five everybody takes tea, whatever happens to be on fire.',
+    'Everything in this city ticks, and nobody asks why. One talks about cards instead. You say how many tricks you will win, and then you win exactly so many. It is considered good manners.',
+  ],
   letter: 'The Telegram',
   begin: [
     'One foggy evening the telegraph rattles in every house of the city. COME AND PLAY ME. STOP. I SHALL NOT LOSE ANY MORE. STOP. It is signed by the Automaton from the old fair.',

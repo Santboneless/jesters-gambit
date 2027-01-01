@@ -332,15 +332,14 @@ export class Hands {
       await this.press(this.button('Resume game', picker));
     } else if (what === 'stop') {
       if (at === 'choose' || at === 'meet') await this.press(this.button('Stop for today'));
-      else if (at === 'end') await this.press(this.button(walk.saved.run ? 'Stop for today' : 'Back to Solo'));
+      else if (at === 'end') await this.press(this.button(walk.saved.run ? 'Stop for today' : 'Main menu'));
       else {
         await this.press(this.button(/^Main menu/, await this.menu()));
         await this.press(this.button(/^Leave/, page.getByRole('dialog', { name: 'Leave to the main menu?' })));
-        await this.press(this.button('Play solo'));
       }
       walk.cameBack();
       const { run } = walk.saved;
-      await this.press(this.button(run ? 'Walk on' : 'Set out', page.getByRole('region', { name: 'The Road' })));
+      await this.press(this.button(/^The Road/, page.getByRole('region', { name: 'Solo' })));
     } else if (what === 'peek') {
       const asks = page.locator('.power:enabled:not([data-id="sand"])');
       if (at === 'round' && (await this.button(/^Double or nothing/).count())) {

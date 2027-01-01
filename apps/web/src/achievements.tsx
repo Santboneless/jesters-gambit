@@ -6,10 +6,10 @@ import type { AchievementId, BossId, ExtremeView, PlayerView, Seen } from '@wiza
 import { loadAchieved, past, tell, untold, update } from './achieved.ts';
 import { Sprite } from './art/Pixel.tsx';
 import { SIGNS } from './art/signs.ts';
-import { KIND_NAME, beatenBosses, coversFor } from './coverlist.ts';
+import { KIND_NAME, coversFor } from './coverlist.ts';
 import type { Cover } from './coverlist.ts';
 import { howOf } from './honourwords.ts';
-import { loadProgress } from './story.ts';
+import { everBeaten } from './story.ts';
 import './achievements.css';
 
 // What was proven before is written down once, before the first table: so it is never taken for something a game brought.
@@ -32,7 +32,7 @@ export function useAchievements(record: GameRecord | null | undefined, view: Pla
   const trick = view.lastTrick?.cards.map((c) => c.card.id).join() ?? '';
   useLayoutEffect(() => {
     const now = record ? update((a) => witness(a, { ...record, view }, past())) : null;
-    if (record && before.current?.id !== record.id) before.current = { id: record.id, bosses: beatenBosses(loadProgress()) };
+    if (record && before.current?.id !== record.id) before.current = { id: record.id, bosses: everBeaten() };
     if (!now || !record || !over) return setNews(NONE);
     const game = gameOf({ id: record.id, view });
     const ids = achieved(now, game);

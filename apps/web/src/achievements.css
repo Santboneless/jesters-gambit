@@ -1,8 +1,8 @@
 /* Achievements (achievementspage.tsx, D-131, D-199): a grid of plates, yours in colour, the others pressed into the parchment. */
-.setup.achievements { gap: var(--sp-3); }
-.setup.achievements h1 { font-size: 34px; }
-.achievements .setup-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--sp-5); }
-.achievements .have { display: flex; flex: 1 1 240px; align-items: center; gap: 12px; font-size: var(--fs-l); white-space: nowrap; }
+.setup.achievements { gap: var(--sp-3); grid-template-columns: minmax(0, 1fr); } /* never wider than its paper */
+.achievements .have { display: flex; flex: 1 1 100px; align-items: center; gap: 12px; font-size: var(--fs-l); white-space: nowrap; }
+.achievements > .have { display: none; flex: none; margin: 0; font-size: var(--fs-m); }
+@media (max-width: 640px) { .achievements .page-head .have { display: none; } .achievements > .have { display: flex; } }
 .achievements .have .stats-bar { flex: 1; max-width: 320px; height: 16px; margin: 0; background: var(--paper-light); }
 .achievements .have .stats-bar > span { background: var(--gold); }
 /* Four parts, one at a time. */
@@ -19,6 +19,13 @@
   padding: var(--sp-2) var(--sp-3); border: 3px solid var(--edge);
 }
 .achievements li.yours { background: var(--paper-light); border-color: var(--ink); box-shadow: var(--shadow-drop); }
+.achievements li:hover, .achievements li:focus-visible { background: #fff6dd; }
+.achievements li:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+/* Where it can be had: a pop-up like the rules at hand (ruletips.tsx). */
+.tip-pop.passes { pointer-events: none; width: auto; max-width: min(calc(340px * var(--page, 1)), calc(100vw - 16px)); }
+.tip-rule .where { list-style: none; padding: 2px 0; grid-template-columns: repeat(2, auto); justify-content: start; gap: calc(4px * var(--page, 1)) calc(18px * var(--page, 1)); white-space: nowrap; }
+.tip-rule .where li { display: flex; align-items: center; gap: 7px; }
+.tip-rule .where .mode-sign { width: calc(24px * var(--page, 1)); height: calc(24px * var(--page, 1)); }
 .sign { display: block; width: 36px; height: 36px; }
 .achievements .sign { margin-top: 4px; }
 .achievements h3 { margin: 0; font-size: var(--fs-m); line-height: 1.2; }

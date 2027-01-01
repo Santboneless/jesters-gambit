@@ -13,7 +13,7 @@ const saves = new Map<string, string>();
 Object.assign(globalThis, { localStorage: { getItem: (k: string) => saves.get(k) ?? null, setItem: (k: string, v: string) => void saves.set(k, v), removeItem: (k: string) => void saves.delete(k) } });
 beforeEach(() => saves.clear());
 const achieve = (...ids: string[]) => saves.set('jg-achievements', JSON.stringify({ have: Object.fromEntries(ids.map((id) => [id, 'game'])), modes: [] }));
-const beat = (...ids: string[]) => saves.set('jg-bosses', JSON.stringify(Object.fromEntries(ids.map((id) => [id, { stars: { easy: 1 }, losses: 0 }]))));
+const beat = (...ids: string[]) => saves.set('jg-story', JSON.stringify(Object.fromEntries(ids.map((id) => [id, { stars: { easy: 1 }, losses: 0 }]))));
 
 test('a new player has none, and gets each by its own reason only', () => {
   assert.equal(earned().size, 0);
@@ -28,11 +28,11 @@ test('a new player has none, and gets each by its own reason only', () => {
 });
 
 test('older saves have at once what they prove: a won game, beaten bosses', () => {
-  saves.set('jg-bosses', JSON.stringify(Object.fromEntries(BOSSES.filter((b) => !b.secret).map((b) => [b.id, { stars: 2, losses: 1 }])))); // as saved before there were difficulties
+  saves.set('jg-story', JSON.stringify(Object.fromEntries(BOSSES.filter((b) => !b.secret).map((b) => [b.id, { stars: 2, losses: 1 }])))); // as saved before there were difficulties
   assert.deepEqual([...earned()].sort(), ['arms', 'cap', 'coin-copper', 'crown', 'moth', 'royal', 'sand', 'scales', 'title-guest', 'title-start', 'water', 'window']);
   beat('witch');
   assert.ok(earned().has('moth'));
-  saves.set('jg-bosses', JSON.stringify({ witch: { stars: { easy: 0 }, losses: 9 } }));
+  saves.set('jg-story', JSON.stringify({ witch: { stars: { easy: 0 }, losses: 9 } }));
   saves.delete('jg-achievements');
   assert.equal(earned().size, 0, 'nine lost battles are not a win');
 });

@@ -1,4 +1,4 @@
-// The Settings: everything a player can choose for themselves on this computer, in six calm groups. Opened from the Solo page
+// The Settings: everything a player can choose for themselves on this computer, in six calm groups. Opened from the home page
 // and from the Menu at a table, whose game waits meanwhile. What is chosen counts at once and stays in the save file.
 namespace JestersGambit.Desktop;
 using static Draw;
@@ -77,7 +77,7 @@ public sealed class SettingsPage : Page {
     public override void Dressed() => under?.Dressed();
 
     protected override void Inside() {
-        Head("Settings", "How the game looks, sounds and plays on this computer.");
+        Head("Settings", "How the game looks, sounds and plays on this computer.", Leave, table ? "Resume game" : "Back", esc: false);
         float top = Top + 86;
         // The arrows open what they come to, and back from the right they come to what is open.
         bool from = last?.StartsWith("group:") ?? true;
@@ -88,9 +88,9 @@ public sealed class SettingsPage : Page {
             if (Ui.Button(Id(g), new(X, top + (int)g * 55, List, 46), on ? "" : $"{g}", Desktop.Look.Paper, inside: !on ? null : (b, _) => { D.Fill(b.Grow(-3), "#24549c"); D.Text($"{g}", b.Cx, b.Cy, 20, "#fff8e6", .5f); })) at = g;
         }
         last = Ui.Focus;
-        // Up and down stay in the list, or at its right; below both is the way back.
+        // Up and down stay in the list, or at its right; above both is the way back.
         Ui.Never = (a, b) => a != "back" && b != "back" && a.StartsWith("group:") != b.StartsWith("group:");
-        box = new(X + List + 22, top, Full - List - 22, Bottom - 44 - 16 - top);
+        box = new(X + List + 22, top, Full - List - 22, Bottom - top);
         D.Sheet(box, Light, 3, 0);
         y = box.Y + 8;
         switch (at) {
@@ -102,7 +102,7 @@ public sealed class SettingsPage : Page {
             default: Game(); break;
         }
         if (at != shown) (wants, said, shown) = (null, "", at);
-        if (Ui.Button("back", new(X, Bottom - 44, table ? Ui.Wide("Resume game") : 84, 44), table ? "Resume game" : "Back", table ? Desktop.Look.Gold : Desktop.Look.Wood) || (trial is null && !pad && Ui.Shut())) Then = Leave;
+        if (trial is null && !pad && Ui.Shut()) Then = Leave;
         Ui.First(Id(at));
         if (trial is not null) Trial();
         if (pad) using (Ui.Layer()) App.Controller.List(() => pad = false, false);
@@ -202,7 +202,7 @@ public sealed class SettingsPage : Page {
         if (One("most", Row("Most pictures per second", "Fewer keep the computer cool and quiet"), [.. Prefs.Rates.Select(r => ($"{r}", r == 0 ? "No limit" : $"{r}"))], Array.IndexOf(Prefs.Rates, p.Most)) is { } m) p.Most = Prefs.Rates[m];
         if (One("bits", Row("What flies about", "Fire, sparks and smoke of the cards"), [("all", "All"), ("fewer", "Less"), ("none", "Nothing")], p.Bits) is { } n) { p.Bits = n; D.Flying = p.Flying; App.Particles.Clear(); }
         yes = p.Shake;
-        if (Turn("shake", Row("The table shakes", "When a heavy card lands"), ref yes)) p.Shake = yes;
+        if (Turn("shake", Row("The table shakes", "When a heavy card or a blow lands"), ref yes)) p.Shake = yes;
         yes = p.Count;
         if (Turn("count", Row("Show pictures per second", "At the top left"), ref yes)) p.Count = yes;
     }

@@ -41,7 +41,7 @@ public static class Secrets {
     /// <summary>The game's name on the title page.</summary>
     public static void Tickled(App app, Box name) { if (At(app.Ui, name)) Tap(app, "tickled"); }
     /// <summary>The secret on the page of the achievements. True if it has given up just now.</summary>
-    public static bool Poked(App app, Box plate) => At(app.Ui, plate) && Tap(app, "poke");
+    public static bool Poked(App app) => Tap(app, "poke");
     /// <summary>The castle beside a page.</summary>
     public static void Knocked(App app, Box paper) {
         var (d, ui) = (app.Draw, app.Ui);

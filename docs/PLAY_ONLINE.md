@@ -47,7 +47,7 @@ To stop, press `Ctrl+C` in both windows.
 - **The link changes every time** you start the tunnel. Send the new one each game night. A fixed link needs a free Cloudflare account and a domain; that can come later.
 - **Your PC must stay on and awake** during the game. Check the Windows sleep settings.
 - **Refresh or lost connection:** the page reconnects automatically and the player gets their seat and cards back. If someone is offline on their turn for 15 seconds, a medium bot plays for them ("BOT PLAYING") until they return.
-- **Not enough friends?** The host can add bots (easy, medium or hard) in the lobby. Bots also run without a tunnel: *Play solo* → *Free play* on the home page is a solo game in the browser.
+- **Not enough friends?** The host can add bots (easy, medium or hard) in the lobby. Bots also run without a tunnel: *Free play* on the home page is a solo game in the browser.
 - **Chat and emotes:** in the lobby and, during a game, behind the **Chat** button (top right, or the C key). Messages also pop up at the player's seat. The room keeps the last 100, so someone who joins later or refreshes can read them; they are saved with the room (`rooms.json`) but never written to the server log. There are 16 emotes; **Deck**, beside the emotes, is where you pick the eight on your buttons.
 - **Chat aloud:** messages are read aloud and emotes have sounds. **Options** in the chat turns either off, sets how loud the voice is, and mutes players one by one; that only counts for you, on that device, and the muted player isn't told. Only voices installed on the device read, so no message is sent to a speech service; without one the reading is simply unavailable.
 - **Ranked play:** *Ranked play* on the home page. Everybody who wants to play presses **Find a match**; with three or four looking, the match starts by itself within a minute. If that doesn't happen for two minutes, bots of about your strength take the empty seats, so you can also play alone. They are marked as bots, and the match counts. Ratings are saved in `ratings.json` next to `rooms.json`: keep that file if you move the server. A rating belongs to the browser it was won in.
@@ -59,7 +59,7 @@ To stop, press `Ctrl+C` in both windows.
 - **Rounds move on by themselves:** 6 seconds after a round's last card the server deals the next round; in between you see the scores. Nobody needs to click.
 - **Sound and music:** the speaker button (top right, in a game too) mutes the game and sets the sound and music volumes; each player's choice is saved in their own browser. Browsers stay silent until the first click or tap.
 - **New players:** the **How to play** button (home, lobby and the in-game Menu) opens a five-minute tutorial you play, and the illustrated rules, without leaving the room.
-- **Practice alone:** *Play solo* on the home page.
+- **Practice alone:** *Free play* on the home page.
 - The trycloudflare.com quick tunnel is meant for testing. It's fine for friends, but there's no uptime guarantee. The plan for a permanent setup is in `docs/ROADMAP.md`.
 
 ## Developing (hot reload)

@@ -12,6 +12,7 @@ import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
 import { SKIP, installSpeed, stopAt } from './speed.ts';
 import { settle } from './tables.ts';
+import { skipTale } from './told.ts';
 
 let server: TestServer;
 test.beforeEach(async ({}, info) => { server = await startServer(Number(process.env['E2E_PORT'] ?? 3199) + info.workerIndex); });
@@ -26,6 +27,7 @@ const plus = (n: number) => (n > 0 ? `+${n}` : minus(-n));
 /** At the table of this battle. */
 async function sit(browser: Browser, table: Played['table'], opts: BrowserContextOptions = {}, look = 'medieval'): Promise<Page> {
   const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1366, height: 768 }, ...opts });
+  await skipTale(ctx);
   open.push(ctx);
   const { local, tab } = stored(table);
   await ctx.addInitScript(([local, tab]) => {

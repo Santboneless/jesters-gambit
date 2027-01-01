@@ -1,6 +1,7 @@
 // The blow at the end of a round, on the table and before the results (blow.tsx and roadsum.ts, D-183), so that nothing gives away
 // how it ends: your damage stands in the middle; every keepsake that has something to do with it hops in your bag and flies into
-// the number, each × harder than the one before; then the number flies to the boss, and in the same moment his to you (Fight.cs).
+// the number, each × harder than the one before; then the number flies to the boss, and in the same moment his to you (Fight.cs). When, how much
+// of everything and what is heard: Engine/Force.cs (D-209).
 namespace JestersGambit.Desktop;
 using Engine;
 using static Draw;
@@ -10,70 +11,77 @@ public readonly record struct Gain(long Hit, double Times, string? Id = null, st
     /// <summary>It changes the number. Everything else (what protects, heals or hurts you) goes to your life in the moment of the blow.</summary>
     public bool Counts => Hit != 0 || Times > 0;
 }
-/// <summary>A round: what your bid was worth, what came to it, and what both lose in the end. `Word`: what the first number is, where it isn't simply your damage.</summary>
-public sealed record RoundBlow(long From, Gain[] Parts, long Total, int Hurt, string? Word = null);
+/// <summary>A round: what your bid was worth, what came to it, and what both lose in the end. `Word`: what the first number is, where it isn't simply your damage. `Share`: the part of the boss's life that it takes; `Last`: it is the last of it.</summary>
+public sealed record RoundBlow(long From, Gain[] Parts, long Total, int Hurt, string? Word = null, double Share = 0, bool Last = false) {
+    public Making Making => new(From, [.. Parts.Where(p => p.Counts).Select(p => new Counted(p.Hit, p.Times, p.Sound == "bite" ? "worm" : p.Sound))], Total, Share, Last);
+}
 
 public sealed class Blow(App app, RoundBlow blow) {
-    /// <summary>The number stands alone for so long; what is added comes this fast, and every × has its moment. Then it hangs in the air, both blows fly, and everybody sees what they did.</summary>
-    const double First = 560, Hang = 220, Strike = 240, Flight = 230, Settle = 950, Rises = 1100;
-    readonly record struct Plan(double[] At, double Goes, double Lands, double Ends);
-    /// <summary>When each part counts (those that do), when both blows set off, when they land, and when the results come (ms).</summary>
-    static Plan Timing(Gain[] parts) {
-        Gain[] real = [.. parts.Where(p => p.Counts)];
-        int many = real.Count(p => p.Times > 0);
-        double times = Math.Min(430, 2300.0 / Math.Max(1, many)), adds = Math.Min(150, 900.0 / Math.Max(1, real.Length - many)), now = First;
-        var at = new double[real.Length];
-        for (int i = 0; i < at.Length; i++) { if (i > 0 || real[i].Times > 0) now += real[i].Times > 0 ? times : adds; at[i] = now; }
-        double goes = now + Hang;
-        return new(at, goes, goes + Strike, goes + Strike + Settle);
-    }
+    const double Strike = Force.Strike, Flight = Force.Flight, Rises = 1100;
     /// <summary>The results come so much later than without a blow (ms).</summary>
-    public static double Ms(RoundBlow b) => b.Total + b.Hurt > 0 ? Timing(b.Parts).Ends : 0;
+    public static double Ms(RoundBlow b) => b.Total + b.Hurt > 0 ? Force.Plan(b.Making).Ends : 0;
 
-    readonly Plan plan = Timing(blow.Parts);
+    readonly Plan plan = Force.Plan(blow.Making);
+    readonly double[] sums = Force.Sums(blow.Making);
+    readonly List<Heard> score = Force.Score(blow.Making);
+    readonly double size = Force.Size(blow.Total);
     readonly Gain[] real = [.. blow.Parts.Where(p => p.Counts)];
     readonly double began = app.Ui.Now;
     double was = -1, struck = -1e9;
-    int strikes, hammers, adds;
+    int strikes;
+    Shaking kick;
     double T => app.Ui.Now - began;
     public bool Landed => T >= plan.Lands;
     /// <summary>`rises`: the results wait until his second life covers the table.</summary>
     public bool Over(bool rises) => T >= plan.Ends + (rises ? Rises : 0);
     int Came => plan.At.Count(at => T >= at);
-    long Sum(int came) {
-        double sum = blow.From, by = 1; // everything that multiplies becomes one factor first, as in the rules
-        foreach (var p in real.Take(came)) {
-            if (p.Hit != 0) (sum, by) = (Math.Max(0, Math.Floor(sum * by + .5) + p.Hit), 1);
-            if (p.Times > 0) by *= p.Times;
-        }
-        return came > 0 && came == real.Length ? blow.Total : (long)Math.Floor(sum * by + .5);
-    }
-
+    long Sum(int came) => (long)sums[came];
     /// <summary>The number runs up to where it stands (D-203).</summary>
-    const double Roll = 140;
     long Shown(double t, int came) {
         long to = Sum(came);
-        if (came == 0 || (t - plan.At[came - 1]) / Roll is not (< 1 and var k)) return to;
+        if (came == 0 || (t - plan.At[came - 1]) / plan.Rolls[came - 1] is not (< 1 and var k)) return to;
         long from = Sum(came - 1);
         return from + (long)Math.Round((to - from) * (1 - Math.Pow(1 - k, 3)));
     }
-    /// <summary>The n-th step up in D major without its half tones, as the music has it: a factor for the pitch. Two octaves are enough.</summary>
-    static double StepUp(int n) => Math.Pow(2, Math.Min(24, 12 * (n / 5) + ((int[])[0, 2, 4, 7, 9])[n % 5]) / 12.0);
-    /// <summary>The number has passed 100, 1,000, 10,000 …: which of them, or 0.</summary>
-    static double Passed(long from, long to) => Math.Pow(10, Math.Floor(Math.Log10(Math.Max(1, to)))) is >= 100 and var mark && from < mark ? mark : 0;
 
-    static readonly Color[] hot = ["#fff2cf", "#ffd95e", "#ffb13b", "#ff7d2e", "#ff4a2e"];
+    /// <summary>What the number looks like (blow.css): the more it is, the hotter. From a million on it is molten, from a billion on a night full of stars, and then dawn: several colours from its top to its foot, and a light round it.</summary>
+    static readonly Color[] hot = ["#fff2cf", "#ffeaa6", "#ffd43f", "#ff9d2e", "#ff5a30", "#ff9a2e", "#9db8ff", "#ffe2a8"];
+    static readonly Color[][] inside = [["#fffbe0", "#fff0a0", "#ffe05a", "#ffb540", "#ff8a2a", "#f0602a", "#e23a1c"], ["#e8f6ff", "#c4e0ff", "#9cc4ff", "#8d9fff", "#7f7bff", "#9865f0", "#b14fe0"], ["#fff6c8", "#ffe08a", "#ffd05a", "#ffb48c", "#ff9ab8", "#c99be0", "#b79bff"]];
+    static readonly Color[] lights = ["#ff7a1e", "#6f7dff", "#ffb0dc"];
+    void Number(Draw d, string text, double n, float x, float y, float px) {
+        int heat = Force.Heat(n);
+        if (heat < 5) { d.Outlined(text, x, y, px, hot[heat], Ink, 4); return; }
+        float w = d.Width(text, px), swell = .8f + .2f * MathF.Sin((float)app.Ui.Now / 510); // (slowly: nothing flashes, D-102)
+        for (int i = 0; i < 2; i++) d.Glow(x, y, w * (.72f + .02f * (float)size), px * (.95f + .05f * (float)size), lights[heat - 5].At(.5 * swell));
+        d.Outlined(text, x, y, px, hot[heat], Ink, 4);
+        var bands = inside[heat - 5];
+        float top = y - px * .42f, high = px * .84f / bands.Length;
+        for (int i = 0; i < bands.Length; i++) {
+            d.Clip(new(x - w, i == 0 ? top - px : top + i * high, 2 * w, i == 0 ? px + high : i == bands.Length - 1 ? px : high));
+            d.Text(text, x, y, px, bands[i], .5f);
+        }
+        d.Unclip();
+        // Stars in it, that come and go, each in its own time.
+        if (heat > 5) for (int i = 0; i < 9; i++) {
+            float a = .5f + .5f * MathF.Sin((float)app.Ui.Now / 420 + i * 2.1f), sx = x + (((i * 37) % 90) / 90f - .5f) * w * 1.12f, sy = y + (((i * 53) % 80) / 80f - .5f) * px * .95f;
+            Color c = new Color(255, 255, 255).At(a * .9f);
+            d.Fill(sx - 1, sy - 4, 2, 8, c); d.Fill(sx - 4, sy - 1, 8, 2, c);
+        }
+    }
+    /// <summary>So much larger the number stands there the more it is.</summary>
+    static float Growth(double n) => 1 + .45f * (float)Force.Towards(Force.Size(n), 6);
     const float Big = 88;
     static float Cx(Draw d) => d.W / 2;
     static float Cy(Draw d) => (152 + d.H) / 2 - 24;
 
-    /// <summary>The table shakes a little with every × but the first.</summary>
-    public (float X, float Y) Nudge {
+    /// <summary>The table shakes a little with every ×.</summary>
+    public (Shaking Kick, double Since) Kick => (kick, app.Ui.Now - struck);
+    /// <summary>Before a huge one lands the table gets darker, 0 to 1; afterwards it is as light as before.</summary>
+    public double Dark {
         get {
-            double t = (app.Ui.Now - struck) / 240;
-            if (strikes < 2 || t is < 0 or > 1) return (0, 0);
-            float far = Math.Min(7, 1.5f * strikes) * (float)(1 - t) * MathF.Sin((float)t * 16);
-            return (far, far * .6f);
+            double t = T, deep = .62 * Force.Towards(size - 2, 4), hit = plan.Lands + plan.Stop;
+            if (Force.Breath(size) < 30) return 0;
+            return deep * Math.Clamp(Math.Min((t - plan.Draws - 40) / (plan.Goes - plan.Draws), 1 - (t - hit) / 450), 0, 1);
         }
     }
     /// <summary>How far a keepsake is out of its place in the bag just now: it hops when it sets off.</summary>
@@ -93,23 +101,26 @@ public sealed class Blow(App app, RoundBlow blow) {
     public void Show(Draw d, Func<string, Box?> home, Box face, Box you) {
         double t = T;
         // Its sounds, sparks and strokes, once each.
-        var number = Box.Mid(Cx(d), Cy(d), d.Width($"{Numbers.Big(Sum(Came))}", Big), Big);
+        float grown = Big * Growth(Sum(Came));
+        var number = Box.Mid(Cx(d), Cy(d), d.Width($"{Numbers.Big(Sum(Came))}", grown), grown);
+        foreach (var h in score) if (was < h.After && t >= h.After) app.Sound.Hit(h);
         for (int i = 0; i < real.Length; i++) {
-            if (was >= plan.At[i] || t < plan.At[i]) continue;
-            double pitch = 1;
-            if (real[i].Times > 0) {
-                (struck, strikes) = (app.Ui.Now, strikes + 1);
-                app.Particles.Embers(number, strikes);
-                if (real[i].Sound is null) app.Sound.Play("times", 0, Math.Min(1, .7 + .08 * ++hammers), pitch = Math.Pow(2, Math.Min(12, 2 * (hammers - 1)) / 12.0));
-                app.Sound.Play("climb", 0, Math.Min(1, .6 + .1 * strikes), pitch);
-            } else if (real[i].Sound is null) app.Sound.Play("add", 0, Math.Min(1, .65 + .05 * adds), StepUp(adds++));
-            if (real[i].Sound is { } own) app.Sound.Play(own, 0, own == "fury" ? .9 : .8);
-            if (Passed(Sum(i), Sum(i + 1)) is > 0 and var mark) app.Sound.Play("mark", 0, .9, StepUp((int)Math.Round(Math.Log10(mark)) - 2));
+            if (was >= plan.At[i] || t < plan.At[i] || real[i].Times <= 0) continue;
+            (struck, strikes) = (app.Ui.Now, strikes + 1);
+            double force = Force.Size(Sum(i + 1)) + Math.Min(1.5, .3 * strikes);
+            bool quick = i + 1 < real.Length && plan.At[i + 1] - plan.At[i] < 150;
+            kick = Force.Kick(force);
+            if (quick) kick = kick with { Far = kick.Far / 2 };
+            app.Particles.Embers(number, Sum(i + 1), quick ? force / 2 : force);
         }
-        if (was < 0 && blow.From > 0) app.Sound.Play("sum", 0, .8);
-        if (was < plan.Goes && t >= plan.Goes && blow.Total > 0) app.Sound.Play("wind", 0, Math.Min(1, .55 + .1 * strikes));
+        // A huge one holds its breath first: it gets darker, light runs into the number, and the music is all but gone.
+        if (was < plan.Draws + 40 && t >= plan.Draws + 40 && Force.Breath(size) >= 30) {
+            app.Sound.Duck(.12f, (plan.Lands - plan.Draws + plan.Stop) / 1000 + .35);
+            app.Particles.Gather(number, blow.Total, size, plan.Goes - plan.Draws);
+        }
+        if (was < 0) app.Sound.Duck(.55f, plan.Lands / 1000 + .3);
         // What has kept something from you, or gives you something back, is heard after the blow.
-        if (was < plan.Lands + 130 && t >= plan.Lands + 130) foreach (var s in blow.Parts.Where(p => !p.Counts && p.Sound is not null).Select(p => p.Sound!).Distinct()) app.Sound.Play(s, 0, .7);
+        if (was < plan.Lands + plan.Stop + 130 && t >= plan.Lands + plan.Stop + 130) foreach (var s in blow.Parts.Where(p => !p.Counts && p.Sound is not null).Select(p => p.Sound!).Distinct()) app.Sound.Play(s, 0, .7);
         was = t;
         int came = Came;
         if (t < plan.Goes) {
@@ -118,8 +129,11 @@ public sealed class Blow(App app, RoundBlow blow) {
             for (int i = 0; i < 3; i++) d.Glow(Cx(d), Cy(d) - 10, 330 - 60 * i, 165 - 30 * i, new Color(12, 8, 18, 120));
             d.Outlined(came > 0 ? real[came - 1].Name : blow.Word ?? "Your damage", Cx(d), Cy(d) - 62, 24, hot[0], Ink, 2);
             double since = came > 0 && real[came - 1].Times > 0 ? (app.Ui.Now - struck) / 300 : t / 300;
-            float much = came > 0 ? Math.Min(.6f, .24f + .07f * strikes) : .3f, z = since is >= 0 and < 1 ? 1 + much * MathF.Sin(MathF.PI * MathF.Sqrt((float)since)) : 1;
-            d.Outlined(Numbers.Big(Shown(t, came)), Cx(d), Cy(d), Big * z, hot[Math.Min(4, real.Take(came).Count(p => p.Times > 0))], Ink, 4);
+            long shown = Shown(t, came);
+            float much = came > 0 ? Math.Min(.6f, .2f + .07f * (float)Force.Size(shown)) : .3f, z = since is >= 0 and < 1 ? 1 + much * MathF.Sin(MathF.PI * MathF.Sqrt((float)since)) : 1;
+            if (Force.Breath(size) >= 30) z *= 1 - .1f * (float)(Force.Towards(size, 5) * Math.Pow(Math.Clamp((t - plan.Draws) / (plan.Goes - plan.Draws), 0, 1), 3));
+            float px = Big * Growth(shown);
+            Number(d, Numbers.Big(shown), shown, Cx(d), Cy(d) + (px - Big) * .38f, px * z);
         }
         for (int i = 0, k = 0; i < blow.Parts.Length; i++) {
             var p = blow.Parts[i];
@@ -135,11 +149,13 @@ public sealed class Blow(App app, RoundBlow blow) {
             else if (p.Times > 0) { d.Fill(new(b.X + 40, b.Y + 7, w - 4, 28), "#b3281c"); d.Text(p.Says, b.X + 38 + w / 2, b.Cy, 20, "#fff3d2", .5f); }
             else d.Text(p.Says, b.X + 38 + w / 2, b.Cy, 20, p.Bad || p.Hit < 0 ? Red : Green, .5f);
         }
-        float go = (float)((t - plan.Goes) / Strike);
-        if (go is < 0 or >= 1) return;
-        float q = go * go;
-        if (blow.Total > 0) d.Outlined($"−{Numbers.Big(blow.Total)}", Cx(d) + (face.Cx - Cx(d)) * q, Cy(d) + (face.Cy - Cy(d)) * q, Big * (1 - .25f * go), "#ffd95e", Ink, 4);
-        if (blow.Hurt > 0) d.Outlined($"−{Numbers.Big(blow.Hurt)}", face.Cx + (you.Cx - face.Cx) * q, face.Cy + (you.Cy - face.Cy) * q, 54, "#ff8b6e", Ink, 3);
+        // Both numbers fly, stick where they hit for as long as the world stands still, and burst.
+        double after = t - plan.Lands - plan.Stop;
+        if (t < plan.Goes || after >= 90) return;
+        float go = (float)Math.Min(1, (t - plan.Goes) / Strike), q = go * go, gone = (float)Math.Clamp(after / 90, 0, 1);
+        using var fading = d.With(1 - gone);
+        if (blow.Total > 0) Number(d, $"−{Numbers.Big(blow.Total)}", blow.Total, Cx(d) + (face.Cx - Cx(d)) * q, Cy(d) + (face.Cy - Cy(d)) * q, Big * Growth(blow.Total) * (1 - .25f * go) * (1 + .5f * gone));
+        if (blow.Hurt > 0) d.Outlined($"−{Numbers.Big(blow.Hurt)}", face.Cx + (you.Cx - face.Cx) * q, face.Cy + (you.Cy - face.Cy) * q, 54 * (1 + .4f * gone), "#ff8b6e", Ink, 3);
     }
     /// <summary>The red tag of what multiplies.</summary>
     public static void Tag(Draw d, Box b, string says) { d.Fill(b, Ink); d.Fill(b.Grow(-2), "#b3281c"); d.Text(says, b.Cx, b.Cy, 18, "#fff3d2", .5f); }

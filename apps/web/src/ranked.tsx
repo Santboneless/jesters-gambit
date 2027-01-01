@@ -6,6 +6,7 @@ import { MIN_PLAYERS, RANKED_BOTS_AFTER_MS, RANKED_MISSES, RANKED_ROUNDS, RANKED
 import type { RankedMatch, RankedResult, RoomPlayer, ServerMessage } from '@wizard/shared-types';
 import { loadName, saveName } from './connection.ts';
 import { useKeys } from './keys.ts';
+import { PageHead } from './pagehead.tsx';
 import { rectOf } from './rect.ts';
 import './ranked.css';
 
@@ -44,10 +45,8 @@ export function RankedPage({ ranking, others, bots, connected, error, onPlay, on
   const me = ranking?.me;
   return (
     <div className="setup setup-wide ranked">
-      <header className="setup-head">
-        <h1>Ranked play</h1>
-        <p className="muted">You meet two or three others with a rating near yours. The usual rules, {RANKED_ROUNDS} rounds. If nobody comes for {RANKED_BOTS_AFTER_MS / 60_000} minutes, bots of about your strength fill the table.</p>
-      </header>
+      <PageHead title="Ranked play" onBack={onBack} />
+      <p className="page-lead">You meet two or three others with a rating near yours. The usual rules, {RANKED_ROUNDS} rounds. If nobody comes for {RANKED_BOTS_AFTER_MS / 60_000} minutes, bots of about your strength fill the table.</p>
       <div className="setup-cols">
         <div className="setup-col">
           <section className="panel" aria-labelledby="ranked-you">
@@ -99,7 +98,6 @@ export function RankedPage({ ranking, others, bots, connected, error, onPlay, on
           )}
         </section>
       </div>
-      <div className="row setup-actions"><button onClick={onBack}>Back</button></div>
     </div>
   );
 }

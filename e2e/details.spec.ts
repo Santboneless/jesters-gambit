@@ -5,6 +5,7 @@ import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
 import { SKIP, installSpeed, stopAt } from './speed.ts';
+import { skipTale } from './told.ts';
 
 let server: TestServer;
 test.beforeEach(async ({}, info) => {
@@ -21,6 +22,7 @@ type Size = readonly [number, number];
 type Known = { look?: (typeof LOOKS)[number]; speed?: number; store?: Record<string, string>; sound?: boolean };
 async function openPage(browser: Browser, [width, height]: Size, { look = 'medieval', speed = SKIP, store = {}, sound = false }: Known = {}): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce' });
+  await skipTale(ctx);
   open.push(ctx);
   await ctx.addInitScript(([look, store, sound]) => {
     localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: !sound, volume: 0.7, music: false, musicVolume: 0.6 }));
@@ -273,7 +275,7 @@ test('320 px: nothing is wider than its place on the home page, in the story and
   for (const look of LOOKS) {
     const page = await openPage(browser, [320, 568], { look });
     await page.goto(server.url);
-    await expect(page.getByRole('button', { name: 'Play solo' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Story mode/ })).toBeVisible();
     await shot(page, `narrow-home-${look}`);
     const [paper, panel] = [await box(page, '.screen'), await box(page, '.panel.choice')];
     expect.soft(Math.abs(panel.x + panel.width / 2 - paper.x - paper.width / 2), 'home is in the middle').toBeLessThan(2);
@@ -327,6 +329,7 @@ test('"Tap anywhere for sound" only for players who want sound', async ({ browse
 
 test('a finger finds the volume, the tick boxes and "remove" beside a bot', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: test.info().project.name === 'chromium', reducedMotion: 'reduce' });
+  await skipTale(ctx);
   open.push(ctx);
   await ctx.addInitScript(() => { sessionStorage.setItem('jg-entered', '1'); localStorage.setItem('jg-met-jester', '1'); });
   const page = await ctx.newPage();

@@ -3,7 +3,7 @@
 // packages/game-engine/test/road.test.ts; the controller: controller.spec.ts.
 import { expect, test } from '@playwright/test';
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@playwright/test';
-import { DIFFICULTIES, ROAD, ROADS, YOU_ID, cardsPlayedThisRound, chooseBotMove, createRng, currentPlayerId, foundBehind, getPlayerView, keepsake, lifeWith, roadOrder, roadView, sortHand } from '@wizard/game-engine';
+import { DIFFICULTIES, KEEPSAKES, ROAD, ROADS, YOU_ID, cardsPlayedThisRound, chooseBotMove, createRng, currentPlayerId, foundBehind, getPlayerView, keepsake, lifeWith, mostOf, roadOrder, roadView, sortHand } from '@wizard/game-engine';
 import type { BossId, KeepsakeId, RoadLevel } from '@wizard/game-engine';
 import type { ClassicClientAction } from '@wizard/shared-types';
 import { NOTHING, atStake, battleOf, biteOf, bossOf, choose, nextStep, offerOf, openFight, sleeping, startRun, withFight, yourMove } from '../apps/web/src/road.ts';
@@ -108,15 +108,17 @@ async function play(page: Page, well: boolean, moves = Infinity): Promise<void> 
     await expect.poll(async () => { const s = await kept(page); return s.run?.began === f.run.began && s.run.bosses === f.run.bosses && s.run.moves.length <= f.run.moves.length; }, { intervals: [20] }).toBe(false);
   }
 }
-const panel = (page: Page) => page.getByRole('region', { name: 'The Road' });
+/** Its line on the home page (D-207). */
+const line = (page: Page) => page.getByRole('button', { name: /^The Road/ });
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, ...(typeof name === 'string' ? { exact: true } : {}) });
 const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const offers = (page: Page) => page.locator('.offer');
 const bag = (page: Page) => page.getByRole('list', { name: 'What you carry' });
 
-test('from the solo page over a win to a loss: a keepsake before every fight, saved after every move, best and last kept', { tag: '@quick' }, async ({ browser }) => {
-  const page = await newPage(await profile(browser, null, SEED), '#solo');
-  await panel(page).getByRole('button', { name: 'Set out' }).click();
+test('from the home page over a win to a loss: a keepsake before every fight, saved after every move, best and last kept', { tag: '@quick' }, async ({ browser }) => {
+  const page = await newPage(await profile(browser, null, SEED), '');
+  await expect(line(page)).toContainText('Up to 15 bosses, one life');
+  await line(page).click();
   // Four roads, and for somebody new the shortest is ticked. Before anything has happened one can go back to them.
   const road = (name: string) => page.getByRole('radio', { name: new RegExp(`^${name}, \\d+ bosses`) });
   await expect(road('Easy')).toBeChecked();
@@ -153,7 +155,7 @@ test('from the solo page over a win to a loss: a keepsake before every fight, sa
   await expect(page.locator('.run-result')).toContainText(/So far: 1 of 6 bosses, \d+ points/);
   const run = (await kept(page)).run!;
   // Another boss than the one of the story, so it doesn't count there.
-  expect(await page.evaluate(() => localStorage.getItem('jg-bosses'))).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem('jg-story'))).toBeNull();
   await button(page, 'Choose a keepsake').click();
   await expect(page.locator('.life-line')).toContainText(`${run.life} of ${lifeWith(run.kit)} life`);
   await expect(page.getByRole('list', { name: 'Easy: 1 of 6 bosses beaten' }).locator('.beaten')).toHaveCount(1);
@@ -161,8 +163,9 @@ test('from the solo page over a win to a loss: a keepsake before every fight, sa
   // Stop, and go on later: the same three.
   const three = await offers(page).allTextContents();
   await button(page, 'Stop for today').click();
-  await expect(panel(page)).toContainText('On the way (Easy): 1 of 6 bosses');
-  await button(page, 'Walk on').click();
+  await expect(line(page)).toContainText('On the way: 1 of 6 bosses');
+  await line(page).click();
+  await expect(offers(page)).toHaveCount(3);
   expect(await offers(page).allTextContents()).toEqual(three);
   await offers(page).nth(1).click();
   await button(page, 'Fight').click();
@@ -173,8 +176,8 @@ test('from the solo page over a win to a loss: a keepsake before every fight, sa
   const after = await kept(page);
   expect(after.run).toBeNull();
   expect(after.last).toMatchObject(after.best.easy!);
-  await page.goto(`${server.url}/#solo`);
-  await expect(panel(page)).toContainText('Best (Easy): 1 of 6 bosses');
+  await page.goto(server.url);
+  await expect(line(page)).toContainText('Your best on Easy: 1 of 6 bosses');
 });
 
 test('what you use yourself: the Spyglass, a swapped card, one more trick, and new cards for everybody', async ({ browser }) => {
@@ -473,9 +476,9 @@ for (const look of ['medieval', 'clockwork']) {
     const seed = seedFor((s) => { const f = playOut(ready(s, more), true).end; return !f.drawn && f.rounds.length < 5 && battleOf(f).winner === 'you'; });
     const { before } = playOut(ready(seed, more), true);
     const ctx = await profile(browser, { ...NOTHING, run: { ...before.run, moves: [], steps: 0 } }, 1, { viewport: { width: 320, height: 568 }, hasTouch: true }, look);
-    const page = await newPage(ctx, '#solo');
+    const page = await newPage(ctx, '');
     expect(await sideways(page)).toBeLessThanOrEqual(0);
-    await button(page, 'Walk on').tap();
+    await line(page).tap();
     await expect(page.locator('.way .beaten')).toHaveCount(2);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     await page.setViewportSize({ width: 568, height: 320 }); // at the table a phone lies on its side (D-141)
@@ -581,8 +584,7 @@ for (const older of [false, true]) test(`where nothing can be saved, a run still
   await page.getByRole('button', { name: /Menu$/ }).click();
   await page.getByRole('button', { name: /Main menu/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: /leave/i }).click();
-  await page.getByRole('button', { name: 'Play solo' }).click();
-  await expect(panel(page)).toContainText(older ? 'On the way (Medium): 1 of 9 bosses' : 'On the way (Easy): 1 of 6 bosses');
+  await expect(line(page)).toContainText(older ? 'On the way: 1 of 9 bosses' : 'On the way: 1 of 6 bosses');
 });
 
 test('by keyboard, with the entrances: a key skips each of them, P goes from one thing you can use to the next', async ({ browser }) => {
@@ -902,6 +904,59 @@ test('a click ends the blow: it has landed, and the results are there', async ({
   await expect(page.locator('.blow-stage')).toHaveCount(0);
   await expect(page.locator('.battle-damage')).toContainText(`−${big(blow.toBoss)}`);
   await expect(page.locator('.life.boss [role=meter]')).toHaveAttribute('aria-valuenow', String(blow.boss));
+});
+
+/** A bag that does millions, and the heart to live through what comes back. */
+const HEAVY: Partial<Run> = { level: 'endless', bosses: 50, kit: [...KEEPSAKES.filter((k) => k.kind === 'blade' && k.id !== 'worm').flatMap((k) => Array<KeepsakeId>(Math.min(3, mostOf(k.id, 'endless'))).fill(k.id)), ...Array<KeepsakeId>(60).fill('heart')] };
+const millions = (f: Fight) => battleOf(f).winner === null && battleOf(f).you > 0 && battleOf(f).blows.at(-1)!.toBoss >= 1e6;
+/** Where the table is, how big its room and what is on it, picture by picture, for so long. */
+const watchTable = (page: Page, until: string) => page.evaluate(async (until) => {
+  const all: { x: number; y: number; room: number; seats: string; wide: number }[] = [];
+  // Every look of the number, also one that a slow computer paints in no picture of its own.
+  const hot = new Set<string>();
+  new MutationObserver(() => document.querySelectorAll('.blow-stage .sum, .blow-flies.number').forEach((e) => hot.add(/hot\w+/.exec(e.className)?.[0] ?? ''))).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  const table = document.querySelector<HTMLElement>('.table.game')!;
+  for (let i = 0; i < 900; i++) {
+    const [x = 0, y = 0] = getComputedStyle(table).translate.split(' ').map((v) => parseFloat(v) || 0);
+    const scene = table.querySelector('.table-scene')!.getBoundingClientRect();
+    const frame = table.parentElement!.getBoundingClientRect();
+    all.push({ x, y, room: Math.max(scene.left - frame.left, frame.right - scene.right, scene.top - frame.top, frame.bottom - scene.bottom), wide: document.documentElement.scrollWidth - innerWidth,
+      seats: [...document.querySelectorAll<HTMLElement>('.seat')].map((e) => `${e.offsetLeft},${e.offsetTop},${e.offsetWidth}`).join(' ') });
+    if (document.querySelector(until)) break;
+    await new Promise(requestAnimationFrame);
+  }
+  return { all, hot: [...hot] };
+}, until);
+test('a blow of millions shakes the whole table, shows nothing behind its edges, and has died away when the results come (D-209)', async ({ browser }) => {
+  const { page } = await blowAtTheTable(browser, HEAVY, millions);
+  const { all: seen, hot } = await watchTable(page, '.table-overlay');
+  const far = seen.map((s) => Math.hypot(s.x, s.y));
+  // A slow computer paints only a few moments of it. How far it goes at its most is for force.test.ts to say.
+  expect(Math.max(...far)).toBeGreaterThan(4);
+  expect(Math.max(...far)).toBeLessThan(45);
+  expect(far.at(-1)!).toBeLessThan(2);
+  expect(seen.every((s) => Number.isInteger(s.x) && Number.isInteger(s.y))).toBe(true);
+  // Wherever it is, the room behind it reaches as far as it does when it stands still; nothing changes its place, and no scroll bar comes.
+  expect(Math.max(...seen.map((s) => s.room))).toBeLessThanOrEqual(seen[0]!.room + 1);
+  expect(new Set(seen.map((s) => s.seats)).size).toBe(1);
+  expect(Math.max(...seen.map((s) => s.wide))).toBeLessThanOrEqual(0);
+  // The number gets hotter on its way.
+  expect(hot.length).toBeGreaterThan(3);
+  expect(hot.join(' ')).toMatch(/hot(million|billion|trillion)/);
+});
+test('whoever clicks a blow of millions away has the results at once, and the buttons in them stand still; with less motion there is no blow at all', async ({ browser }) => {
+  const { page } = await blowAtTheTable(browser, HEAVY, millions);
+  await page.locator('.blow-stage').click();
+  await expect(page.locator('.next-round-btn')).toBeVisible({ timeout: 900 });
+  const after = await page.evaluate(async () => { const all: string[] = []; for (let i = 0; i < 30; i++) { all.push(getComputedStyle(document.querySelector('.table.game')!).translate); await new Promise(requestAnimationFrame); } return all; });
+  expect(new Set(after)).toEqual(new Set(['none']));
+  // The same round with less motion.
+  const run = (await kept(page)).run!;
+  const calm = await newPage(await profile(browser, { ...NOTHING, run: { ...run, moves: run.moves.slice(0, -1) } }, 1));
+  await calm.evaluate(() => { const w = window as unknown as { moved: number }; w.moved = 0; new MutationObserver(() => { if (document.querySelector('.blow-stage, .blow-flies')) w.moved++; }).observe(document.body, { childList: true, subtree: true }); });
+  await play(calm, true, 1);
+  await expect(calm.locator('.next-round-btn')).toBeVisible();
+  expect(await calm.evaluate(() => [(window as unknown as { moved: number }).moved, getComputedStyle(document.querySelector('.table.game')!).translate])).toEqual([0, 'none']);
 });
 
 test('far down the road the results say why its points cost you more, and after a win where your new life comes from', async ({ browser }) => {

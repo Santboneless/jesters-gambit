@@ -55,7 +55,7 @@ public sealed class RoadPlay {
         Gain Own(BossDid x) => new(x.Hit, x.Times, null, Does(x), char.ToUpperInvariant(x.What[0]) + x.What[1..], Sound: x.Slip ? "slip" : x.Times > 0 ? "fury" : x.Hit < 0 ? "bounce" : null);
         return [.. mate, .. own.Where(x => x.Slip).Select(Own), .. did.Select(x => new Gain(x.Hit, x.Times, x.Id, Said(x), Theme.Say(Road.Of(x.Id).Name), x.Hurt > 0, Sound: x.Id == "worm" ? "bite" : x.Hit != 0 || x.Times > 0 ? null : x.Hurt < 0 ? "ward" : x.Heal > 0 ? "mend" : null)), .. own.Where(x => !x.Slip).Select(Own)];
     }
-    public RoundBlow Blow() { var (toBoss, toYou, _, _, _, _, _) = At.LastRound(); return new(At.Battle.Blows[^1].Base, Gains(), toBoss, toYou, At.Boss.Mate is null ? null : "Half of your points"); }
+    public RoundBlow Blow() { var (toBoss, toYou, _, _, _, _, _) = At.LastRound(); return new(At.Battle.Blows[^1].Base, Gains(), toBoss, toYou, At.Boss.Mate is null ? null : "Half of your points", toBoss / (double)At.Boss.Life.Boss, At.Battle.Blows[^1] is { Boss: 0 } or { Rose: true }); }
 
     // ---- words ----------------------------------------------------------------------------------------
     /// <summary>What starting over means.</summary>
@@ -341,7 +341,7 @@ public sealed partial class Table {
                 const string failed = "It could not be copied";
                 Press(f, "copy", now - sentTo > 2000 ? "Copy result" : sent ? "Copied!" : failed, () => (sent, sentTo) = (app.Copy(road.At.Score.Share(road.At.Run.Level, road.At.Run.Kit)), now), w: ui.Wide(failed));
             }
-            Press(f, "home", road.Ended ? "Back to Solo" : "Stop for today", app.Home);
+            Press(f, "home", road.Ended ? "Main menu" : "Stop for today", app.Home);
             return;
         }
         void Thing(string id, string press, string label, Action go) { float w = d.Width(label, 18) + 66; Press(f, press, label, go, w: w, inside: (q, c) => { Keeps.Tile(d, id, new(q.X + 6, q.Cy - 16, 32, 32)); d.Text(label, q.X + 48, q.Cy, 18, c); }); }

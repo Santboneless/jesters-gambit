@@ -50,7 +50,7 @@ public sealed class StatsPage(App app) : Page(app) {
     static string Percent((long Hits, long Made) b) => b.Made == 0 ? "–" : $"{Math.Floor(b.Hits / (double)b.Made * 100 + .5):0}%";
 
     protected override void Inside() {
-        Head("Your statistics", "Only on this device. Nothing is sent anywhere.");
+        Head("Statistics", "Only on this device. Nothing is sent anywhere.", () => App.Go(new Home(App)), esc: !asking);
         var all = stats.All;
         var bids = all.AllBids;
         bool empty = bids.Made == 0 && all.Games == 0;
@@ -62,8 +62,7 @@ public sealed class StatsPage(App app) : Page(app) {
             D.Para("Nothing here yet. Finish a round against bots, friends or a boss, and your numbers appear.", X + 20, top + 16, Wide - 40, 20, Ink, 1.25f);
         } else Numbers(all, bids, top, note - 14);
 
-        Back(() => App.Go(new Solo(App)));
-        if (!empty && Danger("zero", new(X + 96, Bottom - 44, Ui.Wide("Start from zero"), 44), "Start from zero")) asking = true;
+        if (!empty && Danger("zero", new(X, Bottom - 44, Ui.Wide("Start from zero"), 44), "Start from zero")) asking = true;
         Ui.First("back");
         if (asking) Ask();
     }

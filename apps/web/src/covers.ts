@@ -1,15 +1,15 @@
 // The card backs, tablecloths and the rest that a player earns (D-133, D-200; which there are and what for: coverlist.ts). Nothing is written down when one
-// is earned: it is yours as long as the achievement (achieved.ts) or the beaten boss (story.ts) is there. So older saves
+// is earned: it is yours as long as the achievement (achieved.ts) or the beaten boss (story.ts, also one of the old story) is there. So older saves
 // have at once what they earned before. Only your choice is kept, on this device; the server never hears of it.
 // The drawings: tools/pixel-art/covers.mjs. Loaded when somebody opens the theme page, or at the start if one was chosen.
 import { everAchieved } from './achieved.ts';
 import { COVER_KEYS, setCovers } from './art/cover.ts';
 import type { BackArt, ClothArt, Covers, FrameArt, Metal } from './art/cover.ts';
 import { BACK_ART, CLOTH_EMBLEMS } from './art/covers.ts';
-import { COVERS, KINDS, beatenBosses, coversFor } from './coverlist.ts';
+import { COVERS, KINDS, coversFor } from './coverlist.ts';
 import type { Cover, Kind } from './coverlist.ts';
 import { storage } from './platform.ts';
-import { loadProgress } from './story.ts';
+import { everBeaten } from './story.ts';
 
 type WithArt<K extends Kind, A> = Extract<Cover, { kind: K }> & { art: A };
 const list = <K extends Kind, A>(kind: K, art: Record<Extract<Cover, { kind: K }>['id'], A>) =>
@@ -44,7 +44,7 @@ export const LISTS = { back: BACKS, cloth: CLOTHS, coin: COINS, frame: FRAMES, t
 const listOf = (kind: Kind): readonly { id: string; art: NonNullable<Covers[Kind]> }[] => LISTS[kind];
 
 /** The ids of what this player has earned so far. */
-export const earned = (): ReadonlySet<string> => new Set(coversFor(new Set(everAchieved()), beatenBosses(loadProgress())).map((c) => c.id));
+export const earned = (): ReadonlySet<string> => new Set(coversFor(new Set(everAchieved()), everBeaten()).map((c) => c.id));
 
 const isYours = (kind: Kind, id: string, mine: ReadonlySet<string>) => mine.has(id) && listOf(kind).some((c) => c.id === id);
 /** What is chosen now; null: the theme's own. That is also what an unknown name gives, or one that isn't yours (any more). */

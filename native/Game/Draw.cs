@@ -358,7 +358,7 @@ public sealed unsafe partial class Draw(nint r) {
         letters.Clear(lost);
     }
     /// <summary>Another theme is worn: its pictures instead of the old ones.</summary>
-    public void Dress() { foreach (var n in pictures.Keys.Where(Art.Own).ToArray()) { SDL_DestroyTexture(pictures[n].T); pictures.Remove(n); } }
+    public void Dress() { foreach (var n in pictures.Keys.Where(Art.Own).ToArray()) { SDL_DestroyTexture(pictures[n].T); pictures.Remove(n); } ForgetPlaces(lost: false); }
     /// <summary>The graphics card has lost its textures (a new screen, sleep): everything is made again when it is needed.</summary>
     public void Forget() {
         pictures.Clear(); glow = null;

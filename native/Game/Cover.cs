@@ -1,5 +1,5 @@
 // What lies over a page for a while and tells something: a boss's entrance and you against it (Entrance.cs), the Sorcerer
-// (Summon.cs). The page below changes while it is covered, so nothing jumps when it comes to light again. Any key or click
+// (Summon.cs), the story book and its shelf (Book.cs). The page below changes while it is covered, so nothing jumps when it comes to light again. Any key or click
 // goes on. Everything but the cards and the words is painted on one coarse grid (Board), whole pixels as on the cards.
 namespace JestersGambit.Desktop;
 using static Sdl;
@@ -35,8 +35,8 @@ public abstract class Cover(App app) {
     const int Above = 9;
     /// <summary>Over the page.</summary>
     public void Show() { using var _ = Ui.Layer(Above); Picture(); }
-    public void Forget() { Back.Forget(); Front.Forget(); }
-    public void Free() { Back.Free(); Front.Free(); }
+    public virtual void Forget() { Back.Forget(); Front.Forget(); }
+    public virtual void Free() { Back.Free(); Front.Free(); }
 
     /// <summary>It stands still and has a button of its own.</summary>
     protected virtual bool Waits => false;
@@ -50,6 +50,7 @@ public abstract class Cover(App app) {
     protected int Beats() { int n = (int)beats; beats -= n; return n; }
 
     protected void Sound(string name, double delay = 0) => App.Sound.Play(name, delay, tag: this);
+    protected void SoundAt(string name, double volume) => App.Sound.Play(name, volume: volume, tag: this);
     /// <summary>Its sounds, the character's and what that throws about end here.</summary>
     void Quiet() {
         App.Sound.Hush(this);
@@ -93,6 +94,9 @@ public sealed unsafe class Board(Draw d) {
     /// <summary>Units to a pixel.</summary>
     public float Cell { get; private set; } = 4;
     nint tex;
+    /// <summary>One of its own size, without a window: painted once, and then a picture (BookArt.cs).</summary>
+    public static Board Of(int w, int h) => new(null!) { W = w, H = h, Px = new int[w * h] };
+    public Pixels Pixels => new(W, H, Px);
 
     /// <summary>As large as the window, `rows` pixels along its shorter side; true: its size has changed, and it is empty.</summary>
     public bool Fit(int rows) {

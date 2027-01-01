@@ -3,11 +3,13 @@
 //   node native/tools/parity.mjs [games] [views.txt] > games.txt        node native/tools/parity.mjs --show 12 34   (game 12, step 34)
 import { closeSync, openSync, writeSync } from 'node:fs';
 import { applyAction, battleBot, battleDuel, battleStars, battleState, bossAt, BOSSES, cardsPlayedThisRound, chooseBotMove, countGame, createBattle, createConfig, createGame, createRng, currentPlayerId, DIFFICULTIES, freeAdvice, gameWinner, getPlayerView, LESSONS, nextBattleRound, noStats, roundSeed, startLesson } from '../../packages/game-engine/src/index.ts';
+import { blowLines } from './blow.mjs';
 import { dailyLines } from './daily.mjs';
 import { roadLines } from './road.mjs';
 import { weeklyLines } from './weekly.mjs';
 import { honourLines } from './honours.mjs';
 import { wayLines } from './way.mjs';
+import { bookLines } from './book.mjs';
 import { sealedLines } from './sealed.mjs';
 import { showLines } from './showcases.mjs';
 
@@ -166,7 +168,11 @@ if (!show) for (const line of weeklyLines({ describe, hash, moveCode })) console
 if (!show) for (const line of honourLines({ hash, moveCode })) console.log(line);
 // How far the story is, and its tale (D-196, D-198).
 if (!show) for (const line of await wayLines({ hash })) console.log(line);
+// The story book, and how the story begins anew (D-205, D-206).
+if (!show) for (const line of await bookLines()) console.log(line);
 // Sealed Fate: whole games.
 if (!show) for (const line of sealedLines({ hash })) console.log(line);
 // The examples that play by themselves (D-158): how the table stands after every step of them.
 if (!show) for (const line of showLines({ describe, hash })) console.log(line);
+// Blows in a fight (D-209): their time, their sounds and what flies.
+if (!show) for (const line of blowLines()) console.log(line);

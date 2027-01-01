@@ -4,6 +4,7 @@ import { OPPONENTS, sumTallies } from '@wizard/game-engine';
 import type { Opponents, Tally } from '@wizard/game-engine';
 import { ConfirmDialog } from './dialog.tsx';
 import { useLongPage } from './longpage.ts';
+import { PageHead } from './pagehead.tsx';
 import { clearStats, loadStats } from './stats.ts';
 import './stats.css';
 
@@ -16,7 +17,7 @@ const bidsOf = (t: Tally) => t.bids.reduce(([a, b], [hits, made]) => [a + hits, 
 export function StatsPage({ onBack }: { onBack: () => void }) {
   const [stats, setStats] = useState(loadStats);
   const [asking, setAsking] = useState(false);
-  const back = useRef<HTMLButtonElement>(null);
+  const page = useRef<HTMLDivElement>(null);
   useLongPage(onBack);
 
   const all = sumTallies(OPPONENTS.map((o) => stats[o]));
@@ -31,11 +32,9 @@ export function StatsPage({ onBack }: { onBack: () => void }) {
     ['Best game', points(all.bestGame), 'points'],
   ];
   return (
-    <div className="setup setup-wide stats-page">
-      <header className="setup-head">
-        <h1>Statistics</h1>
-        <p className="muted">Only on this device. Nothing is sent anywhere.</p>
-      </header>
+    <div className="setup setup-wide stats-page" ref={page}>
+      <PageHead title="Statistics" onBack={onBack} />
+      <p className="page-lead">Only on this device. Nothing is sent anywhere.</p>
       {empty ? (
         <p className="panel">Nothing here yet. Finish a round against bots, friends or a boss, and your numbers appear.</p>
       ) : (
@@ -81,17 +80,14 @@ export function StatsPage({ onBack }: { onBack: () => void }) {
         Not counted: games in teams or with absolute chaos, Sealed Fate, the lessons, rounds in which the Jester's wheel or a boss brings it,
         and online rounds that a bot played for you while you were away.
       </p>
-      <div className="row setup-actions">
-        <button ref={back} onClick={onBack}>Back</button>
-        {!empty && <button className="danger from-zero" onClick={() => setAsking(true)}>Start from zero</button>}
-      </div>
+      {!empty && <div className="row"><button className="danger" onClick={() => setAsking(true)}>Start from zero</button></div>}
       {asking && (
         <ConfirmDialog
           title="Start from zero?"
           message="All your statistics on this device are deleted. This can't be undone. Your achievements and your progress in story mode stay."
           confirmLabel="Delete my statistics"
           onCancel={() => setAsking(false)}
-          onConfirm={() => { setStats(clearStats()); setAsking(false); back.current?.focus(); }}
+          onConfirm={() => { setStats(clearStats()); setAsking(false); page.current?.querySelector<HTMLElement>('.back')?.focus(); }}
         />
       )}
     </div>

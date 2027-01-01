@@ -206,7 +206,7 @@ public sealed unsafe class App {
     public void Go(IScreen next) {
         Uncover();
         question = null;
-        if (next is Title or Solo) Entrance.Leave();
+        if (next is Title or Desktop.Home) Entrance.Leave();
         changedAt = Ui.Now;
         Ui.Reset();
         Controller.Rest();
@@ -235,7 +235,7 @@ public sealed unsafe class App {
         Draw.Tidy();
         GC.Collect(2, GCCollectionMode.Aggressive, true, true);
     }
-    public void Home() => Go(new Solo(this));
+    public void Home() => Go(new Home(this));
     /// <summary>Back to what is shown now, as it is.</summary>
     public Action Here() { var now = screen; return () => Go(now); }
     /// <summary>It is your turn at an online table: the window says so, for whoever looks elsewhere meanwhile.</summary>
@@ -511,7 +511,7 @@ public sealed unsafe class App {
         }
         /// <summary>What can be pressed has to lie in the window, and not on something else that can be pressed (cards in a hand do).</summary>
         void Look() {
-            if (app.Cover is not null || app.screen is Title) return; // (whose button falls out of the picture)
+            if (app.Cover is not (null or Reading) || app.screen is Title) return; // (whose button falls out of the picture)
             var all = app.Ui.Things.Where(t => !t.Id.StartsWith("card", StringComparison.Ordinal)).ToArray();
             void Bad(string who, string what) { if (bad.Add(who)) Console.WriteLine($"WRONG {what}"); }
             for (int i = 0; i < all.Length; i++) {
@@ -527,6 +527,8 @@ public sealed unsafe class App {
                 for (int k = 0; k < i; k++) if (parts[k].B is var c && Math.Min(b.R, c.R) - Math.Max(b.X, c.X) > 1 && Math.Min(b.B, c.B) - Math.Max(b.Y, c.Y) > 1) Bad($"part {id} {parts[k].Id}", $"the {id} lie on the {parts[k].Id}, {at}");
             }
         }
+        /// <summary>What has been told, with the worlds of all themes.</summary>
+        static IEnumerable<string> Told(App app) => app.Save.Tale.Told.Concat(Theme.All.Select(t => Tale.In(t.Id).WorldId));
         readonly HashSet<string> bad = [];
         /// <summary>One card on an empty table that shows what it can do.</summary>
         sealed class Stage(App app, Card card) : IScreen {
@@ -608,7 +610,7 @@ public sealed unsafe class App {
                         break;
                     case "act": while (app.screen is Table at && at.Game.Turn != at.Me) Step(); for (int i = 0; i < 300 && app.screen is Table my && my.Game.Turn == my.Me; i++) Act(Level.Hard, i); break;
                     case "known": app.Save.MeetJester(); break;
-                    case "restart": app.Save.Reopen(); KeptGames.Anew(); app.Go(new Title(app)); break;
+                    case "restart": app.Save.Reopen(); KeptGames.Anew(); Honours.Start(app); app.Go(new Title(app)); break;
                     case "mark": (marked, games) = (Stands(), Games); break;
                     case "same": if (Stands() is var stands && stands != marked) throw new InvalidOperationException($"the table is another one:\n{marked}\n{stands}"); break;
                     case "once": if (Games != games + 1) throw new InvalidOperationException($"{Games - games} games were counted since then"); break;
@@ -628,7 +630,10 @@ public sealed unsafe class App {
                     case "beaten":
                         if (Environment.GetEnvironmentVariable("JESTERS_GAMBIT_DATA") is null) throw new InvalidOperationException("\"beaten\" writes into the save file: only with one of its own (JESTERS_GAMBIT_DATA)");
                         foreach (var b in Bosses.All) if (!b.Secret && !app.Save.Story[b.Id].Beaten) app.Save.Fought(b.Id, Difficulty.Medium, 1);
-                        app.Save.Tale = new([.. app.Save.Tale.Told.Append("begin").Distinct()], []); // the tale is another matter: see `tale`
+                        app.Save.Tale = new([.. Told(app).Append("begin").Distinct()], []); // the tale is another matter: see `told`
+                        break;
+                    case "told": // nothing of the tale is new any more: the book stays shut. `told -`: nothing has been told
+                        app.Save.Tale = what == "-" ? new([], []) : new([.. Told(app), "begin", .. Bosses.All.Select(b => b.Id)], []);
                         break;
                     // boss, difficulty, stars: a battle of the story as if it had been fought (0: lost)
                     case "fought": { var q = what.Split(' '); app.Save.Fought(q[0], Enum.Parse<Difficulty>(q[1], true), int.Parse(q[2])); break; }

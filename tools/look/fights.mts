@@ -42,7 +42,7 @@ for (const window of list('windows', ['1366x768', '1366x625', '844x390', '667x33
     await ctx.addInitScript(([local, tab]) => {
       for (const [k, v] of Object.entries(local)) localStorage.setItem(k, v);
       for (const [k, v] of Object.entries(tab)) sessionStorage.setItem(k, v);
-    }, [{ ...local, 'wizard.sound.v2': '{"muted":true}', 'jg-look': theme, 'jg-met-jester': '1' }, { ...tab, 'jg-entered': '1' }] as const);
+    }, [{ ...local, 'jg-story-tale': '{"told":["world:medieval","world:clockwork","begin"],"due":[]}', 'wizard.sound.v2': '{"muted":true}', 'jg-look': theme, 'jg-met-jester': '1' }, { ...tab, 'jg-entered': '1' }] as const);
     const page = await ctx.newPage();
     const where = `${window}_${theme}_${what.replace(' ', '_')}`;
     page.on('pageerror', (e) => { all.push({ kind: 'ERROR', where, text: e.message }); });

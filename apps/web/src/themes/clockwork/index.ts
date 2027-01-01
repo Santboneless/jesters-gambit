@@ -9,6 +9,7 @@ import { BOSSES, STORY } from './bosses.ts';
 import { ROAD_BOSSES } from './roadbosses.ts';
 import { CARDS, CODES, FIXED } from './cards.ts';
 import * as fx from './effects.ts';
+import { FIGURES } from './figures.ts';
 import * as machines from './machines.ts';
 import { CLOCKWORK_MOVES } from './moves.ts';
 import * as powers from './powers.ts';
@@ -34,4 +35,4 @@ for (const high of [machines, powers]) {
   Object.assign(LEVEL, named(high.LEVELS));
 }
 
-export const PACK: Pack = { bands: BANDS, codes: CODES, fixed: FIXED, cards: CARDS, bosses: { ...BOSSES, ...ROAD_BOSSES }, story: STORY, tale: TALE, skin: { tower: TOWER, towerPalette: TOWER_PALETTE, cog: COG, emblem: EMBLEM, table: TABLE, brass: BRASS } };
+export const PACK: Pack = { bands: BANDS, codes: CODES, fixed: FIXED, cards: CARDS, figures: FIGURES, places: async () => (await import('./places.ts')).PLACES, bosses: { ...BOSSES, ...ROAD_BOSSES }, story: STORY, tale: TALE, skin: { tower: TOWER, towerPalette: TOWER_PALETTE, cog: COG, emblem: EMBLEM, table: TABLE, brass: BRASS } };

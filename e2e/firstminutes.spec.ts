@@ -68,9 +68,9 @@ test('knows no such games (D-143): the first trick is won after five clicks, and
   await expect(page.locator('body')).toHaveClass(/in-game/);
   // Back leads home, not into the lesson again.
   await page.goBack();
-  await expect(button(page, 'Play solo')).toBeVisible();
+  await expect(button(page, /^Story mode/)).toBeVisible();
   await page.goForward();
-  await expect(page.getByRole('heading', { name: /Free play/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Set up a game' })).toBeVisible();
 });
 
 test('knows such games (D-143): a first card after four clicks, against two easy bots, and you never wait for the others first', { tag: '@quick' }, async ({ browser }) => {
@@ -88,7 +88,7 @@ test('knows such games (D-143): a first card after four clicks, against two easy
   await button(page, /Menu/).click();
   await button(page, 'Main menu').click();
   await page.getByRole('dialog').getByRole('button', { name: /Leave|Main menu/ }).last().click();
-  await expect(button(page, 'Play solo')).toBeVisible();
+  await expect(button(page, /^Story mode/)).toBeVisible();
   const again = await page.context().newPage();
   await again.goto(server.url);
   await button(again, 'Play').click();
@@ -117,7 +117,7 @@ test('invited on a phone (D-143): a name and one button, the rules while waiting
   // Nothing to choose, and nothing that belongs to somebody without an invitation.
   await expect(page.getByRole('heading', { name: /^You are invited to room [A-Z0-9]{4}$/ })).toBeVisible();
   await expect(page.getByRole('textbox')).toHaveCount(1);
-  for (const name of ['Create room', 'Play solo']) await expect(button(page, name)).toHaveCount(0);
+  for (const name of ['Create room', /^Story mode/, /^Daily deal/]) await expect(button(page, name)).toHaveCount(0);
   await expect(button(page, 'Join')).toBeInViewport({ ratio: 1 });
   await page.getByPlaceholder('e.g. Sam').fill('Ben');
   await button(page, 'Join').click();

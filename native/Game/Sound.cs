@@ -176,8 +176,14 @@ public sealed unsafe class Sound {
         Unpacked(c);
         lock (gate) {
             one.Start = clock + (long)(Math.Max(0, wait) * Rate);
-            if (voices.Count < 64) voices.Add(one);
+            if (voices.Count < 96) voices.Add(one);
         }
+    }
+    /// <summary>A sound of a blow (Force.cs): some of them there are several of, one for every size or octave.</summary>
+    public void Hit(Engine.Heard h, double delay = 0) => Play(clips.ContainsKey($"{h.Name}-{h.Tier}") ? $"{h.Name}-{h.Tier}" : h.Name, delay, h.Volume, h.Pitch);
+    /// <summary>The music steps aside for so many seconds.</summary>
+    public void Duck(float to, double seconds) {
+        lock (gate) (ducked, duckedUntil) = (Math.Min(ducked, to), Math.Max(duckedUntil, clock + (long)(seconds * Rate)));
     }
     /// <summary>What a character's move sounds like (cardsounds.ts), from now on; `x`: how far right its card lies (0 to 1).</summary>
     public void Card(Engine.Card c, float x, object? tag = null) => Play($"card/{Art.Key(c)}", pan: Math.Clamp((x - .5f) * .9f, -.45f, .45f), tag: tag);

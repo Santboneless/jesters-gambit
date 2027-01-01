@@ -9,6 +9,7 @@ import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
 import { installRectOf } from './rect.ts';
 import { SKIP, installSpeed, setSpeed, stopAt } from './speed.ts';
+import { skipTale } from './told.ts';
 
 let server: TestServer;
 test.beforeEach(async ({}, info) => {
@@ -34,6 +35,7 @@ const SLOW = 3;
  */
 async function openPage(browser: Browser, opts: BrowserContextOptions = {}, speed = 1, fresh = false): Promise<Page> {
   const ctx = await browser.newContext({ ...(speed === SKIP ? { reducedMotion: 'reduce' } : {}), ...opts });
+  await skipTale(ctx);
   open.push(ctx);
   await installRectOf(ctx);
   await ctx.addInitScript((known) => {
@@ -141,7 +143,7 @@ test('solo against bots on a phone: menus upright, the table sideways; round 1, 
   const page = await openPage(browser, { viewport: { width: 320, height: 700 }, hasTouch: true, isMobile: browser.browserType().name() !== 'firefox' }, SKIP);
   const turn = page.getByRole('heading', { name: 'Turn your phone sideways' });
   await page.goto(server.url);
-  await page.getByRole('button', { name: 'Play solo' }).click();
+  await page.getByRole('button', { name: /^Free play/ }).click();
   await page.getByRole('button', { name: 'Set up a game' }).click();
   await expect(turn).toBeHidden();
   await page.getByRole('button', { name: /^Start: you vs/ }).click();
@@ -219,16 +221,17 @@ test('keyboard (D-098): a number chooses and Space plays, R and Q pressed twice 
   await expect(name).toHaveValue('Mrs Quick 5');
   await keys.press('ArrowDown'); // out of the field
   await expect.poll(focus).toContain('Create room');
-  await keys.press('ArrowLeft'); // what lies beside it: the Road
-  await expect(page.getByRole('list', { name: 'Straight to' }).getByRole('button').first()).toBeFocused();
-  await keys.press('ArrowUp');
-  await expect(page.getByRole('button', { name: 'Play solo' })).toBeFocused();
+  await keys.press('ArrowLeft'); // what lies beside it: today's deal
+  await expect(page.getByRole('region', { name: /^Today/ }).getByRole('button').first()).toBeFocused();
+  await keys.press('ArrowLeft');
+  await expect(page.getByRole('region', { name: 'Solo' }).locator('button:focus')).toHaveCount(1);
+  await page.getByRole('button', { name: /^Free play/ }).focus();
   await keys.press('Enter');
-  await expect(page.getByRole('button', { name: 'Start the story' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Set up a game' })).toBeVisible();
   await keys.press('ArrowDown');
-  await expect(page.getByRole('button', { name: 'Start the story' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Set up a game' })).toBeFocused();
   await keys.press('Escape');
-  await expect(page.getByRole('button', { name: 'Play solo' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Story mode/ })).toBeVisible();
   await page.goto(`${server.url}/#story`);
   await page.getByRole('button', { name: /^Grik/ }).click();
   await expect(page.locator('.be')).toHaveCount(0, { timeout: 10_000 });
@@ -300,7 +303,7 @@ test('keyboard (D-098): a number chooses and Space plays, R and Q pressed twice 
   await keys.press('q');
   await expect(dialog).toContainText('Leave to the main menu?');
   await keys.press('q');
-  await expect(page.getByRole('button', { name: 'Play solo' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Story mode/ })).toBeVisible();
 });
 
 for (const [w, h] of [[1366, 768], [390, 844], [844, 390]] as const) {
@@ -615,9 +618,8 @@ test('boss battles: meet the first boss, fight a round, life goes down; the othe
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(server.url);
-  await page.getByRole('button', { name: 'Play solo' }).click();
   await expect(page.getByText('First up: Grik the Coin Thief')).toBeVisible();
-  await page.getByRole('button', { name: 'Start the story' }).click();
+  await page.getByRole('button', { name: /^Story mode/ }).click();
   await expect(page.locator('.boss-tile')).toHaveCount(16);
   await expect(page.locator('.boss-tile:enabled')).toHaveCount(1);
   await page.getByRole('button', { name: /^Grik/ }).click();
@@ -655,20 +657,21 @@ test('boss battles: meet the first boss, fight a round, life goes down; the othe
   expect(errors).toEqual([]);
 });
 
-test('boss battles: progress is kept, and what three lost battles had opened before D-198 stays open', async ({ browser }) => {
+test('boss battles: progress is kept, and the page says how far it is', async ({ browser }) => {
   const page = await openPage(browser);
   await page.goto(server.url);
-  await page.evaluate(() => localStorage.setItem('jg-bosses', JSON.stringify({ goblin: { stars: 2, losses: 1 }, witch: { stars: 0, losses: 3 } })));
+  await page.evaluate(() => localStorage.setItem('jg-story', JSON.stringify({ goblin: { stars: { medium: 2 }, losses: 1 }, golem: { stars: {}, losses: 3 } })));
   await page.goto(`${server.url}/#story`);
   await page.reload();
-  // The old order was Grik, Wanda, Sir Cole: he was open, and so is everybody who stands before him now.
-  await expect(page.locator('.boss-tile:enabled')).toHaveCount(9);
+  await expect(page.locator('.boss-tile:enabled')).toHaveCount(2);
   await expect(page.getByRole('button', { name: 'Grik the Coin Thief, 2 of 3 stars' })).toBeVisible();
   await expect(page.getByText('1 of 16 beaten')).toBeVisible();
 });
 
 test('boss battles: every blow is shown once, the rules are at hand, and the battle can be restarted', async ({ browser }) => {
   const page = await openPage(browser, {}, FAST);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(`${server.url}/#story`);
   await page.getByRole('button', { name: /^Grik/ }).click();
   await page.getByRole('button', { name: 'Fight' }).click();
@@ -700,6 +703,7 @@ test('boss battles: every blow is shown once, the rules are at hand, and the bat
     if (round < 3) await next.click();
   }
   const hits = await page.evaluate(() => (window as unknown as { hits: string[] }).hits.map((h) => h.replace(' low', '')));
+  expect(errors).toEqual([]);
   expect(hits.length).toBeGreaterThan(0);
   expect(new Set(hits).size).toBe(hits.length);
 
@@ -717,14 +721,14 @@ test('boss battles: difficulties have their own stars, and the Sorcerer comes wh
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(server.url);
   // Lost many times to the last one, and passed by: that brings nobody.
-  await page.evaluate((ids) => localStorage.setItem('jg-bosses', JSON.stringify(Object.fromEntries(ids.map((id) => [id, id === 'jester' ? { stars: {}, losses: 6, row: 6, passed: true } : { stars: { easy: 2 }, losses: 0, row: 0 }])))), BOSS_IDS.filter((id) => id !== 'wizard'));
+  await page.evaluate((ids) => localStorage.setItem('jg-story', JSON.stringify(Object.fromEntries(ids.map((id) => [id, id === 'jester' ? { stars: {}, losses: 6, row: 6, passed: true } : { stars: { easy: 2 }, losses: 0, row: 0 }])))), BOSS_IDS.filter((id) => id !== 'wizard'));
   await page.goto(`${server.url}/#story`);
   await expect(page.locator('.boss-tile')).toHaveCount(16);
   await expect(page.getByText('0 of 16 beaten on Medium')).toBeVisible();
   await page.getByRole('radio', { name: 'Easy' }).click();
   await expect(page.getByText('15 of 16 beaten on Easy')).toBeVisible();
 
-  await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('jg-bosses')!); p.jester.stars.hard = 1; localStorage.setItem('jg-bosses', JSON.stringify(p)); });
+  await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('jg-story')!); p.jester.stars.hard = 1; localStorage.setItem('jg-story', JSON.stringify(p)); });
   await page.reload();
   await expect(page.getByRole('dialog', { name: 'The Sorcerer appears' })).toBeVisible();
   await page.getByRole('button', { name: 'Face him' }).click({ timeout: 15_000 });
@@ -741,7 +745,7 @@ test('boss battles: difficulties have their own stars, and the Sorcerer comes wh
 test('Sealed Fate (EX1): from the solo setup, predict with seals, play a trick', { tag: '@quick' }, async ({ browser }) => {
   const page = await openPage(browser, {}, SKIP);
   await page.goto(server.url);
-  await page.getByRole('button', { name: 'Play solo' }).click();
+  await page.getByRole('button', { name: /^Free play/ }).click();
   await page.getByRole('button', { name: 'Play Sealed Fate' }).click();
   await expect(page.getByRole('heading', { name: 'Sealed Fate', level: 1 })).toBeVisible();
   await page.getByLabel('Opponents').selectOption('2');
@@ -1108,7 +1112,7 @@ for (const [w, h] of [[1366, 768], [1280, 585], [844, 390], [750, 342]] as const
 test('the menus fit the screen: bigger on a big one, and on a small laptop the main button is in sight (D-141)', { tag: '@quick' }, async ({ browser }) => {
   const page = await openPage(browser, { viewport: { width: 1920, height: 950 } });
   await page.goto(server.url);
-  const solo = page.getByRole('button', { name: 'Play solo' });
+  const solo = page.getByRole('button', { name: /^The Road/ }); // the lowest of the three
   await expect(solo).toBeVisible();
   const width = async () => (await page.evaluate(() => window.rectOf(document.querySelector('.parchment')!).width));
   expect(await width()).toBeGreaterThan(1150);
@@ -1947,14 +1951,16 @@ test('parts are loaded when they are opened (D-107): nothing of them on the home
   expect(got).toContain('part-howto');
   expect(got).not.toContain('part-boss');
   await page.goBack();
-  await page.getByRole('button', { name: 'Play solo' }).click();
+  await page.getByRole('button', { name: /^Free play/ }).click();
   await expect(page.getByRole('heading', { name: 'Free play', exact: true })).toBeVisible();
+  expect(got).toContain('part-solomenu');
   expect(got).not.toContain('part-boss');
-  await page.getByRole('button', { name: 'Start the story' }).click();
+  await page.goBack();
+  await page.getByRole('button', { name: /^Story mode/ }).click();
   await expect(page.getByRole('button', { name: /^Grik/ })).toBeVisible();
   expect(got).toContain('part-boss');
   await page.goBack();
-  await expect(page.getByRole('heading', { name: 'Free play', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Story mode/ })).toBeVisible();
   // A file of an older version is missing; it is not the home page under another name.
   expect((await page.request.get(`${server.url}/assets/boss-old.js`)).status()).toBe(404);
 });
@@ -2048,7 +2054,7 @@ test('"Try again", then "Back" while it still tries (D-119): the page is not loa
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect.poll(() => line.asked).toBeGreaterThan(0);
   await page.getByRole('button', { name: 'Back' }).click();
-  await page.getByRole('button', { name: 'Play solo' }).click();
+  await page.getByRole('button', { name: /^Free play/ }).click();
   await page.getByRole('button', { name: 'Set up a game' }).click();
   await page.getByRole('button', { name: /^Start: you vs/ }).click();
   await expect(page.getByText('Round 1 / 15')).toBeVisible();
@@ -2238,24 +2244,24 @@ test('title page (D-093): every visit starts there, a newcomer meets the Jester 
   await expect(page.getByText('Lesson 1 / 7')).toBeVisible();
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: 'Leave the lesson' }).click();
-  await expect(page.getByRole('button', { name: 'Play solo' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Story mode/ })).toBeVisible();
   await expect(page.locator('.intro')).toHaveCount(0);
   // Not again in this visit; in the next one the title page is there, but he isn't.
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Play solo' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Story mode/ })).toBeVisible();
   await expect(page.locator('.intro')).toHaveCount(0);
   const later = await page.context().newPage();
   await later.goto(server.url);
   await later.getByRole('button', { name: 'Play', exact: true }).waitFor();
   await later.keyboard.press('x');
-  await later.getByRole('button', { name: 'Play solo' }).click();
-  await expect(later.getByRole('heading', { name: 'Solo' })).toBeVisible();
+  await later.getByRole('button', { name: /^Free play/ }).click();
+  await expect(later.getByRole('heading', { name: 'Free play' })).toBeVisible();
 
   const other = await openPage(browser, { viewport: { width: 390, height: 844 } }, 1, true);
   await other.goto(server.url);
   await other.getByRole('button', { name: 'Play', exact: true }).click();
   await other.getByRole('button', { name: 'I know the rules' }).click();
-  await expect(other.getByRole('button', { name: 'Play solo' })).toBeVisible();
+  await expect(other.getByRole('button', { name: /^Story mode/ })).toBeVisible();
   await expect(other.locator('.intro')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -2565,11 +2571,11 @@ test('themes (D-084): chosen at home, kept after a reload, changed in the middle
   // Story mode has bosses of its own in the theme, all of them.
   const ids = BOSS_IDS.filter((id) => id !== 'wizard');
   await page.evaluate((all) => {
-    localStorage.setItem('jg-bosses', JSON.stringify(Object.fromEntries(all.map((id) => [id, { stars: { medium: 1 }, losses: 0 }]))));
-    localStorage.setItem('jg-wizard-seen', '1');
+    localStorage.setItem('jg-story', JSON.stringify(Object.fromEntries(all.map((id) => [id, { stars: { medium: 1 }, losses: 0 }]))));
+    localStorage.setItem('jg-story-last', '1');
   }, ids);
   await page.goto(`${server.url}/#story`);
-  await expect(page.locator('.boss-tile .pc-name')).toHaveText(['Sweep', 'Digger', 'Strider', 'Baroness', 'Chemist', 'Triplets', 'Locomotive', 'Submarine', 'Diver', 'Pipe Viper', 'Timekeeper', 'Crucible', 'Tycoon', 'Magnet', 'Echo', 'Automaton', 'Inventor']);
+  await expect(page.locator('.story-page :is(.pcard, .pc-name)')).toHaveCount(0); // nobody in the story is a card (D-205)
   await expect(page.locator('.boss-tile-name')).toHaveText(['Smudge', 'Big Doug', 'Lofty', 'Baroness Bea', 'Professor Nil', 'The Triplets', 'Number Thirteen', 'Old Bubbles', 'Captain Brine', 'Hissandra', 'Meridian', 'Cinder', 'Theodore T. Tycoon', 'Baron Cling', 'Miss Echo', 'The Automaton', 'The Inventor']);
   expect(await look()).toBe('clockwork');
 
@@ -2610,7 +2616,7 @@ test('the Clockwork Court has a band of its own, which takes over in the middle 
   await page.goto(`${server.url}/#solo`);
   await page.reload();
   asked.length = 0;
-  await page.getByRole('heading', { name: 'Solo', exact: true }).click();
+  await page.getByRole('heading', { name: 'Free play', exact: true }).click();
   await hear('music-loop-clockwork');
   if (sounds) expect(asked).toEqual(['music-loop-clockwork.mp3']);
 });
@@ -2731,10 +2737,11 @@ test('choosing a boss: it makes its entrance, once in full; any key skips it, an
   const fight = page.getByRole('button', { name: 'Fight' });
   const width = await page.evaluate(() => document.documentElement.clientWidth);
 
-  // The first time: the card flies out, he says his name, and the same greeting is on his page afterwards.
+  // The first time: he comes up out of the dark, he says his name, and the same greeting is on his page afterwards.
   await grik.click();
   await expect(page.locator('.be')).toBeVisible();
   await expect(page.locator('.be-name')).toHaveText('Grik');
+  await expect(page.locator('.be .pcard')).toHaveCount(0); // no card around him (D-205)
   const line = await page.locator('.be-line').textContent();
   expect(await page.evaluate(() => document.documentElement.clientWidth)).toBe(width);
   await expect(page.locator('.be, .be-words')).toHaveCount(0, { timeout: 6_000 });
@@ -2757,7 +2764,7 @@ test('choosing a boss: it makes its entrance, once in full; any key skips it, an
   await expect(page.locator('.vs')).toHaveCount(0);
 
   // The second time: the short one. Enter skips it and doesn't press the button below.
-  await page.evaluate(() => localStorage.removeItem('jg-battle')); // otherwise it would go on (D-191)
+  await page.evaluate(() => localStorage.removeItem('jg-story-battle')); // otherwise it would go on (D-191)
   await page.reload();
   await slowly();
   await grik.click();

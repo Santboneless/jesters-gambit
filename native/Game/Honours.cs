@@ -26,7 +26,8 @@ public static class Honours {
     // ---- what is saved elsewhere ----------------------------------------------------------------------
     static JsonElement? Part(JsonElement? of, string name) => of is { ValueKind: JsonValueKind.Object } o && o.TryGetProperty(name, out var v) ? v : null;
     /// <summary>What the statistics, the story, the daily deal and the Road prove.</summary>
-    public static Past Past(App app) {
+    public static Past Past(App app, Journey? story = null) {
+        story ??= app.Save.Way;
         var (days, runs) = (DailyDeal.Load(app), RoadWay.Load(app));
         // The most bosses in one run, also from the time before there were four roads.
         int run = Math.Max(runs.Run?.Bosses ?? 0, runs.Best.Values.Select(b => b.Bosses).DefaultIfEmpty(0).Max());
@@ -34,9 +35,9 @@ public static class Honours {
             using var doc = JsonDocument.Parse(app.Save[OldRun] ?? "{}");
             if (Part(Part(doc.RootElement, "best"), "bosses") is { ValueKind: JsonValueKind.Number } n && n.TryGetDouble(out double old) && double.IsInteger(old) && old >= 0) run = Math.Max(run, (int)Math.Min(old, Road.Plan(RoadLevel.Medium).Bosses));
         } catch (JsonException) { }
-        return new(Stats.Read(app.Save[Counter.Key]), app.Save.Story.ToDictionary(b => b.Key, b => (IReadOnlyDictionary<Difficulty, int>)b.Value.Stars), StreakOf(app, days),
+        return new(Stats.Read(app.Save[Counter.Key]), story.Of.ToDictionary(b => b.Key, b => (IReadOnlyDictionary<Difficulty, int>)b.Value.Stars), StreakOf(app, days),
             [.. days.Values.Select(d => d.Result).OfType<DailyResult>()], run, runs.Walked) {
-            Losses = app.Save.Story.ToDictionary(b => b.Key, b => b.Value.Losses), Best = runs.Best.ToDictionary(b => b.Key, b => (b.Value.Bosses, b.Value.Points)),
+            Losses = story.Of.ToDictionary(b => b.Key, b => b.Value.Losses), Best = runs.Best.ToDictionary(b => b.Key, b => (b.Value.Bosses, b.Value.Points)),
         };
     }
     /// <summary>The days that were played, with those that only the lists of games know: today's, and the one from before the days had four rounds.</summary>
@@ -82,8 +83,15 @@ public static class Honours {
         if (!ReferenceEquals(after, before)) app.Save[Key] = after.Text();
         return after;
     }
+    /// <summary>Once: what the old story proves, and then it begins anew (D-206).</summary>
+    static void Anew(App app) {
+        if (app.Save.OldStory is not { } was) return;
+        using var _ = app.Save.Together();
+        Load(app, Past(app, was));
+        app.Save.BeginAnew();
+    }
     /// <summary>At the start: what is yours already, and what you chose to put on last time.</summary>
-    public static void Start(App app) { Load(app); foreach (var kind in Kinds) Wear(app, kind); }
+    public static void Start(App app) { Anew(app); Load(app); foreach (var kind in Kinds) Wear(app, kind); }
     static readonly string[] Kinds = ["back", "cloth", "coin", "frame", "title"];
     static void Wear(App app, string kind) {
         var now = Chosen(app, kind);
@@ -139,7 +147,7 @@ public static class Honours {
         var all = Achieved.Read(app.Save[Key]);
         var ids = all.Ids(game);
         // Two ways can lead to the same one (D-199): it is new only once.
-        var had = Achieved.CoversFor(all.Ever(but: game), [.. app.Save.Story.Where(b => b.Value.Beaten && b.Key != beaten).Select(b => b.Key)]);
+        var had = Achieved.CoversFor(all.Ever(but: game), [.. app.Save.EverBeaten.Where(b => b != beaten)]);
         return new(ids, [.. Achieved.CoversFor(ids, beaten is null ? [] : [beaten]).Except(had)]);
     }
 
@@ -148,7 +156,7 @@ public static class Honours {
     /// <summary>The ids of those that this player has earned. Nothing is written down when one is: it is yours as long as the achievement or the beaten boss is there.</summary>
     static HashSet<string> Earned(App app) {
         if (earned is { } e && app.Ui.Now - e.At is >= 0 and < 500) return e.Ids; // asked in every picture
-        var ids = Achieved.CoversFor(Load(app).Ever(), [.. app.Save.Story.Where(b => b.Value.Beaten).Select(b => b.Key)]).Select(c => c.Id).ToHashSet();
+        var ids = Achieved.CoversFor(Load(app).Ever(), app.Save.EverBeaten).Select(c => c.Id).ToHashSet();
         earned = (app.Ui.Now, ids);
         return ids;
     }
@@ -398,81 +406,125 @@ public sealed class HonoursPage : Page {
     float pos, want, tall;
     /// <summary>Sixty of them in one list are too many to look through (D-199): five parts, one at a time. Left and right turn the page.</summary>
     static string group = "cards";
-    public HonoursPage(App app) : base(app) { past = Honours.Past(app); mine = Honours.Load(app); }
+    public HonoursPage(App app) : base(app) { past = Honours.Past(app); mine = Honours.Load(app); lies = (app.Ui.Mx, app.Ui.My); }
     void Turn(string to) { if (to == group) return; group = to; pos = want = 0; App.Sound.Play("page"); }
     protected override float Breadth => Math.Min(D.W - 180, 1240);
 
     protected override void Inside() {
         float left = D.W / 2 - Breadth / 2 + 30, right = D.W / 2 + Breadth / 2 - 30;
         int have = mine.Ids().Length, all = Achieved.All.Length;
-        float w = D.Text("Achievements", left, Top + 14, 40, Ink);
+        float name_ = Back(() => App.Go(new Home(App)), left: left), w = name_ - left + D.Text("Achievements", name_, Top + 22, 40, Ink);
         var count = $"{have} of {all}";
         float cw = D.Width(count, 20) + 24;
-        D.Sheet(new(left + w + 16, Top - 1, cw, 32), have == all ? Gold : Light, 2, 0);
-        D.Text(count, left + w + 28, Top + 15, 20, Ink);
+        D.Sheet(new(left + w + 16, Top + 7, cw, 32), have == all ? Gold : Light, 2, 0);
+        D.Text(count, left + w + 28, Top + 23, 20, Ink);
         float at = left, wide = (right - left + 10) / Achieved.Groups.Length - 10;
         foreach (var (id, name) in Achieved.Groups) {
             var its = Achieved.All.Where(a => a.Group == id).ToArray();
             bool on = id == group;
             var words = $"{its.Count(a => mine.Has(a.Id))} of {its.Length}";
-            Press($"part:{id}", new(at, Top + 42, wide, 38), "", () => Turn(id), Desktop.Look.Paper, inside: (q, _) => {
+            Press($"honours:{id}", new(at, Top + 56, wide, 38), "", () => Turn(id), Desktop.Look.Paper, inside: (q, _) => {
                 if (on) D.Fill(q.Grow(-3), "#4b2a55");
                 float nw = D.Width(name, 20), all_ = nw + 10 + D.Width(words, 16), x = q.Cx - all_ / 2;
                 D.Text(name, x, q.Cy, 20, on ? Gold : Ink); D.Text(words, x + nw + 10, q.Cy + 1, 16, on ? Gold : Muted);
             });
             at += wide + 10;
         }
-        if (Ui.Pressed(Key.Right) || Ui.Pressed(Key.Left)) {
+        var part = Achieved.All.Where(a => a.Group == group).ToArray();
+        bool among = Ui.Keyboard && Ui.Focus?.StartsWith("honour:") == true;
+        if (among) Step(part); else if (Ui.Pressed(Key.Right) || Ui.Pressed(Key.Left)) {
             int now = Array.FindIndex(Achieved.Groups, g => g.Id == group), next = (now + (Ui.Pressed(Key.Right) ? 1 : Achieved.Groups.Length - 1)) % Achieved.Groups.Length;
             Turn(Achieved.Groups[next].Id);
         }
-        Press("covers", new(right - 190, Top - 8, 190, 42), "Things to put on", () => App.Go(SettingsPage.Backs(App, () => App.Go(new HonoursPage(App)))), Desktop.Look.Paper);
+        Press("covers", new(right - 190, Top, 190, 44), "Things to put on", () => App.Go(SettingsPage.Backs(App, () => App.Go(new HonoursPage(App)))), Desktop.Look.Paper);
 
-        var view = new Box(left, Top + 92, right - left, Bottom - 58 - (Top + 92));
-        const int across = 3;
+        var view = new Box(left, Top + 106, right - left, Bottom - (Top + 106));
         const float gap = 12;
-        float tile = (view.W - 26 - gap * (across - 1)) / across, far = Math.Max(0, tall - view.H);
+        float tile = (view.W - 26 - gap * (Across - 1)) / Across, far = Math.Max(0, tall - view.H);
         Keys(far);
+        if (show is { } to_ && spots.TryGetValue(to_, out var spot)) { want = Math.Clamp(want, spot.Y + spot.H + 14 - view.H, spot.Y - 6); show = null; }
         if (Ui.Active && Ui.Rolled != 0) want -= Ui.Rolled * 90;
         want = Math.Clamp(want, 0, far);
         pos = App.Calm || Math.Abs(want - pos) < .5f ? want : pos + (want - pos) * (1 - MathF.Exp(-(float)Ms / 70));
         D.Clip(view);
         float y = view.Y - pos + 2;
-        var part = Achieved.All.Where(a => a.Group == group).ToArray();
-        for (int i = 0; i < part.Length; i += across) {
-            var row = part.Skip(i).Take(across).ToArray();
+        (Achievement What, Box At)? seen = null;
+        for (int i = 0; i < part.Length; i += Across) {
+            var row = part.Skip(i).Take(Across).ToArray();
             float h = row.Max(a => Tile(a, 0, 0, tile, 0));
-            if (y + h > view.Y && y < view.B) for (int k = 0; k < row.Length; k++) Tile(row[k], view.X + k * (tile + gap), y, tile, h);
+            for (int k = 0; k < row.Length; k++) {
+                var (id, b) = ($"honour:{row[k].Id}", new Box(view.X + k * (tile + gap), y, tile, h));
+                spots[row[k].Id] = (y - view.Y + pos, h);
+                // Only what is in sight can be pointed at; what the keys have chosen comes into sight.
+                float from = Math.Max(b.Y, view.Y), to0 = Math.Min(b.B, view.B);
+                if (to0 - from > 4) { if (Ui.Hit(id, b with { Y = from, H = to0 - from }) && row[k].Id == "poke" && Secrets.Poked(App)) mine = Honours.Load(App); } else if (Ui.Marked(id)) Ui.Hit(id, b with { Y = Math.Clamp(b.Y, view.Y, view.B - 4), H = 4 }); else continue;
+                bool here = Ui.Hover(id) || Ui.Marked(id);
+                Tile(row[k], b.X, y, tile, h, here);
+                if (b.Y >= view.Y - 1 && b.B <= view.B + 1) Ui.Mark(id, b);
+                if (here && to0 - from > 4) seen = (row[k], b);
+            }
             y += h + 11;
         }
         tall = y - (view.Y - pos);
         D.Unclip();
         if (far > 0 && Ui.Scrollbar("scroll", new(view.R - 14, view.Y, 14, view.H), pos, view.H, tall, false) is { } to) want = pos = to;
-
-        Press("back", new(left, Bottom - 44, 84, 44), "Back", () => App.Go(new Solo(App)));
-        if (Ui.Pressed(Key.Esc)) Then = () => App.Go(new Solo(App));
-        Ui.First("back");
+        // Not for a mouse that only lies there since the page before.
+        if (Ui.Keyboard || (Ui.Mx, Ui.My) != lies) lies = (-1, -1); else seen = null;
+        if (seen is { } s && Ui.Active) Where(s.What, s.At);
     }
-    /// <summary>The arrows scroll as long as there is more to see; then they choose a button, as on the other pages.</summary>
+    const int Across = 3;
+    (float, float) lies;
+    /// <summary>Where each of them stands on the whole list, and the one that has to come into sight.</summary>
+    readonly Dictionary<string, (float Y, float H)> spots = [];
+    string? show;
+    /// <summary>The arrows lead from one to the next, and from the first row up to the parts.</summary>
+    void Step(Achievement[] part) {
+        int i = Array.FindIndex(part, a => $"honour:{a.Id}" == Ui.Focus), last = part.Length - 1, to = i;
+        if (i < 0) return;
+        if (Ui.Pressed(Key.Right)) to = Math.Min(i + 1, last);
+        if (Ui.Pressed(Key.Left)) to = Math.Max(i - 1, 0);
+        if (Ui.Pressed(Key.Down)) to = i / Across == last / Across ? i : Math.Min(i + Across, last);
+        if (Ui.Pressed(Key.Up)) { if (i < Across) { Ui.Choose($"honours:{group}"); return; } to = i - Across; }
+        if (to != i) Ui.Choose($"honour:{show = part[to].Id}");
+    }
+    static string SignOf(string place) => place switch { "free" => "round", "sealed" => "extreme", _ => place };
+    /// <summary>Where it can be had, and what the table has to be like for it (D-208). One that is still a secret doesn't say.</summary>
+    void Where(Achievement a, Box tile) {
+        bool hidden = mine.Hides(a) && Honours.NotMet(App, a) is null;
+        var words = hidden ? "That is a part of the secret." : a.Where.Length == 0 ? "In no game. It was hidden on a page." : a.When;
+        string[] places = hidden ? [] : a.Where;
+        const float size = 18, line = 30, pad = 17;
+        float[] col = [.. Enumerable.Range(0, 2).Select(c => places.Where((_, i) => i % 2 == c).Select(p => 32 + D.Width(Achieved.Places[p], size)).DefaultIfEmpty(0).Max())];
+        float rows = (places.Length + 1) / 2, inner = Math.Max(Math.Max(col[0] + (col[1] > 0 ? 22 + col[1] : 0), words is null ? 0 : D.Width(words, size)), 60);
+        float w = inner + 2 * pad, h = 40 + rows * line + (words is null ? 0 : 27) + 12, x = Math.Clamp(tile.Cx - w / 2, 14, D.W - w - 14), y = tile.B + 8 + h > D.H - 10 ? tile.Y - 10 - h : tile.B + 8;
+        var b = new Box(x, y, w, h);
+        D.Sheet(b, Light, 3, 4);
+        D.Text(hidden || places.Length == 0 ? "Where?" : "Where", x + pad, y + 22, 20, Crimson);
+        y += 40;
+        for (int i = 0; i < places.Length; i++) {
+            float left = x + pad + i % 2 * (col[0] + 22), cy = y + i / 2 * line + line / 2 - 2;
+            Guide.Sign(D, SignOf(places[i]), new(left, cy - 12, 24, 24));
+            D.Text(Achieved.Places[places[i]], left + 32, cy, size, Ink);
+        }
+        if (words is not null) D.Text(words, x + pad, y + rows * line + 11, size, Ink);
+        Ui.Covered(b);
+    }
+    /// <summary>The first arrow down goes into the list, to what is in sight.</summary>
     void Keys(float far) {
-        if (want < far - 1 && Ui.Pressed(Key.Down)) want += 90;
-        if (want > 1 && Ui.Pressed(Key.Up)) want -= 90;
+        if (!(Ui.Keyboard && Ui.Focus?.StartsWith("honour:") == true) && spots.Count > 0 && Ui.Pressed(Key.Down) && Achieved.All.FirstOrDefault(a => a.Group == group && spots.TryGetValue(a.Id, out var s) && s.Y >= pos - 4) is { } first) Ui.Choose($"honour:{show = first.Id}");
         if (Ui.Pressed(Key.PageDown)) want += 400;
         if (Ui.Pressed(Key.PageUp)) want -= 400;
         if (Ui.Pressed(Key.Home)) want = 0;
         if (Ui.Pressed(Key.End)) want = far;
     }
     /// <summary>One plate; returns how high it has to be. `h` 0: only that.</summary>
-    float Tile(Achievement a, float x, float y, float w, float h) {
+    float Tile(Achievement a, float x, float y, float w, float h, bool here = false) {
         bool yours = mine.Has(a.Id), draw = h > 0;
         var stranger = yours ? null : Honours.NotMet(App, a);
         bool hidden = mine.Hides(a) || stranger is not null;
         var ink = yours ? Ink : Muted;
-        if (draw && a.Id == "poke") { // it moves a little when it is poked (Secrets.cs)
-            if (Ui.My >= Top + 92 && Ui.My < Bottom - 58 && Secrets.Poked(App, new(x, y, w, h))) mine = Honours.Load(App);
-            x += Secrets.Sway(App, "poke") * 3;
-        }
-        if (draw) { if (yours) D.Sheet(new(x, y, w, h), Light); else D.Frame(new(x, y, w, h), 3, Edge); }
+        if (draw && a.Id == "poke") x += Secrets.Sway(App, "poke") * 3; // it moves a little when it is poked (Secrets.cs)
+        if (draw) { if (yours) D.Sheet(new(x, y, w, h), here ? "#fff6dd" : Light); else { if (here) D.Fill(new Box(x, y, w, h), "#fff6dd"); D.Frame(new(x, y, w, h), 3, Edge); } }
         const float size = 16.5f;
         float tx = x + 62, tw = w - 62 - 14, at = y + 11;
         if (draw) Honours.Sign(D, hidden ? "hidden" : a.Id, new(x + 14, y + 13, 36, 36), !yours);
@@ -522,7 +574,7 @@ public sealed partial class Table {
         var at = (g.Round, g.Phase, g.Tricks.Count, g.History.Count, Over, fight?.Won == true);
         if (at == glance) return;
         // The story writes a beaten boss down as soon as the battle is over: this is how it was before.
-        if (fight is not null && road is null && glance.Round < 0 && !Over && !app.Save.Story[fight.Boss.Id].Beaten) unbeaten = fight.Boss.Id;
+        if (fight is not null && road is null && glance.Round < 0 && !Over && !app.Save.EverBeaten.Contains(fight.Boss.Id)) unbeaten = fight.Boss.Id;
         glance = at;
         var seen = new TableSeen(counter.Id, counter.Against, v) {
             Bots = fight is not null ? null : [.. g.Players.Where((p, s) => s != me && p.Bot).Select(p => bots(p.Id).Item1)],

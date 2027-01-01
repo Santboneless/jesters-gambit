@@ -2,9 +2,9 @@
 loses). Puppets like those in characters.py, with the same units; moves in apps/web/src/art/moves.ts under "steam:…"."""
 import kit
 from kit import *
-FIG = {}
+FIG, FN = {}, {}
 def fig(k, name):
-    def w(fn): a = Art(); fn(a); FIG[k] = (name, a.out()); return fn
+    def w(fn): a = Art(); fn(a); FIG[k] = (name, a.out()); FN[k] = fn; return fn
     return w
 def rivets(a, *c, t=4): a.f(dots(*c), 'gold', t)
 def goggle(a, x, y, r=3, mat='gold', eye='glow', b=.2):

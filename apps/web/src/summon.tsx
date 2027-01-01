@@ -1,11 +1,11 @@
-// The Sorcerer's own entrance (D-075). `appear`: the cards of all the beaten bosses fly in, circle faster and faster over a
-// magic circle and melt into one card, and he steps out of it. `rise`: his second life in the middle of a battle.
+// The Sorcerer's own entrance (D-075). `appear`: the cards of all who have lost to him fly in, circle faster and faster over a
+// magic circle and burn up in one light, and he steps out of it, no card around him (D-205). `rise`: his second life in the middle of a battle.
 // The night, the circle, the light and the lightning are painted on one coarse grid (whole pixels, like the cards);
 // the cards are the game's own.
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { Card } from '@wizard/game-engine';
-import { LivingCard } from './art/LivingCard.tsx';
+import { LivingFigure } from './art/LivingFigure.tsx';
 import { PixelCard } from './art/PixelCard.tsx';
 import { reducedMotion } from './art/motion.ts';
 import { summonSound } from './fx/cardsounds.ts';
@@ -123,7 +123,7 @@ function paint(g: CanvasRenderingContext2D, t: number, mode: 'appear' | 'rise', 
 
 export function Summon({ mode, cards, name, she, quote, onDone }: {
   mode: 'appear' | 'rise';
-  /** The cards that call him (appear). */
+  /** The cards that call him (appear): the ordinary ones of the deck. */
   cards: readonly Card[];
   /** The last boss, as the look calls him or her. */
   name: string;
@@ -224,7 +224,7 @@ export function Summon({ mode, cards, name, she, quote, onDone }: {
         <span key={c.id} className="summon-card" aria-hidden="true" ref={(el) => { flyers.current[i] = el; }} style={{ opacity: 0 }}><span className="cardwrap"><PixelCard card={c} /></span></span>
       ))}
       {stage > 0 && !still && <span className="summon-flash" aria-hidden="true" />}
-      {stage > 0 && <span className="summon-him" aria-hidden="true"><span className="cardwrap"><LivingCard card={WIZARD_CARD} delay={mode === 'appear' ? 420 : 160} fx /></span></span>}
+      {stage > 0 && <span className="summon-him" aria-hidden="true"><span className="cardwrap"><LivingFigure card={WIZARD_CARD} delay={mode === 'appear' ? 420 : 160} /></span></span>}
       <div className="summon-words" aria-live="polite">
         {stage > 0 && <h1>{[...title].map((ch, i) => <span key={i} aria-hidden="true" style={{ '--i': i } as CSSProperties}>{ch === ' ' ? '\u00a0' : ch}</span>)}<span className="sr-only">{title}</span></h1>}
         {stage === 2 && <p>{quote}</p>}

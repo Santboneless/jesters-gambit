@@ -132,7 +132,7 @@ public sealed class RoadStart(App app) : RoadPage(app) {
     ];
 
     protected override void Inside() {
-        Head("The Road", "One life, boss after boss, and whatever you pick up on the way.");
+        Head("The Road", "One life, boss after boss, and whatever you pick up on the way.", App.Home, esc: !list);
         const float gap = 14;
         float y = Top + 92, w = (Full - 4 * gap) / 5;
         var walked = saved.Walked;
@@ -223,8 +223,6 @@ public sealed class RoadStart(App app) : RoadPage(app) {
         if (Ui.Button("set", set, "Set out", Desktop.Look.Gold, !locked, 22)) Then = () => RoadWay.Begin(App, level);
         if (Watch.Button(App, "watch:road", Next(Watch.Wide(D, "Watch an example", 19)), "Watch an example", size: 19)) Then = () => Watch.Open(App, "road", () => App.Go(new RoadStart(App)), true);
         if (saved.Top.Length > 0) Press("best", Next(Ui.Wide("Best runs")), "Best runs", () => list = true);
-        Press("back", Next(84), "Back", App.Home);
-        if (Ui.Pressed(Key.Esc) && !list) Then = App.Home;
         Ui.First(locked ? "road:Endless" : "set");
         if (list) using (Ui.Layer()) TopRuns();
     }
@@ -293,7 +291,9 @@ public sealed class RoadChoose : RoadPage {
 
     protected override void Inside() {
         bool treasure = Road.TreasureAt(run.Bosses);
-        D.Text(treasure ? "A treasure" : run.Bosses > 0 ? "Choose a keepsake" : "What do you take along?", X, Top + 22, 40, Ink);
+        // On the first page of a run nothing has happened yet: back to the four roads.
+        void Leave() { if (run.Begun) { App.Home(); return; } RoadWay.Keep(App, saved.GiveUp()); RoadWay.Go(App); }
+        D.Text(treasure ? "A treasure" : run.Bosses > 0 ? "Choose a keepsake" : "What do you take along?", show is not null ? X : Back(Leave, run.Begun ? "Stop for today" : "Back", !asking), Top + 22, 40, Ink);
         RoadWay.LifeLine(D, run, X + Full, Top + 24, 240);
         float y = Top + 54;
         RoadWay.Way(D, run, X + 2, y, 44, 8);
@@ -322,13 +322,9 @@ public sealed class RoadChoose : RoadPage {
         void Next(string id, string label, Action go, Desktop.Look look = Desktop.Look.Wood) { float w = Ui.Wide(label); Press(id, new(x, Bottom - 44, w, 44), label, go, look); x += w + 14; }
         int rest = Math.Min(Road.Rest, run.Most - run.Life);
         if (rest > 0 && run.Bosses > 0) Next("rest", $"Rest instead: {rest} life back", () => Take(null), Desktop.Look.Paper);
-        // On the first page of a run nothing has happened yet: back to the four roads.
-        void Leave() { if (run.Begun) { App.Home(); return; } RoadWay.Keep(App, saved.GiveUp()); RoadWay.Go(App); }
-        Next("back", run.Begun ? "Stop for today" : "Back", Leave);
         if (run.Begun && (Ui.Button("over", new(x, Bottom - 44, Ui.Wide(RoadWay.Over) + 40, 44), RoadWay.Over, key: Shortcut.Cap(Cmd.Again)) || Ui.Pressed(Cmd.Again))) asking = true;
         if (pointed.Now(run.Kit.Length == 0 ? null : RoadWay.Carried(App, run, X + 2, Bottom - 104, Full - 4, 46)) is { } tip) Keeps.Popup(D, tip.What, tip.At);
         if (offer.Length > 0) Ui.First($"take:{offer[0].What.Id}", atOnce: false);
-        if (Ui.Pressed(Key.Esc)) Then = Leave;
         if (asking) using (Ui.Layer()) App.Ask(RoadWay.OverTitle, RoadWay.Ending(run.Score, run.Level), RoadWay.Over, Cmd.Again, () => RoadWay.Begin(App, run.Level), () => asking = false, "Keep going");
     }
 

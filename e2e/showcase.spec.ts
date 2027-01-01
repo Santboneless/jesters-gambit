@@ -42,7 +42,7 @@ async function watch(page: Page, id: string) {
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
 /** It has said its last word. */
 const ended = (page: Page) => expect(player(page).getByRole('button', { name: 'Again', exact: true })).toBeVisible({ timeout: 60_000 });
-const kept = (page: Page) => page.evaluate(() => ['jg-stats', 'jg-achievements', 'jg-bosses', 'jg-road', 'jg-daily', 'jg-weekly'].map((k) => localStorage.getItem(k)));
+const kept = (page: Page) => page.evaluate(() => ['jg-stats', 'jg-achievements', 'jg-story', 'jg-road', 'jg-daily', 'jg-weekly'].map((k) => localStorage.getItem(k)));
 
 for (const look of ['medieval', 'clockwork']) {
   test(`every example plays to its end by itself, and nothing of it is kept (${look})`, { tag: look === 'medieval' ? '@quick' : [] }, async ({ browser }) => {
@@ -101,14 +101,14 @@ test('an example is stopped, goes on, back and forth; the viewer\'s own clicks p
   await expect(player(page)).toHaveCount(0);
   await expect(button(page, /^Watch: a round/)).toBeFocused();
   // Once more, and back with the browser.
-  await button(page, /^Watch: the Road/).click();
+  await button(page, /^Watch: Sealed Fate/).click();
   await expect(player(page)).toBeVisible();
   await page.goBack();
   await expect(player(page)).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Solo' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Free play' })).toBeVisible();
 });
 
-test('from the solo page over a twist to its example, its lesson, and a game with it', { tag: '@quick' }, async ({ browser }) => {
+test('from the page of free play over a twist to its example, its lesson, and a game with it', { tag: '@quick' }, async ({ browser }) => {
   const page = await openPage(browser, '#solo');
   // A click goes straight to setting up a game with it: the example and the lesson are offered there (D-172).
   await button(page, 'Double-edged sword').click();
@@ -137,7 +137,7 @@ test('from the solo page over a twist to its example, its lesson, and a game wit
 test('from the example of the Road to the Road; on the first one the Jester says what is new, on the second he is quiet', async ({ browser }) => {
   const page = await openPage(browser);
   // One click from the home page, too.
-  await page.getByRole('list', { name: 'Straight to' }).getByRole('button', { name: /^The Road/ }).click();
+  await button(page, /^The Road/).click();
   await button(page, 'Watch an example').click();
   await ended(page);
   await player(page).getByRole('button', { name: 'Set out' }).click();
@@ -186,7 +186,7 @@ test('"How to play": an example over the page leads to its lesson and back to th
   await page.getByRole('button', { name: 'Leave the lesson' }).click();
   await expect(page.locator('#how-story')).toBeInViewport();
   await button(page, 'Back').click();
-  await expect(button(page, 'Play solo')).toBeVisible();
+  await expect(button(page, /^Story mode/)).toBeVisible();
 });
 
 test('the new lessons, played as the Jester asks: tricks of the trade and the first boss', async ({ browser }) => {
@@ -271,9 +271,9 @@ for (const [width, height] of [[1366, 768], [1366, 625], [844, 390], [667, 331]]
 }
 
 for (const [width, height] of [[1366, 768], [1366, 625], [1280, 585], [1920, 950], [1024, 768]] as const) {
-  test(`the solo page at ${width} x ${height}: every way to play and every twist in sight, nothing over anything`, { tag: height === 768 && width === 1366 ? '@quick' : [] }, async ({ browser }) => {
+  test(`free play at ${width} x ${height}: both games and every twist in sight, nothing over anything`, { tag: height === 768 && width === 1366 ? '@quick' : [] }, async ({ browser }) => {
     const page = await openPage(browser, '#solo', { width, height, speed: 1 });
-    const names = ['Start the story', 'Set out', 'Set up a game', "Play today's deal", /^Play this week's challenge/, 'Play Sealed Fate', "The Jester's wheel", 'Half-blind bidding', 'Side bets', 'Absolute chaos', 'Double-edged sword', 'Teams', 'Stacked decks', 'Big table', 'Back'];
+    const names = ['Set up a game', 'Play Sealed Fate', "The Jester's wheel", 'Half-blind bidding', 'Side bets', 'Absolute chaos', 'Double-edged sword', 'Teams', 'Stacked decks', 'Big table', 'Back'];
     for (const name of names) await expect(button(page, name), String(name)).toBeInViewport({ ratio: 1 });
     const over = await page.evaluate(() => {
       const all = [...document.querySelectorAll('.solo-menu button')].map((b) => [b.textContent!, b.getBoundingClientRect()] as const);

@@ -1,6 +1,7 @@
 // What the C# version takes from the web version as data, so that it is written only once:
 //   node native/tools/share.mjs            the bosses  → Engine/data/bosses.json, who plays them in the other themes → costumes.json
 //                                          the tale of the story, in every theme → tale.json
+//                                          the story book: how long, how big, what moves, what stands on its shelf (bookplan.ts) → book.json
 //                                          the Road: its five bosses, its levels and the keepsakes → road.json
 //                                          the lessons → Engine/data/lessons.json
 //                                          the examples that play by themselves, and the hand that presses there → Engine/data/showcases.json
@@ -9,9 +10,11 @@ import { howToPlay, welcome } from './words.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { ADVICE, BATTLE_LESSON, BOSSES, EXTREME_COLOURS, FIERCER, HUGE, LAP, LESSONS, MODE_LESSONS, POINTS, ROAD, ROADS, ROAD_BOSSES, ROAD_HANDS, SHOWCASES, STARS, STEEPER, TALE, TRICK_LESSONS, WORTH, WRITTEN, YOURS, answerTo, lessonMove, sameMove, startLesson } from '../../packages/game-engine/src/index.ts';
 import { HAND, MODE_SIGNS } from '../../apps/web/src/art/modesigns.ts';
-import { PALETTE } from '../../apps/web/src/art/data.ts';
+import { EMBLEM, PALETTE } from '../../apps/web/src/art/data.ts';
 import * as clockwork from '../../apps/web/src/themes/clockwork/bosses.ts';
 import { TALE as CLOCKWORK_TALE } from '../../apps/web/src/themes/clockwork/tale.ts';
+import { LOOKS } from '../../apps/web/src/art/theme.ts';
+import * as plan from '../../apps/web/src/bookplan.ts';
 import * as clockworkRoad from '../../apps/web/src/themes/clockwork/roadbosses.ts';
 
 const at = (p) => new URL(p, import.meta.url);
@@ -21,7 +24,7 @@ writeFileSync(at('../Engine/data/bosses.json'), JSON.stringify(BOSSES, null, 1) 
 const costumes = { clockwork: { story: clockwork.STORY, bosses: { ...clockwork.BOSSES, ...clockworkRoad.ROAD_BOSSES } } };
 writeFileSync(at('../Engine/data/costumes.json'), JSON.stringify(costumes, null, 1) + '\n');
 
-writeFileSync(at('../Engine/data/tale.json'), JSON.stringify({ medieval: TALE, clockwork: CLOCKWORK_TALE }, null, 1) + '\n');
+writeFileSync(at('../Engine/data/tale.json'), JSON.stringify(Object.fromEntries(Object.entries({ medieval: TALE, clockwork: CLOCKWORK_TALE }).map(([id, tale]) => [id, { name: LOOKS[id].name, ...tale }])), null, 1) + '\n');
 
 /** What fits in a line stays in one, so that a change is easy to see. */
 function lines(v, indent = '') {
@@ -32,6 +35,9 @@ function lines(v, indent = '') {
   const [open, close] = Array.isArray(v) ? '[]' : '{}';
   return `${open}\n${parts.map((p) => more + p).join(',\n')}\n${indent}${close}`;
 }
+
+// ---- the story book (D-205): all that is no function; those are written once more in Engine/BookPlan.cs, and compared (tools/book.mjs)
+writeFileSync(at('../Engine/data/book.json'), lines(Object.fromEntries(Object.entries(plan).filter(([, v]) => typeof v !== 'function'))) + '\n');
 
 // ---- the Road (D-157, D-162, D-179): the keepsakes with their words as they are written there, {} for what is added and [] for what is multiplied
 const road = { lap: LAP, steeper: STEEPER, fiercer: FIERCER, huge: HUGE, points: POINTS, stars: STARS };
@@ -105,9 +111,10 @@ const example = ({ scene, beats, ...show }) => ('game' in scene ? { ...show, sea
 writeFileSync(at('../Engine/data/showcases.json'), lines({ yours: YOURS, hand: sign(HAND), shows: SHOWCASES.map(example) }) + '\n');
 
 // ---- How to play ---------------------------------------------------------------------------------------
-// Its words, and the signs of everything it has a tile for.
+// Its words, and the signs of everything it has a tile for, and of the other ways to play (the home page and the achievements show them).
 const guide = howToPlay();
-const signs = Object.fromEntries([...guide.modes.tiles, ...guide.bosses.tiles].map((t) => [t.id, MODE_SIGNS[t.id]]));
+const signs = Object.fromEntries([...guide.modes.tiles, ...guide.bosses.tiles, ...['round', 'daily', 'weekly', 'online', 'ranked'].map((id) => ({ id }))].map((t) => [t.id, MODE_SIGNS[t.id]]));
+signs.emblem = EMBLEM;
 writeFileSync(at('../Game/data/guide.json'), lines({ welcome: welcome(), ...guide, colours: sign(Object.values(signs).flat()).colours, signs }) + '\n');
 
 console.log(`${BOSSES.length} bosses, also in ${Object.keys(costumes).join(', ')}, ${LESSONS.length} + ${TRICK_LESSONS.length} + 1 + ${modes.length} + ${seals.length} lessons, ${SHOWCASES.length} examples`);

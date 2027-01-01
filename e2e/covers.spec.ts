@@ -11,6 +11,7 @@ import type { BattleFrom } from '../apps/web/src/savekinds.ts';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
 import { SKIP, installSpeed, setSpeed } from './speed.ts';
+import { skipTale } from './told.ts';
 
 let server: TestServer;
 test.beforeEach(async ({}, info) => {
@@ -25,6 +26,7 @@ test.afterEach(async () => {
 /** A page past the title page, silent and without animations; `saves` is what the browser has kept from before. */
 async function openPage(browser: Browser, saves: Record<string, string> = {}, opts: BrowserContextOptions = {}): Promise<Page> {
   const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1366, height: 768 }, ...opts });
+  await skipTale(ctx);
   open.push(ctx);
   await ctx.addInitScript((saves) => {
     localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: true, volume: 0.7, music: false, musicVolume: 0.6 }));
@@ -153,7 +155,7 @@ test('a won game earns a card back: chosen in Settings, it lies on the table, al
 test('the first win against a boss of the story says which card back it brings, in sight; the next win says nothing', async ({ browser }) => {
   const { save, hand } = almostWon();
   for (const before of [beaten('goblin'), beaten('goblin', 'witch')]) {
-    const page = await openPage(browser, { 'jg-bosses': before, 'jg-achievements': won('start', 'boss', 'win'), 'jg-battle': save }, { viewport: { width: 1366, height: 650 } });
+    const page = await openPage(browser, { 'jg-story': before, 'jg-achievements': won('start', 'boss', 'win'), 'jg-story-battle': save }, { viewport: { width: 1366, height: 650 } });
     await page.goto(`${server.url}/#story`);
     await page.getByRole('button', { name: 'Go on fighting' }).click();
     await expect(page.locator('.hand .cardbtn.legal').first()).toBeVisible();
@@ -183,7 +185,7 @@ test('without a choice nothing more is loaded; a choice that was not earned give
   await expect(cover(page, 'own')).toBeChecked();
   await expect(cover(page, 'own', 'cloth')).toBeChecked();
   // The boss is beaten: the same choice counts.
-  await page.evaluate((b) => localStorage.setItem('jg-bosses', b), beaten('hydra'));
+  await page.evaluate((b) => localStorage.setItem('jg-story', b), beaten('hydra'));
   await page.goto(`${server.url}/#daily`);
   await page.reload();
   await expect(page.locator('.table-scene > canvas')).toBeVisible();
@@ -193,7 +195,7 @@ test('without a choice nothing more is loaded; a choice that was not earned give
 
 test('no cloth is lighter at the table than the old green one, in both themes', async ({ browser }) => {
   test.setTimeout(90_000);
-  const page = await openPage(browser, { 'jg-achievements': won('hard', 'week', 'nine', 'single', 'promise'), 'jg-bosses': beaten('hydra', 'sphinx', 'jester') });
+  const page = await openPage(browser, { 'jg-achievements': won('hard', 'week', 'nine', 'single', 'promise'), 'jg-story': beaten('hydra', 'sphinx', 'jester') });
   await page.goto(`${server.url}/#daily`);
   const canvas = page.locator('.table-scene > canvas');
   await expect(canvas).toBeVisible();
@@ -260,7 +262,7 @@ for (const way of ['keyboard', 'touch', 'controller'] as const) {
 
 test('the coin, the frame of your plate and your title: chosen in Settings, seen in a fight (D-200)', async ({ browser }) => {
   const { save } = almostWon();
-  const page = await openPage(browser, { 'jg-achievements': won('win', 'dice', 'five', 'fire'), 'jg-bosses': beaten('goblin'), 'jg-battle': save, 'wizard.name': 'Ana' });
+  const page = await openPage(browser, { 'jg-achievements': won('win', 'dice', 'five', 'fire'), 'jg-story': beaten('goblin'), 'jg-story-battle': save, 'wizard.name': 'Ana' });
   await page.goto(server.url);
   await openLook(page);
   await expect(cover(page, 'title-walk', 'title')).toHaveAttribute('aria-disabled', 'true');

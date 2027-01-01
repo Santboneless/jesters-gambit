@@ -13,6 +13,8 @@ public readonly record struct Card(Kind Kind, Suit Suit, int Rank) {
     public static Card Number(Suit suit, int rank) => new(Kind.Number, suit, rank);
     /// <summary>Stacked decks (EX10): 0 for the first deck; 1 and 2 are the same card of the second and third one.</summary>
     public int Copy { get; init; }
+    /// <summary>Only for the picture: whoever this card stands for is no card but the boss with this number, counted from 1 (Story.CardOf). 0 in every game.</summary>
+    public byte Boss { get; init; }
     /// <summary>For Sorcerers and Jesters `n` only tells them apart.</summary>
     public static Card Wizard(int n) => new(Kind.Wizard, 0, n);
     public static Card Jester(int n) => new(Kind.Jester, 0, n);

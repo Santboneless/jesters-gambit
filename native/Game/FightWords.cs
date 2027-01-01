@@ -28,7 +28,7 @@ public static class FightWords {
         Own(-now.Bounced, "Bounced off", "bounce");
         Own(now.Shamed, "Bids the others missed");
         if (now.ToBoss > 0 && Fierce(boss, blows.Take(blows.Count - 1), now.Round)) parts.Add(new(0, 1.5, null, "×1.5", "Fury", Sound: "fury"));
-        return new(boss.Mate is null ? you : you / 2, [.. parts], now.ToBoss, now.ToYou, boss.Mate is null ? null : "Half of your points");
+        return new(boss.Mate is null ? you : you / 2, [.. parts], now.ToBoss, now.ToYou, boss.Mate is null ? null : "Half of your points", now.ToBoss / (double)boss.Life.Boss, now.Boss == 0 || now.Rose);
     }
 
     /// <summary>Why the round cost you life. Nobody sees the points of the others in a fight, so this says it; empty if nothing hurt you.</summary>

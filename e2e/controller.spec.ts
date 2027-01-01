@@ -93,21 +93,24 @@ test('controller alone: from the title page through the setup, a bid and a card 
   await press(page, 'bottom');
 
   // The home page shows where you are by itself. Back does nothing there and isn't offered.
-  const solo = page.getByRole('button', { name: 'Play solo' });
+  const solo = page.getByRole('button', { name: /^Free play/ });
+  await expect(page.getByRole('button', { name: /^Story mode/ })).toBeFocused();
+  await press(page, 'down');
   await expect(solo).toBeFocused();
   await expect(hints(page)).toContainText('OK');
   await expect(hints(page).getByText('Back')).toBeHidden();
   expect(await solo.evaluate((b) => getComputedStyle(b).outlineWidth)).toBe('5px');
   await press(page, 'bottom');
-  await expect(page.getByRole('button', { name: 'Start the story' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Set up a game' })).toBeFocused();
   await expect(hints(page).getByText('Back')).toBeVisible();
   await press(page, 'right');
-  await expect(solo).toBeFocused();
+  await expect(page.getByRole('button', { name: /^Story mode/ })).toBeFocused();
+  await press(page, 'down');
   await press(page, 'bottom');
   await axis(page, 0, 0.9); // the stick does the same as the D-pad
   await axis(page, 0, 0);
-  await expect(page.getByRole('button', { name: 'Set out' })).toBeFocused();
-  await press(page, 'dright');
+  await expect(page.getByRole('button', { name: 'Play Sealed Fate' })).toBeFocused();
+  await press(page, 'dleft');
   await expect(page.getByRole('button', { name: 'Set up a game' })).toBeFocused();
   await press(page, 'bottom');
 
@@ -123,8 +126,11 @@ test('controller alone: from the title page through the setup, a bid and a card 
   await expect(bots).toBeFocused();
   await press(page, 'dleft');
   await expect(bots).toHaveValue('2');
+  // Above everything stands the way back (D-207), and down leads from there into the page again.
   await press(page, 'up');
-  await expect(bots).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Back' })).toBeFocused();
+  await press(page, 'down');
+  await expect(name).toBeFocused();
   await press(page, 'down');
   await press(page, 'bottom');
   await expect(page.getByRole('radio').first()).toBeChecked();
@@ -188,7 +194,7 @@ test('controller alone: from the title page through the setup, a bid and a card 
   await expect(dialog).toContainText('Leave to the main menu?');
   await press(page, 'dright');
   await press(page, 'bottom');
-  await expect(solo).toBeFocused();
+  await expect(page.getByRole('button', { name: /^Story mode/ })).toBeFocused();
 });
 
 test('controller: hints and the frame only while it is used; without one nobody is asked', { tag: '@quick' }, async ({ browser }) => {
@@ -223,23 +229,24 @@ test('controller: hints and the frame only while it is used; without one nobody 
   await plug(page, 2);
   await looked(page);
   await press(page, 'right', 2);
-  await expect(page.getByRole('button', { name: 'Start the story' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Set up a game' })).toBeVisible();
   // Two at once: both may.
   await plug(page, 0);
   await looked(page);
   await press(page, 'bottom', 0);
-  await expect(page.getByRole('heading', { name: /^Story mode/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Set up a game' })).toBeVisible();
   await press(page, 'right', 2);
-  await expect(page.getByRole('button', { name: 'Start the story' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Set up a game' })).toBeFocused();
 });
 
 test('controller: a held button does nothing on the next screen, and nothing happens in the background', async ({ browser }) => {
   const page = await openPage(browser);
   await page.goto(server.url);
   await wake(page);
-  await expect(page.getByRole('button', { name: 'Play solo' })).toBeFocused();
+  await expect(page.getByRole('button', { name: /^Story mode/ })).toBeFocused();
+  await press(page, 'down');
   await set(page, 'bottom', true);
-  const story = page.getByRole('button', { name: 'Start the story' });
+  const story = page.getByRole('button', { name: 'Set up a game' });
   await expect(story).toBeFocused();
   await page.waitForTimeout(900);
   await expect(story).toBeFocused();
@@ -268,7 +275,7 @@ test('controller: a held button does nothing on the next screen, and nothing hap
   await expect(page).toHaveURL(/#solo$/);
   await set(page, 'bottom', false);
   await press(page, 'right');
-  await expect(page.getByRole('button', { name: 'Play solo' })).toBeFocused();
+  await expect(page.getByRole('button', { name: /^Story mode/ })).toBeFocused();
 });
 
 test('controller: who plays the music in the Clockwork Court (D-125)', async ({ browser }) => {
@@ -353,19 +360,20 @@ test('controller: options, numbers, sound and the long page of How to play', asy
   await expect(page.getByRole('button', { name: /^Start: you vs/ })).toBeVisible();
 });
 
-test('controller: the Road, from the solo page over a keepsake to the first bid (D-157)', async ({ browser }) => {
+test('controller: the Road, from the home page over a keepsake to the first bid (D-157)', async ({ browser }) => {
   const page = await openPage(browser, {}, true);
-  await page.goto(`${server.url}/#solo`);
-  await expect(page.getByRole('button', { name: 'Start the story' })).toBeVisible();
+  await page.goto(server.url);
+  await expect(page.getByRole('button', { name: /^Story mode/ })).toBeVisible();
   await wake(page);
-  await expect(page.getByRole('button', { name: 'Start the story' })).toBeFocused();
-  await press(page, 'dright');
-  await expect(page.getByRole('button', { name: 'Set out' })).toBeFocused();
+  await expect(page.getByRole('button', { name: /^Story mode/ })).toBeFocused();
+  await press(page, 'down');
+  await press(page, 'down');
+  await expect(page.getByRole('button', { name: /^The Road/ })).toBeFocused();
   await press(page, 'bottom');
   await expect(page.getByRole('heading', { name: 'The Road' })).toBeVisible();
   await press(page, 'right');
-  await expect(page.getByRole('region', { name: 'The Road' })).toBeVisible();
-  await page.getByRole('button', { name: 'Set out' }).focus();
+  await expect(page.getByRole('region', { name: 'Solo' })).toBeVisible();
+  await page.getByRole('button', { name: /^The Road/ }).focus();
   await press(page, 'bottom');
   await expect(page.getByRole('button', { name: 'Set out' })).toBeFocused();
   await press(page, 'bottom');
@@ -376,25 +384,25 @@ test('controller: the Road, from the solo page over a keepsake to the first bid 
   await expect(page.getByRole('button', { name: 'Fight' })).toBeFocused();
   await press(page, 'bottom');
   await setSpeed(page, FAST);
-  await expect(page.locator('button.bid').first()).toBeFocused({ timeout: 30_000 });
+  await expect(page.locator('button.bid:enabled').first()).toBeFocused({ timeout: 30_000 }); // (Wanda may forbid the first one)
   await setSpeed(page, 1);
   await press(page, 'bottom');
   await expect(page.locator('.seat.me .seat-stats')).not.toContainText('bidding');
 });
 
-test('controller: the weekly challenge, from the solo page over its rules to the first bid (D-137)', async ({ browser }) => {
+test('controller: the weekly challenge, from the home page over its rules to the first bid (D-137)', async ({ browser }) => {
   const page = await openPage(browser, {}, true);
-  await page.goto(`${server.url}/#solo`);
-  await expect(page.getByRole('button', { name: 'Start the story' })).toBeVisible();
+  await page.goto(server.url);
+  await expect(page.getByRole('button', { name: /^Story mode/ })).toBeVisible();
   await wake(page);
-  await press(page, 'down');
-  await expect(page.getByRole('button', { name: "Play today's deal" })).toBeFocused();
   await press(page, 'dright');
-  await expect(page.getByRole('button', { name: /^Play this week's challenge/ })).toBeFocused();
+  await expect(page.getByRole('button', { name: /^Daily deal/ })).toBeFocused();
+  await press(page, 'down');
+  await expect(page.getByRole('button', { name: /^Weekly challenge/ })).toBeFocused();
   await press(page, 'bottom');
   await expect(page.getByRole('button', { name: "Let's play" })).toBeFocused();
   await press(page, 'bottom');
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('.odd-rules')).toHaveCount(0);
   await setSpeed(page, FAST);
   await expect(page.locator('.actionbar button:focus')).toBeVisible({ timeout: 30_000 });
   await setSpeed(page, 1);

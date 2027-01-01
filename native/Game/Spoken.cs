@@ -17,14 +17,14 @@ public static class Spoken {
         return text.Length;
     }
     /// <summary>The text as far as it has been said; (x, y) is its upper left corner.</summary>
-    public static void Speak(this Draw d, string text, float x, float y, float w, float size, float line, double since) {
+    public static void Speak(this Draw d, string text, float x, float y, float w, float size, float line, double since, Color? ink = null) {
         int left = d.Calm ? text.Length : Said(text, since);
         foreach (var part in d.Lines(text, size, w)) {
             if (left <= 0) return;
             float mid = y + size * line / 2;
             // The letters lie as they will in the whole line: it is only covered from here on.
             if (left < part.Length) d.Clip(new(x - 2, y - size / 2, d.Width(part[..left], size) + 2, size * (line + 1)));
-            d.Text(part, x, mid, size, Draw.Ink);
+            d.Text(part, x, mid, size, ink ?? Draw.Ink);
             if (left < part.Length) d.Unclip();
             left -= part.Length + 1;
             y += size * line;

@@ -1,4 +1,4 @@
-// The two kinds of games against bots that are kept (savegame.ts): free play and a battle of the story. The Solo page knows them
+// The two kinds of games against bots that are kept (savegame.ts): free play and a battle of the story. The home page knows them
 // too, to say what waits there, so nothing here is for the screen (D-107).
 import {
   YOU_ID, applyAction, battleBot, battleDuel, battleState, bossAt, bossById, chooseBotMove, createBattle, createGame, currentPlayerId, getPlayerView, nextBattleRound,
@@ -37,7 +37,7 @@ export type BattleTable = Table<BattleFrom, Fight>;
 export const bossOf = ({ boss, level }: BattleFrom): Boss => bossAt(bossById(boss), level);
 export const battleOf = ({ game, drawn }: Fight, from: BattleFrom): Battle => battleState(bossOf(from), game.history, drawn ? (game.duel?.winner ?? null) : null);
 export const BATTLE: Kind<BattleFrom, Fight> = {
-  key: 'jg-battle',
+  key: 'jg-story-battle',
   deal: (from) => ({ game: createBattle(bossOf(from), from.name, from.seed, from.dealer), drawn: false }),
   actor: ({ game }) => currentPlayerId(game),
   over: (s, from) => battleOf(s, from).winner !== null,

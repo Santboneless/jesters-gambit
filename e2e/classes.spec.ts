@@ -10,6 +10,7 @@ import type { ServerMessage } from '@wizard/shared-types';
 import type { TestServer } from './server.ts';
 import { SKIP, installSpeed } from './speed.ts';
 import { ends, fateMoments, installPretended, moments, newGame, show } from './tables.ts';
+import { skipTale } from './told.ts';
 
 // When a test with the pretended server (tables.ts) fails, saving its trace never ends.
 test.use({ trace: 'off' });
@@ -81,6 +82,7 @@ const quietly = (look: string) => {
 test('no page changes the look of the table: every phase, all modes at once, Sealed Fate and the coin', async ({ browser }) => {
   test.setTimeout(240_000);
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' });
+  await skipTale(ctx);
   await ctx.addInitScript(quietly, 'medieval');
   const page = await ctx.newPage();
   await installPretended(page);
@@ -97,9 +99,10 @@ test('no page changes the look of the table: every phase, all modes at once, Sea
   await ctx.close();
 });
 
-for (const [name, hash] of [['the home page', ''], ['solo', '#solo'], ['a free game', '#free'], ['the Road', '#road'], ['story', '#story'], ['Sealed Fate', '#extreme'], ['statistics', '#stats'], ['the daily deal', '#daily'], ['the weekly challenge', '#weekly']] as const) {
+for (const [name, hash] of [['the home page', ''], ['the games of free play', '#solo'], ['a free game', '#free'], ['the Road', '#road'], ['story', '#story'], ['Sealed Fate', '#extreme'], ['statistics', '#stats'], ['the daily deal', '#daily'], ['the weekly challenge', '#weekly']] as const) {
   test(`no page changes the look of another one: ${name}`, async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' });
+    await skipTale(ctx);
     await ctx.addInitScript(quietly, 'medieval');
     const page = await ctx.newPage();
     await installSpeed(page, SKIP);
@@ -114,6 +117,7 @@ for (const [name, hash] of [['the home page', ''], ['solo', '#solo'], ['a free g
 test('no page changes the look of another one: every page of How to play', async ({ browser }) => {
   test.setTimeout(120_000);
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' });
+  await skipTale(ctx);
   await ctx.addInitScript(quietly, 'medieval');
   const page = await ctx.newPage();
   await installSpeed(page, SKIP);
@@ -130,6 +134,7 @@ test('no page changes the look of another one: every page of How to play', async
 
 test('no page changes the look of another one: ranked play', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' });
+  await skipTale(ctx);
   await ctx.addInitScript(quietly, 'medieval');
   const page = await ctx.newPage();
   await installPretended(page);

@@ -1,5 +1,6 @@
-// How far the story is (story.ts, D-196), what helps somebody who is stuck (D-198), and which piece of the tale is due
-// (tales.ts). The texts it is kept in are the browser's: `jg-bosses` and `jg-tale`. What a newer version wrote there stays.
+// How far the story is (story.ts, D-196), what helps somebody who is stuck (D-198), which piece of the tale is due (tales.ts, D-205),
+// and the old story that made room for this one (D-206). The texts it is kept in are the browser's: `jg-story` and
+// `jg-story-tale`. What a newer version wrote there stays.
 using System.Text.Json;
 
 namespace JestersGambit.Engine;
@@ -13,8 +14,6 @@ public sealed class Fought {
     public readonly SortedSet<Difficulty> Tried = [];
     /// <summary>Passed by without having beaten it.</summary>
     public bool Passed;
-    /// <summary>How it stood when the way became a longer one, if that had opened the one behind it in the old order: "beaten", or "lost" to three times.</summary>
-    public string? Before;
     public bool Beaten => Stars.Values.Any(s => s > 0);
 }
 
@@ -30,15 +29,14 @@ public sealed class Journey {
     /// <summary>Everybody along the way. The Sorcerer comes when they are all beaten.</summary>
     public static readonly Boss[] Stops = [.. Bosses.All.Where(b => !b.Secret)];
     static readonly Boss last = Bosses.All.First(b => b.Secret);
-    /// <summary>The way as it was until 30 December 2026, and after how many lost battles the next boss opened by itself.</summary>
-    static readonly string[] old = ["goblin", "witch", "crusader", "basilisk", "hydra", "sphinx", "dragon", "lich", "jester"];
-    const int OldLosses = 3;
     static readonly Difficulty[] levels = Enum.GetValues<Difficulty>();
     static string Id(Difficulty d) => d.ToString().ToLowerInvariant();
 
     public IReadOnlyDictionary<string, Fought> Of { get; }
     /// <summary>The text it was read from: whatever this version doesn't know in it is written again.</summary>
     readonly string? text;
+    /// <summary>Something stood there about somebody.</summary>
+    public bool Anything { get; private init; }
     Journey(Dictionary<string, Fought> of, string? text) => (Of, this.text) = (of, text);
 
     static JsonDocument? Parse(string? text) {
@@ -52,7 +50,9 @@ public sealed class Journey {
         var of = Bosses.All.ToDictionary(b => b.Id, _ => new Fought());
         using var doc = Parse(text);
         if (doc is null || doc.RootElement.ValueKind != JsonValueKind.Object) return new(of, null);
+        bool anything = false;
         foreach (var (id, r) in of) {
+            anything |= Get(doc.RootElement, id) is { } some && some.ValueKind is not (JsonValueKind.Null or JsonValueKind.False) && !(some.ValueKind == JsonValueKind.String && Word(some) == "") && !(some.ValueKind == JsonValueKind.Number && some.TryGetDouble(out double zero) && zero == 0);
             if (Get(doc.RootElement, id) is not { ValueKind: JsonValueKind.Object } e) continue;
             // Before there were difficulties it was one number of stars: that was today's medium.
             var stars = Get(e, "stars");
@@ -61,11 +61,8 @@ public sealed class Journey {
             (r.Losses, r.Row, r.Passed) = (Count(Get(e, "losses"), 1_000_000), Count(Get(e, "row"), 1_000_000), Get(e, "passed") is { ValueKind: JsonValueKind.True });
             string[] tried = Get(e, "tried") is { ValueKind: JsonValueKind.Array } t ? [.. t.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(Word)] : [];
             foreach (var d in levels) if (r.Stars.GetValueOrDefault(d) > 0 || tried.Contains(Id(d))) r.Tried.Add(d);
-            // A save from before counts no losses in a row.
-            if (Get(e, "row") is null) r.Before = !old.Contains(id) ? null : r.Beaten ? "beaten" : r.Losses >= OldLosses ? "lost" : null;
-            else if (Get(e, "before") is { ValueKind: JsonValueKind.String } then && Word(then) is "beaten" or "lost") r.Before = Word(Get(e, "before")!.Value);
         }
-        return new(of, text);
+        return new(of, text) { Anything = anything };
     }
     /// <summary>A text with half a character in it can't be read as one.</summary>
     static string Word(JsonElement e) { try { return e.GetString()!; } catch (InvalidOperationException) { return ""; } }
@@ -80,7 +77,7 @@ public sealed class Journey {
     /// <summary>On to the next one, without having beaten this one.</summary>
     public Journey PassBy(string boss) { Of[boss].Passed = true; return Read(Text()); }
 
-    static readonly HashSet<string> ours = ["stars", "losses", "row", "tried", "passed", "before"];
+    static readonly HashSet<string> ours = ["stars", "losses", "row", "tried", "passed"];
     public string Text() {
         using var doc = Parse(text);
         JsonElement? there = doc?.RootElement;
@@ -89,7 +86,7 @@ public sealed class Journey {
             j.WriteStartObject();
             foreach (var (id, x) in Of) {
                 var was = there is { } t ? Get(t, id) : null;
-                if (was is null && x is { Losses: 0, Stars.Count: 0, Tried.Count: 0, Passed: false, Before: null }) continue;
+                if (was is null && x is { Losses: 0, Stars.Count: 0, Tried.Count: 0, Passed: false }) continue;
                 j.WriteStartObject(id);
                 j.WriteStartObject("stars");
                 foreach (var d in levels) j.WriteNumber(Id(d), x.Stars.GetValueOrDefault(d));
@@ -103,7 +100,6 @@ public sealed class Journey {
                     foreach (var w in tried.EnumerateArray().Where(w => w.ValueKind == JsonValueKind.String).Select(Word).Where(w => w != "" && !levels.Any(d => Id(d) == w)).Distinct()) j.WriteStringValue(w);
                 j.WriteEndArray();
                 if (x.Passed) j.WriteBoolean("passed", true);
-                if (x.Before is not null) j.WriteString("before", x.Before);
                 Rest(j, was, ours.Contains);
                 j.WriteEndObject();
             }
@@ -122,13 +118,11 @@ public sealed class Journey {
     public bool AllBeaten => Stops.All(b => Of[b.Id].Beaten);
     /// <summary>Passed by, and not beaten since.</summary>
     public bool Passed(Boss b) => Of[b.Id] is { Passed: true, Beaten: false };
-    /// <summary>Somebody is open when the one before is beaten or passed by. Whoever was further once finds everything open up to there, also those who came to the way later.</summary>
+    /// <summary>Somebody is open when the one before is beaten or passed by. Whoever was further once finds everything open up to there.</summary>
     public bool Open(Boss b) {
-        // What was open before the way was a longer one stays open: he, too, for those who had beaten the nine.
-        if (b.Secret) return AllBeaten || old.All(id => Of[id].Before == "beaten") || Of[b.Id].Beaten;
-        static int At(string id) => Array.FindIndex(Stops, x => x.Id == id);
-        int far = Math.Max(Stops.Select((x, i) => Of[x.Id] is { Beaten: true } or { Passed: true } ? i + 1 : 0).Max(), old.SkipLast(1).Select((id, i) => Of[id].Before is null ? 0 : At(old[i + 1])).Max());
-        return At(b.Id) <= far;
+        if (b.Secret) return AllBeaten || Of[b.Id].Beaten;
+        int far = Stops.Select((x, i) => Of[x.Id] is { Beaten: true } or { Passed: true } ? i + 1 : 0).Max();
+        return Array.FindIndex(Stops, x => x.Id == b.Id) <= far;
     }
     /// <summary>Whom the pages know of: the last one only when he has come.</summary>
     public IReadOnlyList<Boss> Listed => Open(last) ? Bosses.All : Stops;
@@ -158,33 +152,57 @@ public sealed record Stop(string Place, string Arrive, string After) {
     /// <summary>"the Quarry", inside of a sentence.</summary>
     public string Within => Place.StartsWith("The ") ? "the " + Place[4..] : Place;
 }
-/// <summary>The tale of story mode (tale.ts), as a theme tells it; data/tale.json comes from tools/share.mjs.</summary>
-public sealed record Tale(string Letter, string[] Begin, string[] End, string By, IReadOnlyDictionary<string, Stop> Stops) {
+/// <summary>One page of the book: its picture, its title and the words. `What`: the piece it belongs to.</summary>
+public sealed record TalePage(string Id, string What, string Title, string Text, string Place);
+/// <summary>A part of the book that can be read again. `Boss`: whose place it is.</summary>
+public sealed record Chapter(string Id, string Title, string? Boss, string Place, TalePage[] Pages);
+/// <summary>The tale of story mode (tale.ts), as a theme tells it; data/tale.json comes from tools/share.mjs. `Look`, `Name`: the theme and what it is called.</summary>
+public sealed record Tale(string Look, string Name, string Letter, string[] World, string[] Begin, string[] End, string By, IReadOnlyDictionary<string, Stop> Stops) {
     static readonly Lazy<Dictionary<string, Tale>> all = new(() => {
         using var s = typeof(Tale).Assembly.GetManifestResourceStream("tale.json")!;
         using var doc = JsonDocument.Parse(s);
         static string Str(JsonElement e, string n) => e.GetProperty(n).GetString()!;
-        return doc.RootElement.EnumerateObject().ToDictionary(t => t.Name, t => new Tale(Str(t.Value, "letter"), Bosses.Words(t.Value.GetProperty("begin")), Bosses.Words(t.Value.GetProperty("end")), Str(t.Value, "by"),
+        return doc.RootElement.EnumerateObject().ToDictionary(t => t.Name, t => new Tale(t.Name, Str(t.Value, "name"), Str(t.Value, "letter"), Bosses.Words(t.Value.GetProperty("world")), Bosses.Words(t.Value.GetProperty("begin")), Bosses.Words(t.Value.GetProperty("end")), Str(t.Value, "by"),
             t.Value.GetProperty("stops").EnumerateObject().ToDictionary(b => b.Name, b => new Stop(Str(b.Value, "place"), Str(b.Value, "arrive"), Str(b.Value, "after")))));
     });
     /// <summary>A theme without a tale of its own tells the first one.</summary>
     public static Tale In(string look) => all.Value.GetValueOrDefault(look) ?? all.Value["medieval"];
+    /// <summary>Every text there is in it: the book has one size of letters for all of them.</summary>
+    public IEnumerable<string> Texts => [.. World, .. Begin, .. End, By, .. Stops.Values.SelectMany(s => new[] { s.Arrive, s.After })];
 
-    /// <summary>What is to be told now, page by page; `Boss`: whose place it is.</summary>
-    public (string Title, string Text, string? Boss)[] Pages(string what) => what switch {
-        "begin" => [.. Begin.Select(t => (Letter, t, (string?)null))],
-        "by" => [("The Long Way Round", By, null)],
-        _ => [(Stops[what].Place, Stops[what].After, what), .. Bosses.ById(what).Secret ? End.Select(t => ("The End", t, (string?)null)) : []],
+    /// <summary>What kind of world this is: a piece of its own.</summary>
+    public string WorldId => $"world:{Look}";
+    TalePage[] Worlds => [.. World.Select((t, i) => new TalePage($"world{i}", WorldId, Name, t, $"world{i}"))];
+    TalePage[] Begins => [.. Begin.Select((t, i) => new TalePage($"begin{i}", "begin", Letter, t, $"begin{Math.Min(2, i)}"))];
+    TalePage[] Ends(string what) => [.. End.Select((t, i) => new TalePage($"end{i}", what, "The End", t, $"end{Math.Min(2, i)}"))];
+    TalePage Long => new("by", "by", "The Long Way Round", By, "by");
+    TalePage Arrive(string boss) => new(boss, boss, Stops[boss].Place, Stops[boss].Arrive, boss);
+    TalePage After(string boss) => Arrive(boss) with { Id = boss + "+", Text = Stops[boss].After };
+
+    /// <summary>What is to be told now, page by page: the world of the book that was opened and the beginning, or what has just happened. Empty: nothing.</summary>
+    public TalePage[] ToTell(Telling telling) => telling.Now switch {
+        null => [],
+        "begin" => [.. telling.Told.Contains(WorldId) ? [] : Worlds, .. Begins],
+        "by" => [Long],
+        var boss => [After(boss), .. Bosses.ById(boss).Secret ? Ends(boss) : []],
     };
+    /// <summary>The other book is opened later on: its world, if it hasn't been told.</summary>
+    public TalePage[] WorldToTell(Telling telling) => telling.Told.Contains(WorldId) ? [] : Worlds;
+    /// <summary>You come to its place: told once, before you meet it.</summary>
+    public TalePage[] Arrival(string boss, Telling telling) => telling.Told.Contains(boss) ? [] : [Arrive(boss)];
     /// <summary>Everything that has been told so far, in the order of the way, to read it again.</summary>
-    public (string Title, string? Boss, string[] Texts)[] SoFar(Journey way, Telling telling) => [
-        (Letter, null, Begin),
-        .. way.Listed.Where(b => way.Of[b.Id].Beaten || way.Passed(b) || telling.Told.Contains(b.Id)).Select(b => (Stops[b.Id].Place, (string?)b.Id, way.Of[b.Id].Beaten ? new[] { Stops[b.Id].Arrive, Stops[b.Id].After } : [Stops[b.Id].Arrive])),
-        .. way.Listed.Any(b => b.Secret && way.Of[b.Id].Beaten) ? [("The End", (string?)null, End)] : Array.Empty<(string, string?, string[])>(),
-    ];
+    public Chapter[] SoFar(Journey way, Telling telling) {
+        static Chapter Part(string id, TalePage[] pages, string? boss = null) => new(id, pages[0].Title, boss, pages[0].Place, [.. pages.Select(p => p with { What = id })]);
+        return [
+            Part(WorldId, Worlds), Part("begin", Begins),
+            .. way.Listed.Where(b => way.Of[b.Id].Beaten || way.Passed(b) || telling.Told.Contains(b.Id)).Select(b => Part(b.Id, way.Of[b.Id].Beaten ? [Arrive(b.Id), After(b.Id)] : [Arrive(b.Id)], b.Id)),
+            .. telling.Told.Contains("by") ? [Part("by", [Long])] : Array.Empty<Chapter>(),
+            .. way.Listed.Any(b => b.Secret && way.Of[b.Id].Beaten) ? [Part("end", Ends("end"))] : Array.Empty<Chapter>(),
+        ];
+    }
 }
 
-/// <summary>Which pieces are told: each once. `begin`, a boss's id (you have come to its place), `by`. `Due`: what comes of a first win, or `by`; it waits for the next look at the way.</summary>
+/// <summary>Which pieces are told: each once. `world:medieval`: what kind of world a theme is; `begin`; a boss's id (you have come to its place), `by`. `Due`: what comes of a first win, or `by`; it waits for the next look at the way.</summary>
 public sealed record Telling(string[] Told, string[] Due) {
     string? Text_ { get; init; }
     public static Telling Read(string? text) {
@@ -209,4 +227,39 @@ public sealed record Telling(string[] Told, string[] Due) {
     public Telling Wait(string what) => what == "by" && Told.Contains("by") ? this : this with { Due = [.. Due.Append(what).Distinct()] };
     /// <summary>What is to be told now: the beginning, or what has just happened.</summary>
     public string? Now => !Told.Contains("begin") ? "begin" : Due.FirstOrDefault(d => d == "by" || Bosses.All.Any(b => b.Id == d));
+    /// <summary>Nothing has been told yet: the two books stand on their shelf.</summary>
+    public bool AtShelf => !Told.Any(t => t == "begin" || t.StartsWith("world:", StringComparison.Ordinal));
+}
+
+/// <summary>
+/// The story begins anew for everybody (D-206): on 31 December 2026 it had changed so much that it began again. It is kept under
+/// new names since. Of the old one there is left what it had opened, and that there was one. `get` and `set`: the save file.
+/// </summary>
+public static class Anew {
+    public const string Story = "jg-story", Tale = "jg-story-tale", Last = "jg-story-last", Met = "jg-boss-met";
+    /// <summary>That it has begun anew here, and the bosses that were beaten before that: only there if somebody had played.</summary>
+    const string Done = "jg-story-anew", Old = "jg-story-old", OldStory = "jg-bosses", OldBattle = "jg-battle";
+    static readonly string[] gone = [OldStory, "jg-tale", OldBattle, "jg-wizard-seen", Met];
+    static bool Has(string? text) => !string.IsNullOrEmpty(text);
+    /// <summary>Before it begins anew, the old progress: once, for the achievements that it proves. Null: that is behind us.</summary>
+    public static Journey? Before(Func<string, string?> get) => Has(get(Done)) ? null : Journey.Read(get(OldStory));
+    /// <summary>Once in every save file, whichever program comes first.</summary>
+    public static void Begin(Func<string, string?> get, Action<string, string?> set) {
+        if (Before(get) is not { } was) return;
+        if (was.Anything || Has(get(OldBattle))) set(Old, $"{{\"beaten\":[{string.Join(',', Bosses.All.Where(b => was.Of[b.Id].Beaten).Select(b => $"\"{b.Id}\""))}]}}");
+        set(Done, "1");
+        foreach (var key in gone) set(key, null);
+    }
+    /// <summary>Somebody played the old story here.</summary>
+    public static bool HadOld(Func<string, string?> get) => Has(get(Old)) || Before(get)?.Anything == true;
+    /// <summary>Beaten now or in the old story: what a boss has once opened stays open.</summary>
+    public static string[] EverBeaten(Func<string, string?> get, Journey now) {
+        string[] then = [];
+        try {
+            using var doc = JsonDocument.Parse(get(Old) ?? "{}");
+            if (doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("beaten", out var b)) then = b.ValueKind != JsonValueKind.Array ? [] : [.. b.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!)];
+        } catch (Exception e) when (e is JsonException or InvalidOperationException or ArgumentException) { }
+        var was = Before(get);
+        return [.. Bosses.All.Select(b => b.Id).Where(id => now.Of[id].Beaten || was?.Of[id].Beaten == true || then.Contains(id))];
+    }
 }
