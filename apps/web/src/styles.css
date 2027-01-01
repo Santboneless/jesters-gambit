@@ -2019,7 +2019,7 @@ button.level.challenge.on { background: #442b74; color: var(--gold); }
 .summon-flash { position: absolute; inset: 0; z-index: 30; background: #fff; opacity: 0; pointer-events: none; animation: summon-flash 0.7s ease-out 1; }
 @keyframes summon-flash { 0% { opacity: 1; } 25% { opacity: 0.75; } 100% { opacity: 0; } }
 .summon-him { position: absolute; left: 50%; top: 45%; z-index: 20; transform: translate(-50%, -50%); }
-.summon-him .cardwrap { zoom: min(1.25, calc(100vh / 610px)); }
+.summon-him .cardwrap { zoom: 1.15; }
 .summon-words { position: absolute; left: 16px; right: 16px; bottom: 5vh; z-index: 40; min-height: 170px; display: grid; justify-items: center; align-content: start; gap: 10px; text-align: center; }
 .summon-words h1 { margin: 0; justify-content: center; font-size: clamp(38px, 7vw, 68px); color: #ffe27a; text-shadow: 0 4px 0 #442b74, 0 0 24px rgba(177, 138, 240, 0.8); }
 .summon-words h1 > span[aria-hidden] { display: inline-block; animation: summon-letter 0.4s cubic-bezier(0.2, 1.6, 0.4, 1) backwards; animation-delay: calc(0.5s + var(--i) * 0.06s); }
@@ -2035,7 +2035,7 @@ button.level.challenge.on { background: #442b74; color: var(--gold); }
 }
 @media (max-width: 640px) { button.level { padding: 6px 4px; flex: 1 1 auto; min-width: 0; font-size: 17px; } .level-row { gap: 6px; flex-wrap: nowrap; } }
 @media (max-width: 359px) { button.level { padding-inline: 1px; font-size: 15px; } .level-row { gap: 4px; } }
-@media (max-height: 520px) { .summon-words { bottom: 1vh; min-height: 110px; } .summon-him { top: 34%; } }
+@media (max-height: 520px) { .summon-words { bottom: 1vh; min-height: 110px; } .summon-him { top: 37%; } .summon-him .cardwrap { zoom: 0.62; } }
 :root.calm { .summon, .summon-words h1 > span[aria-hidden], .summon-words p { animation: none; } }
 
 /* ---- the tutorial (tutorial.tsx, D-078) ---- */

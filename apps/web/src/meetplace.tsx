@@ -1,6 +1,6 @@
 // The boss at its place, on the page before a battle (D-205): the picture of the book, and it stands in front of it, larger than
 // the frame if it has to. A press shows what it can do, with its effects and its sound, as its card does at the table.
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { CSSProperties } from 'react';
 import type { BossId, Card } from '@wizard/game-engine';
 import { reducedMotion } from './art/motion.ts';
@@ -20,7 +20,8 @@ export function MeetPlace({ id, card, cue, delay }: { id: BossId; card: Card; /*
   const [back, him, front, anchor] = [useRef<HTMLCanvasElement>(null), useRef<HTMLCanvasElement>(null), useRef<HTMLCanvasElement>(null), useRef<HTMLSpanElement>(null)];
   const since = useRef<number | null>(null);
   const [x, y] = standOf(look, id);
-  useEffect(() => {
+  // (A layout effect: together with the small pictures around it, not a moment later.)
+  useLayoutEffect(() => {
     const [a, b, c] = [back, him, front].map((r) => r.current!.getContext('2d')!) as [CanvasRenderingContext2D, CanvasRenderingContext2D, CanvasRenderingContext2D];
     const place = (t: number) => {
       paintBehind(a, look, id, { t });

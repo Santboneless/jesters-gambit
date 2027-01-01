@@ -102,13 +102,17 @@ something; a fist that floats beside a head looks wrong. A limb that goes up in 
 
 ## Boss battles (`boss.tsx`, D-070)
 
-Three screens. **The way** (`storypage.tsx`, `storypage.css`, D-196): all stops in play order, to the right, down and back to the
-left (6 in a row, 3 on a phone held upright, 9 in C#), joined by a dotted path that turns red behind you. A stop shows the boss's
-card, its name, its place and the stars; beaten ones have a tick, those passed by a ribbon, those to come are card backs. Above it
-a panel says where you are: the piece of the tale that is due (letter by letter; the first press says all of it, the next goes on),
-then the next stop with the one golden button. It is in sight at once in every window, and never a dialog: whoever is in a hurry
-clicks on a boss. The panel keeps its height while it speaks. No piece of the tale is longer than 45 words (`tale.ts`, tested).
-**Meet:** the place, and the first time what you find there; the card plays its show, a line in a speech bubble, how it plays, its own rule, life. **Battle:**
+**The book** (`book.tsx`, `bookart.ts`, `bookplan.ts`, D-205): the tale is told in a book that fills the screen, a leather one with a clasp or one of brass with gears
+that turn. On the left page lives the picture of the place (`art/placeart.ts`: back, others, lights, the boss, front, what is in the air; the layers come together when it
+opens; the boss breathes and shows its own move once when the words are all there), on the right are its name and the words, letter by letter. One cell of the book is one pixel of
+the picture, a whole number of device pixels. Upright phones have one page above the other. A press anywhere, Enter, Space or right: first the whole text, then the next page; left: back; *Skip* and
+Escape shut it, and it counts as told. It opens by itself when there is something new: the world and the letter, `arrive` before you meet somebody, `after` when it is won (`tales.ts`). No piece is longer
+than 45 words. **The shelf:** two books before anything has been told; opening one puts its look on. *The books* leads back to it, *The tale so far* to a list of everything told. With *less motion* nothing turns or moves.
+
+Three screens. **The way** (`storypage.tsx`, `storypage.css`, D-196): the next stop, large, with its place and the one golden button, in sight at once in every window. Below it all stops in play order,
+to the right, down and back to the left (6 in a row, 3 on a phone held upright), joined by a dotted path that turns red behind you: small windows on the places, with name and stars; beaten ones have a tick,
+those to come have their shutters closed. In the story nobody is a card: a boss is its figure (`LivingFigure`, `MeetPlace`), also in the entrance and in *you against it*. Only the Sorcerer is called by cards, the ordinary ones of the deck.
+**Meet:** the boss at its place, a press shows what it can do, a line in a speech bubble, how it plays, its own rule, life; the way back is at the top left. **Battle:**
 the normal table with a strip under the top bar (`GameTable`'s `banner`): your life on the left, the boss's on the right,
 its face between them. The boss's seat is right below the face, at the top of the table opposite you (D-072); its speech
 bubble comes out beside that seat (on phones: below the face). Both bars empty towards the edges. The bars move only when the round's last trick has been swept; the

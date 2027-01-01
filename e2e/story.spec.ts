@@ -306,6 +306,45 @@ test('in every window: the whole page of the book, the list, the shelf and the n
   }
 });
 
+test('the pictures come late: every one of them is drawn again when they are there, in both looks, also where nothing moves', async ({ browser }) => {
+  const stars = Object.fromEntries(BOSS_IDS.slice(0, 5).map((id) => [id, { stars: { medium: 1 }, losses: 0, row: 0, tried: [] }]));
+  const page = await openPage(browser, { 'jg-look': 'clockwork', 'jg-story': stars, 'jg-story-tale': { told: [...WORLDS, 'begin', ...BOSS_IDS.slice(0, 5)], due: ['witch'] } });
+  let come = () => {};
+  let here = new Promise<void>((done) => { come = done; });
+  await page.route('**/assets/part-places-*.js', async (r) => { await here; await r.continue(); });
+  /** How many colours there are in the upper rows of the next stop's place, and of the picture in the book. */
+  const colours = (canvas: string, part: readonly [number, number, number, number]) => page.locator(canvas).first().evaluate((c: HTMLCanvasElement, [x, y, w, h]) => new Set(new Uint32Array(c.getContext('2d')!.getImageData(c.width * x, c.height * y, c.width * w, c.height * h).data.buffer)).size, part);
+  const stop = () => colours('.story-now .meet-inner canvas', [0, 0, 1, 0.3]);
+  await page.goto(`${server.url}/#story`);
+  await says(page, CLOCKWORK.stops.witch.after);
+  const sky = () => colours('.book > canvas', [0.1, 0.2, 0.25, 0.08]);
+  expect([await stop(), await page.locator('.stop-pic .place-pic:not(.shut) img').count()]).toEqual([1, 0]);
+  const plain = await sky();
+  // In the first frame in which the small ones are there, the large one is, too.
+  const together = page.evaluate(() => new Promise<number>((done) => {
+    const seen = new MutationObserver(() => {
+      if (!document.querySelector('.stop-pic .place-pic:not(.shut) img')) return;
+      seen.disconnect();
+      const c = document.querySelector<HTMLCanvasElement>('.story-now .meet-inner canvas')!;
+      done(new Set(new Uint32Array(c.getContext('2d')!.getImageData(0, 0, c.width, c.height * 0.3).data.buffer)).size);
+    });
+    seen.observe(document.body, { childList: true, subtree: true });
+  }));
+  come();
+  expect(await together).toBeGreaterThan(5);
+  await expect.poll(sky).toBeGreaterThan(plain + 5);
+  await expect(page.locator('.stop-pic .place-pic:not(.shut) img')).toHaveCount(6);
+  // The other look, whose pictures are late as well.
+  here = new Promise<void>((done) => { come = done; });
+  await button(page, 'Go on').click();
+  await button(page, 'The books').click();
+  await button(page, /^The Old Kingdom/).click();
+  await expect(now(page)).toContainText('The Hydra');
+  await expect.poll(stop).toBe(1);
+  come();
+  await expect.poll(stop).toBeGreaterThan(5);
+});
+
 test('the arrows follow the way: to the right, down, and back to the left', async ({ browser }) => {
   const stars = Object.fromEntries(BOSS_IDS.slice(0, 9).map((id) => [id, { stars: { medium: 1 }, losses: 0, row: 0, tried: [] }]));
   const page = await openPage(browser, { 'jg-story': stars, 'jg-story-tale': { told: [...WORLDS, 'begin'], due: [] } });

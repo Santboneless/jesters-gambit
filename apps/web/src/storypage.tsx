@@ -38,7 +38,7 @@ function FirstButton({ onClick, children }: { onClick: () => void; children: Rea
   return <button className="primary" ref={ref} onClick={onClick}>{children}</button>;
 }
 /** So much of a picture is seen in a window on the way, in its own pixels (the CSS shows less on phones). */
-const WINDOW = { w: 64, h: 48 } as const;
+const WINDOW = { w: 116, h: 88 } as const;
 
 /** Where the way goes on. */
 function NextStop({ stop, beaten, nth, of, passed, onGo }: { stop: Boss | null; beaten: number; nth: number; of: number; passed: boolean; onGo: () => void }) {
@@ -57,7 +57,7 @@ function NextStop({ stop, beaten, nth, of, passed, onGo }: { stop: Boss | null; 
       <div className="story-words">
         <p className="now-nth">{stop.secret ? 'The last stop' : passed ? 'You have passed by here' : `Stop ${nth} of ${of}`}</p>
         <h2>{place}</h2>
-        <p><b>{stop.name}</b> {stop.title}</p>
+        <p><b>{stop.name}</b> <span className="muted">{stop.title}</span></p>
         <p className="now-find">{wasTold(stop.id) ? arrive : say(stop.strategy)}</p>
         <FirstButton onClick={onGo}>{passed ? 'Back to ' : 'On to '}{within(place)}</FirstButton>
       </div>
@@ -102,7 +102,7 @@ export function StoryPage({ progress, level, levelName, picker, waits, onMeet, o
               <button className={`boss-tile ${b.id === next?.id ? 'next' : ''} ${b.secret ? 'secret' : ''} ${beaten ? 'beaten' : ''}`} disabled={!open} onClick={(e) => onMeet(bossById(b.id), e.currentTarget.querySelector('.place-pic'))}
                 aria-label={open ? `${b.name} ${b.title}, ${here(b)} of 3 stars, ${place}${beaten ? ', beaten' : passed ? ', passed by' : ''}` : `Boss ${i + 1}, locked`}>
                 <span className="stop-pic" aria-hidden="true">
-                  {open ? <SmallPicture look={look} id={b.id} {...WINDOW} /> : <span className="place-pic shut" style={{ '--w': WINDOW.w, '--h': WINDOW.h } as CSSProperties}><img src={shutterURL(look, WINDOW.w, WINDOW.h)} alt="" draggable={false} /></span>}
+                  {open ? <SmallPicture look={look} id={b.id} {...WINDOW} /> : <span className="place-pic shut" style={{ '--w': WINDOW.w, '--h': WINDOW.h } as CSSProperties}><img src={shutterURL(look, WINDOW.w / 2, WINDOW.h / 2)} alt="" draggable={false} /></span>}
                   {beaten && <Check />}
                 </span>
                 {open && <><span className="boss-tile-name">{b.name}</span>{passed ? <span className="stop-passed">Passed by</span> : <Stars n={here(b)} label={false} />}<span className="stop-place">{place}</span></>}
