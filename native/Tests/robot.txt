@@ -1389,6 +1389,8 @@ key q
 key q
 forget
 # A battle, killed at its results: from the list and from the page of its boss, at its own difficulty. A new one asks, and it is no loss.
+# (What the battles before have left to tell stays shut.)
+told
 click story
 click at:Hard
 click boss:goblin
@@ -1417,6 +1419,7 @@ act
 wait 1500
 key q
 key q
+told
 click story
 click boss:goblin
 until go-on
@@ -1434,6 +1437,7 @@ play
 wait 2500
 restart
 click play
+told
 click story
 wait 300
 gone go-on
