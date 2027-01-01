@@ -457,7 +457,7 @@ public sealed class HonoursPage : Page {
                 spots[row[k].Id] = (y - view.Y + pos, h);
                 // Only what is in sight can be pointed at; what the keys have chosen comes into sight.
                 float from = Math.Max(b.Y, view.Y), to0 = Math.Min(b.B, view.B);
-                if (to0 - from > 4) { if (Ui.Hit(id, b with { Y = from, H = to0 - from }) && row[k].Id == "poke" && Secrets.Poked(App)) mine = Honours.Load(App); } else if (Ui.Marked(id)) Ui.Hit(id, b with { Y = Math.Clamp(b.Y, view.Y, view.B - 10), H = 10 }); else continue;
+                if (to0 - from > 4) { if (Ui.Hit(id, b with { Y = from, H = to0 - from }) && row[k].Id == "poke" && Secrets.Poked(App)) mine = Honours.Load(App); } else if (Ui.Marked(id)) Ui.Hit(id, b with { Y = Math.Clamp(b.Y, view.Y, view.B - 4), H = 4 }); else continue;
                 bool here = Ui.Hover(id) || Ui.Marked(id);
                 Tile(row[k], b.X, y, tile, h, here);
                 if (b.Y >= view.Y - 1 && b.B <= view.B + 1) Ui.Mark(id, b);
