@@ -384,6 +384,7 @@ button.watch svg { flex: none; }
   font-size: 17px; line-height: 20px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: #fff3d2;
   background: var(--s0, #2a1a4a); border-top: 3px solid var(--s, #7a55b0);
 }
+.pcard .pc-name.long { letter-spacing: 0; } /* Necromancer: on the smallest cards some computers draw it two pixels too wide */
 .pcard.wizard { --s: var(--gold); --sl: #fff2b0; --sd: #a3621b; --s0: #2a1546; }
 .pcard.jester { --s: #7a55b0; --sl: #cfb3f3; --sd: #3a2566; --s0: #241540; }
 .pcard .pc-letter b { font-size: 40px; }

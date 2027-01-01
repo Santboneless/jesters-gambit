@@ -33,6 +33,14 @@ export const calmOf = (force: number, last = false): number => 420 * Math.max(0,
 /** The number runs from one to the other for so long. */
 export const rollOf = (from: number, to: number): number => 140 + 130 * Math.min(1.6, Math.abs(log(to) - log(from)));
 
+/** His face when it lands: how long it all takes (ms), and when it is pressed in, let go, and at its three turns on the way back (0 to 1). Never one before the other: a browser refuses such a film. */
+export function thrownBack(force: number, stop: number): { long: number; at: readonly [number, number, number, number, number] } {
+  const long = stop + 400 + 320 * towards(force, 3);
+  const free = stop / long;
+  const way = (k: number) => free + k * (1 - free);
+  return { long, at: [Math.min(0.1, 24 / long, free), free, way(0.1), way(0.38), way(0.68)] };
+}
+
 // ---- shaking ---------------------------------------------------------------------------------
 /** How far the table shakes at most (pixels on a screen 768 high), for how long (ms), and how far it turns (degrees). */
 export const shakeOf = (force: number): { far: number; ms: number; turn: number } => ({ far: 44 * towards(force, 4), ms: 260 + 640 * towards(force, 4), turn: 1.2 * Math.max(0, towards(force, 5) - 0.2) });

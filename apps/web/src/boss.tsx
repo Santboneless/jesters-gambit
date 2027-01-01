@@ -33,7 +33,7 @@ import { blowEffect, lifeEffect } from './fx/cardfx.ts';
 import { tremble } from './fx/tremble.ts';
 import { hitSound } from './fx/synth.ts';
 import { BlowStage } from './blow.tsx';
-import { forceOf, painOf, shakeOf, sizeOf, stopOf, towards } from './force.ts';
+import { forceOf, painOf, shakeOf, sizeOf, stopOf, thrownBack, towards } from './force.ts';
 import { landing, landingOnYou, roundBlow } from './roadsum.ts';
 import { fightHistory, whyHurt } from './fightsum.ts';
 import { FightSheet, LastRound, StoryDeeds, StoryEnd, StoryRound } from './fightresult.tsx';
@@ -605,13 +605,11 @@ function takesIt(face: Element | null, hit: number, share: number, last: boolean
   for (const x of landing(force, last)) hitSound(x.name, x.volume, x.pitch, x.tier, x.after);
   blowEffect(face, hit, force, stop, last);
   const [z, tilt] = [8 + 26 * much, 5 + 15 * much];
-  const long = stop + 400 + 320 * much;
-  const at = (ms: number) => Math.min(1, (stop + ms) / long);
+  const { long, at } = thrownBack(force, stop);
   const pressed = `translate(${z * 0.4}px, ${-z * 0.7}px) rotate(${tilt * 0.6}deg) scale(${1 - 0.2 * much}, ${1 - 0.28 * much})`;
-  const rest = (k: number) => at(k * (long - stop));
   face.animate([
-    { transform: 'none' }, ...(stop ? [{ transform: pressed, offset: Math.min(0.1, 24 / long) }, { transform: pressed, offset: at(0) }] : []), { transform: `translate(${z * 0.7}px, ${-z}px) rotate(${tilt}deg) scale(${1 + 0.1 * much})`, offset: rest(0.1) },
-    { transform: `translate(${-z * 0.45}px, ${z * 0.35}px) rotate(${-tilt * 0.55}deg)`, offset: rest(0.38) }, { transform: `translate(${z * 0.22}px, ${-z * 0.12}px) rotate(${tilt * 0.24}deg)`, offset: rest(0.68) }, { transform: 'none' },
+    { transform: 'none' }, ...(stop ? [{ transform: pressed, offset: at[0] }, { transform: pressed, offset: at[1] }] : []), { transform: `translate(${z * 0.7}px, ${-z}px) rotate(${tilt}deg) scale(${1 + 0.1 * much})`, offset: at[2] },
+    { transform: `translate(${-z * 0.45}px, ${z * 0.35}px) rotate(${-tilt * 0.55}deg)`, offset: at[3] }, { transform: `translate(${z * 0.22}px, ${-z * 0.12}px) rotate(${tilt * 0.24}deg)`, offset: at[4] }, { transform: 'none' },
   ], { duration: long, easing: 'ease-out' });
   const hot = `sepia(1) saturate(${4 + 3 * much}) hue-rotate(-38deg) brightness(0.82)`;
   face.querySelector('img')?.animate([{ filter: hot }, { filter: hot, offset: (stop + 140) / (stop + 420) }, { filter: 'sepia(0) saturate(1) hue-rotate(0deg) brightness(1)' }], { duration: stop + 420 });

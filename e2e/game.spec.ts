@@ -670,6 +670,8 @@ test('boss battles: progress is kept, and the page says how far it is', async ({
 
 test('boss battles: every blow is shown once, the rules are at hand, and the battle can be restarted', async ({ browser }) => {
   const page = await openPage(browser, {}, FAST);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(`${server.url}/#story`);
   await page.getByRole('button', { name: /^Grik/ }).click();
   await page.getByRole('button', { name: 'Fight' }).click();
@@ -701,6 +703,7 @@ test('boss battles: every blow is shown once, the rules are at hand, and the bat
     if (round < 3) await next.click();
   }
   const hits = await page.evaluate(() => (window as unknown as { hits: string[] }).hits.map((h) => h.replace(' low', '')));
+  expect(errors).toEqual([]);
   expect(hits.length).toBeGreaterThan(0);
   expect(new Set(hits).size).toBe(hits.length);
 

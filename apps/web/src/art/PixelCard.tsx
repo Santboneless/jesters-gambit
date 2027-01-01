@@ -37,6 +37,7 @@ export function cardTier(rank: number): 'legendary' | 'mythic' | 'divine' | unde
 export function PixelCard({ card, show, look }: { card: Card; show?: ReactNode; /** Another look than the one worn now. */ look?: LookId }) {
   useLook();
   const special = card.kind !== 'number';
+  const name = artName(card, look) || (special ? '' : `Rank ${card.rank}`);
   const art = hasArt(card);
   return (
     <span
@@ -51,7 +52,7 @@ export function PixelCard({ card, show, look }: { card: Card; show?: ReactNode; 
       ) : (
         <span className="pc-corner tl">{isCrown(card) ? <Sprite rows={CROWN_SIGN} className="pc-crown" /> : <b>{card.rank}</b>}<SuitIcon suit={card.suit} rim="#fffcf2" /></span>
       )}
-      <span className="pc-name">{artName(card, look) || (special ? '' : `Rank ${card.rank}`)}</span>
+      <span className={name.length > 10 ? 'pc-name long' : 'pc-name'}>{name}</span>
     </span>
   );
 }

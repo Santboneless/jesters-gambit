@@ -1,7 +1,7 @@
 // How hard a blow is (D-209): one measure, from fifty to trillions, for all that is seen and heard of it. The same numbers in C#: native/tools/blow.mjs.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { HIT_TIERS, breathOf, burstOf, calmOf, embersOf, forceOf, heatOf, kickOf, noteOf, painOf, shakeOf, sizeOf, stepOf, stopOf, tierOf, tremor } from '../src/force.ts';
+import { HIT_TIERS, breathOf, burstOf, calmOf, embersOf, forceOf, heatOf, kickOf, noteOf, painOf, shakeOf, sizeOf, stepOf, stopOf, thrownBack, tierOf, tremor } from '../src/force.ts';
 import { SETTLE_MS, landing, timing } from '../src/roadsum.ts';
 
 const DAMAGE = [50, 500, 5000, 50_000, 1e6, 5e7, 1e9, 1e12];
@@ -20,6 +20,12 @@ describe('how hard a blow is', () => {
     climbs(stepOf);
     assert.deepEqual([99, 100, 999, 1000, 999_999, 1e6, 1e9, 1e15].map(tierOf), [0, 1, 1, 2, 4, 5, 8, 14]);
     assert.deepEqual(DAMAGE.map(heatOf), ['0', '1', '2', '3', 'million', 'million', 'billion', 'trillion']);
+  });
+  test('the film of his face goes forwards at every size: otherwise the browser refuses it, and his life would not fall', () => {
+    for (const n of [1, 5, 10, 11, 12, 15, 20, 30, 47, 48, 50, 90, 100, 999, 1e4, 1e6, 1e9, 1e15]) for (const share of [0, 0.05, 0.3, 1]) {
+      const { at } = thrownBack(forceOf(n, share), stopOf(sizeOf(n)));
+      assert.ok(at.every((x, i) => x >= (at[i - 1] ?? 0) && x < 1), `${n}, ${share}: ${at}`);
+    }
   });
   test('and nothing ever gets too much: how far it shakes, how long it stands still, what flies, how high it sings', () => {
     for (const n of [0, 1, ...DAMAGE, 1e15, 9e18]) {
