@@ -43,6 +43,12 @@ const now = (page: Page) => page.locator('.story-now');
 const book = (page: Page) => page.locator('.book');
 /** What stands in the book, for a screen reader: all of it at once. */
 const says = (page: Page, text: string) => expect(book(page).locator('.tale .sr-only')).toHaveText(text);
+/** Reads a page to its last letter (before that a key only brings the rest of the words), and goes on with this key. */
+const readOn = async (page: Page, text: string, key: string) => {
+  await says(page, text);
+  await expect(book(page).locator('.tale .unsaid')).toHaveText('');
+  await page.keyboard.press(key);
+};
 const WORLDS = ['world:medieval', 'world:clockwork'];
 const kept = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('jg-story')!) as Record<string, { losses: number; row: number; passed?: boolean }>);
 
@@ -85,8 +91,7 @@ test('the tale: two books, the world, the letter, a win, what comes of it, and o
   await button(page, /^The Old Kingdom/).click();
   // The world and the letter, page by page, with Enter alone.
   for (const text of [...TALE.world, ...TALE.begin]) {
-    await says(page, text);
-    await page.keyboard.press('Enter');
+    await readOn(page, text, 'Enter');
   }
   await expect(book(page)).toHaveCount(0);
   await expect(now(page)).toContainText('Stop 1 of 16');
@@ -155,7 +160,7 @@ test('opening the other book puts its look on, and brings its own world; both ca
   await expect(page.locator('.shelf')).toHaveCount(0);
   await button(page, 'The books').click();
   await button(page, /^The Old Kingdom/).click();
-  for (const text of TALE.world) { await says(page, text); await page.keyboard.press('Space'); }
+  for (const text of TALE.world) await readOn(page, text, 'Space');
   await expect(now(page)).toContainText('Grik');
   expect(await look()).toBe('medieval');
   await button(page, 'The books').click();
@@ -171,7 +176,7 @@ test('a book that cannot be fetched says so and stays on its shelf; Back leads o
   await button(page, /^The Clockwork Court/).click();
   await expect(page.getByRole('alert')).toContainText('That book could not be fetched.');
   await page.locator('.shelf .back').click();
-  await expect(page.getByRole('heading', { name: 'Free play', exact: true })).toBeVisible();
+  await expect(button(page, /^Story mode/)).toBeVisible(); // the home page: that is where story mode begins now (D-207)
   await page.goto(`${server.url}/#story`);
   await button(page, /^The Old Kingdom/).click();
   await says(page, TALE.world[0]);

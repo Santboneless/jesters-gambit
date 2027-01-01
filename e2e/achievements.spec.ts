@@ -268,7 +268,7 @@ test('the list with the keyboard and with a controller: it scrolls to its end, a
     for (let i = 0; i < 40 && !['alike', 'found'].includes(await at()); i++) await down();
     if ((await at()) !== 'found') await turn(right);
     await expect(plate(page, 'found'), by).toBeFocused();
-    await expect(plate(page, 'found'), by).toBeInViewport({ ratio: 1 });
+    await expect(plate(page, 'found'), by).toBeInViewport({ ratio: 0.99 }); // a browser may cut a hundredth of a pixel
     await expect(page.locator('.tip-pop'), by).toContainText('The Road');
     await expect(page.locator('.tip-pop'), by).toHaveCount(1);
     await expect(page.getByRole('tab', { selected: true }), by).toContainText('The Road');

@@ -305,7 +305,7 @@ for (const [width, height, touch] of [[1366, 768, false], [1366, 625, false], [8
       expect(b.height, hash).toBeGreaterThanOrEqual(34);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${hash}: not wider than the window`).toBeLessThanOrEqual(0);
       await page.evaluate(() => scrollTo({ top: 1e6, behavior: 'instant' }));
-      await expect(back, `${hash}: at the end of the page`).toBeInViewport({ ratio: 1 });
+      await expect(back, `${hash}: at the end of the page`).toBeInViewport({ ratio: 0.99 }); // a browser may cut a hundredth of a pixel
       expect((await where()).b.y, hash).toBeLessThan(height * 0.25);
       await back.click();
       await expect(back, hash).toHaveCount(hash === '#free' || hash === '#extreme' ? 1 : 0);

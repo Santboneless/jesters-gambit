@@ -250,7 +250,7 @@ label.check { display: flex; gap: 10px; align-items: center; font-weight: 400; }
 .panel.choice > p { margin: 0; }
 .panel.choice > button { font-size: 22px; min-height: 52px; }
 /* The squares of the home page (homepanels.tsx): in every line a sign, a name, and how it stands there. They share the height. */
-.choices.three { grid-template-columns: minmax(0, 1.04fr) minmax(0, 1.04fr) minmax(0, 1fr); }
+.choices.squares { grid-template-columns: minmax(0, 1.04fr) minmax(0, 1.04fr) minmax(0, 1fr); }
 .ways { flex: 1; list-style: none; margin: 0; padding: 0; display: grid; grid-auto-rows: 1fr; gap: 10px; }
 .ways button { position: relative; width: 100%; height: 100%; min-height: 0; display: flex; align-items: center; gap: 14px; padding: 6px 12px 8px 10px; text-align: left; white-space: normal; color: var(--ink); background: var(--paper); font-weight: 400; }
 .ways button:hover:not(:disabled) { background: #fff6dd; }
@@ -325,7 +325,7 @@ button.watch svg { flex: none; }
   .setup-cols { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 640px) {
-  .choices, .choices.three { grid-template-columns: minmax(0, 1fr); }
+  .choices, .choices.squares { grid-template-columns: minmax(0, 1fr); }
   .hero h1 { font-size: var(--fs-display-s); }
   .hero .showcase .cardwrap { zoom: 0.32; }
   .hero-line { font-size: 18px; }
@@ -351,7 +351,7 @@ button.watch svg { flex: none; }
   /* Whatever gets focus scrolls clear of the sticky Start bar. */
   html:has(.setup-actions) { scroll-padding-bottom: 150px; }
 }
-@media (max-width: 360px) { .home:not(:has(.invited)) .home-foot .rules-btn { font-size: 15px; gap: 4px; } .hero .showcase { gap: 6px; } } /* the five cards were wider than the page */
+@media (max-width: 360px) { .home:not(:has(.invited)) .home-foot .rules-btn { font-size: 14.5px; gap: 3px; padding-inline: 2px; } .hero .showcase { gap: 6px; } } /* the five cards were wider than the page */
 @media (max-width: 319px) { .hero .showcase { display: none; } .hero h1 { font-size: 26px; } } /* a phone with everything enlarged */
 
 /* ---- pixel cards (150x216 design px; scale with `zoom` on a wrapper) ----------------

@@ -95,3 +95,4 @@ button.boss-card { zoom: 1; min-width: 0; }
 .meet-side > .back { min-height: 38px; padding-block: 3px; font-size: 17px; }
   .battle-help { font-size: 17px; }
 }
+@media (max-width: 640px) { .story-page > .page-head { flex-wrap: wrap; } .story-page .head-more > .tag { white-space: nowrap; font-size: 16px; } .story-page > .page-head > .head-more { flex-basis: 100%; } }

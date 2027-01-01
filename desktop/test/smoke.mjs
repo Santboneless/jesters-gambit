@@ -59,10 +59,10 @@ try {
   step('a solo game');
   const enter = () => page.getByRole('button', { name: 'Play', exact: true }).click();
   await enter();
-  await page.getByRole('button', { name: 'Play solo' }).waitFor();
+  await page.getByRole('button', { name: /^Free play/ }).waitFor();
   await page.waitForTimeout(600);
   await shot(page, '2-home');
-  await page.getByRole('button', { name: 'Play solo' }).click();
+  await page.getByRole('button', { name: /^Free play/ }).click();
   await page.getByRole('button', { name: 'Set up a game' }).click();
   await page.getByRole('button', { name: /^Start: you vs/ }).click();
   await page.getByRole('region', { name: 'Your hand' }).waitFor();

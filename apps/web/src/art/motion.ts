@@ -48,7 +48,7 @@ export function useCountUp(target: number, ms = 1000): number {
     let raf = 0;
     const t0 = performance.now();
     const step = (t: number) => {
-      const k = Math.min(1, (t - t0) / ms);
+      const k = Math.min(1, Math.max(0, t - t0) / ms); // the first picture may be older than t0: the number would step back
       const eased = 1 - Math.pow(1 - k, 3);
       const v = Math.round(from + (target - from) * eased);
       current.current = v;

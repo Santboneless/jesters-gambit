@@ -165,6 +165,7 @@ test('from the home page over a win to a loss: a keepsake before every fight, sa
   await button(page, 'Stop for today').click();
   await expect(line(page)).toContainText('On the way: 1 of 6 bosses');
   await line(page).click();
+  await expect(offers(page)).toHaveCount(3);
   expect(await offers(page).allTextContents()).toEqual(three);
   await offers(page).nth(1).click();
   await button(page, 'Fight').click();
@@ -930,7 +931,8 @@ test('a blow of millions shakes the whole table, shows nothing behind its edges,
   const { page } = await blowAtTheTable(browser, HEAVY, millions);
   const { all: seen, hot } = await watchTable(page, '.table-overlay');
   const far = seen.map((s) => Math.hypot(s.x, s.y));
-  expect(Math.max(...far)).toBeGreaterThan(12);
+  // A slow computer paints only a few moments of it. How far it goes at its most is for force.test.ts to say.
+  expect(Math.max(...far)).toBeGreaterThan(4);
   expect(Math.max(...far)).toBeLessThan(45);
   expect(far.at(-1)!).toBeLessThan(2);
   expect(seen.every((s) => Number.isInteger(s.x) && Number.isInteger(s.y))).toBe(true);

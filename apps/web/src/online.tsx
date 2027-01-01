@@ -524,7 +524,7 @@ function Home({ resuming, onRanked, send, error, connected, waking, onRules, onS
           <button className="link" onClick={notNow}>Not now: to the menu</button>
         </section>
       ) : (
-      <div className="choices three">
+      <div className="choices squares">
         <SoloSquare />
         <TodaySquare />
         <section className="panel choice" aria-labelledby="choice-multi">

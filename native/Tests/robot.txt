@@ -322,19 +322,37 @@ key esc
 key esc
 # A whole battle.
 click story
-# The tale begins (D-196): a first press says all of it at once.
+# Two books stand on the shelf (D-205): the one that is opened tells its world and the beginning. A first press says all of a page at once.
 wait 900
-shot 18a-letter
-click go
-wait 60
-click go
-wait 60
-click skip
-wait 60
-shot 18b-first-stop
+shot 18j-shelf
+click shelf:medieval
+wait 500
+shot 18k-taken-out
+until book:next
+wait 2200
+shot 18l-its-world
+key enter
+wait 200
+key enter
+wait 350
+shot 18m-a-leaf-turns
+until book:back
+key enter
+key left
+until book:next
+click book:skip
+until boss:goblin
+wait 300
+shot 18n-first-stop
 click at:Easy
+# At the first boss's place: the book says what is there, and he waits in the picture.
 click boss:goblin
-# He makes an entrance: his card flies in, bursts, and he says his name.
+until book:next
+key enter
+wait 300
+shot 18o-he-is-there
+key enter
+# He makes an entrance: he comes out of the dark, without a card, and says his name.
 wait 300
 shot 19-card
 wait 650
@@ -351,6 +369,9 @@ shot 23-versus
 play
 wait 3500
 shot 24-battle
+# (Won or lost: the book stays shut, so that the script can go on either way.)
+told
+wait 200
 click list
 wait 400
 shot 25-story
@@ -383,7 +404,7 @@ click story
 wait 1900
 shot 29-circle
 wait 1900
-shot 30-wizard
+shot 30-sorcerer
 until face
 wait 900
 shot 31-words
@@ -515,10 +536,28 @@ wait 200
 hover honour:comeback
 shot 48-clockwork-achievements
 key esc
+# Its own book begins with its own world.
+told -
 click story
+click shelf:clockwork
+until book:next
+key enter
+wait 300
+shot 49-its-world
+click book:skip
+until tale
+told
 wait 300
 shot 49-its-story
+# What has been told so far can be read again.
+click tale
+until book:next
+wait 600
+shot 49-its-contents
+key esc
+until boss:witch
 click boss:witch
+wait 400
 # Its bosses come with gears and steam, on plates of brass.
 wait 1950
 shot 49-its-entrance

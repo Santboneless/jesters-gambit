@@ -12,3 +12,4 @@
 /* The page before the week's game: what is odd about it. */
 .odd-rules { max-width: 720px; }
 .odd-rules > .panel { background: var(--paper-light); }
+@media (max-height: 350px) and (min-aspect-ratio: 13/10) { .odd-rules { gap: 7px; } .odd-rules .page-lead { font-size: 15.5px; line-height: 1.1; } .odd-rules > .panel { padding-block: 5px 7px; } }

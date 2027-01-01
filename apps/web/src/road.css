@@ -70,6 +70,8 @@ button.offer:hover:not(:disabled) { background: #fff6dd; }
 }
 .run-head { display: grid; gap: var(--sp-2); padding-bottom: var(--sp-2); border-bottom: 3px solid var(--gold); }
 .run-head .way { justify-content: flex-start; }
+/* Fifteen stops don't fit beside the name: then they get a line of their own. */
+.road-choose > .page-head { flex-wrap: wrap; } .road-choose > .page-head > .head-more { flex: 1 1 auto; min-width: min-content; max-width: 100%; }
 .run-head .keeps { justify-content: flex-start; }
 .run-head button.tip-chip.keep { width: 40px; height: 40px; } .run-head .keep .thing { width: 36px; height: 36px; }
 /* The longer roads, beside the boss's card: still in one line. */

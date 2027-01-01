@@ -68,3 +68,7 @@ button.road-pick {
   .road-start .road-stars-at { display: none; } /* the stars stand on the roads, and at the end of one it says how many points the next takes */
   .road-how { font-size: calc(12px / var(--page, 1)); line-height: 1.08; gap: 1px; }
 }
+/* On a phone held sideways "Set out" stays in reach, whatever there is to read. */
+@media (max-height: 520px) and (min-aspect-ratio: 13/10) {
+  .road-start > .setup-actions { position: sticky; bottom: 0; z-index: 5; margin: 0 -8px; padding: 5px 8px; background: var(--paper) var(--tex-speckle) 0 0 / 192px 192px; }
+}
