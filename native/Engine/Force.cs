@@ -49,7 +49,7 @@ public static class Force {
     public static Burst Bursts(double force) {
         double soon = Towards(force, 3), late = Towards(force, 6);
         int From(double least, double most) => force < least ? 0 : Whole(most * Towards(force - least + .6, 3));
-        return new(45 + 640 * late, 7 + 30 * late, 1 + (force >= 3 ? 1 : 0) + (force >= 6 ? 1 : 0), Whole(12 + 118 * soon), 170 + 620 * late, Whole(4 + 30 * soon), From(1.6, 12), From(1.6, 62), From(5, 46));
+        return new(45 + 640 * late, 6 + 22 * late, 1 + (force >= 3 ? 1 : 0) + (force >= 6 ? 1 : 0), Whole(12 + 118 * soon), 170 + 620 * late, Whole(4 + 30 * soon), From(1.6, 12), From(1.6, 62), From(5, 46));
     }
     public static int Embers(double force) => Whole(10 + 54 * Towards(force, 4));
 

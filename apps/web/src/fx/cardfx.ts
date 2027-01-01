@@ -807,11 +807,12 @@ export function blowEffect(at: Element, n: number, force: number, stop: number, 
   const now = performance.now();
   if (stop > 20) slow.push({ from: now + 34, to: now + 34 + stop, rate: 0.04 });
   if (last && force > 2) slow.push({ from: now + 34 + stop, to: now + 34 + stop + 420, rate: 0.5 });
+  // (The rings are never white: something so large and so bright would flash, D-102.)
   const burst = (late: number, k: number) => {
     const life = -late;
     if (force > 2.5) add({ kind: 'glow', back: true, x, y, r0: z, r1: (b.ring * 0.9 * k) / cell, w: 0.2 + 0.14 * towards(force, 6), ramp: [ramp[2]!], life, max: 1.1 });
     for (let i = 0; i < b.cracks * k; i++) add({ kind: 'crack', back: true, x: x + rnd(-2, 2), y: y + z * 0.2, rot: (i / (b.cracks * k)) * TAU + rnd(-0.2, 0.2), size: (rnd(0.7, 1.2) * (9 + 34 * towards(force, 6)) * near) / cell, w: 1.6 + 2.6 * towards(force, 6), flat: 0.75, ramp, life, max: rnd(0.5, 0.8) + 0.05 * force });
-    for (let i = 0; i < b.rings; i++) add({ kind: 'ring', back: true, x, y, r0: z * 0.3, r1: (b.ring * k * near * (1 - 0.3 * i)) / cell, w: (b.width * (1 - 0.25 * i)) / cell, ramp, life: life - 0.09 * i, max: 0.34 + 0.5 * towards(force, 6), flat: 0.85, outline: true });
+    for (let i = 0; i < b.rings; i++) add({ kind: 'ring', back: true, x, y, r0: z * 0.3, r1: (b.ring * k * near * (1 - 0.3 * i)) / cell, w: (b.width * near * (1 - 0.25 * i)) / cell, ramp: ramp.slice(1), life: life - 0.09 * i, max: 0.34 + 0.5 * towards(force, 6), flat: 0.85, outline: true });
     for (let i = 0; i < fewer(b.sparks * k); i++) { const [a, v] = [rnd(0, TAU), rnd(0.3, 1) * b.speed * 1.4 / cell]; add({ kind: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.8 - 40 / cell, g: 300 / cell, drag: 2.4, life, max: rnd(0.25, 0.5) + 0.04 * force, size: rnd(9, 16 + 2 * force) / cell, w: 2, ramp, outline: false }); }
     const thrown = (name: string, many: number, size: number, up: number, far = 1) => { for (let i = 0; i < fewer(many * k); i++) { const [a, v] = [rnd(0, TAU), rnd(0.35, 1) * b.speed * far / cell]; add({ kind: 'sprite', im: sprite(name, LIFE.boss), x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - up / cell, g: 640 / cell, drag: 0.5, life, max: rnd(0.55, 1) + 0.05 * force, rot: rnd(0, TAU), vr: rnd(-11, 11), size: (rnd(0.8, 1.4) * size) / cell }); } };
     thrown('chip', b.chips, 2.3, 120);

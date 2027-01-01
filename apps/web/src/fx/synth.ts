@@ -268,6 +268,7 @@ export function hitNotes(a: A, name: HitSound, pitch = 1, tier = 0) {
     air(a, 0, 240, 2600, 0.46, 0.6, 0.86, 0.9);
     tone(a, { type: 'triangle', f0: 146.83, f1: 587.33, dur: 0.44, vol: 0.05, attack: 0.2 });
   } else if (name === 'fall') {
+    a = { ...a, out: quieter(a, 1 / (1 + 0.09 * tier)) };
     // The last of his life: it goes down, down, and lies.
     [587.33, 440, 349.23, 293.66, 220].forEach((f0, i) => tone(a, { type: 'triangle', f0, f1: f0 * 0.94, at: 0.1 + i * 0.075, dur: 0.16, vol: 0.075 }));
     tone(a, { type: 'sine', f0: 110, f1: 36, at: 0.5, dur: 0.4, vol: 0.3, attack: 0.003 });

@@ -51,7 +51,7 @@ export function tremor({ far, ms, turn }: { far: number; ms: number; turn: numbe
 export function burstOf(force: number): { ring: number; width: number; rings: number; sparks: number; speed: number; chips: number; cracks: number; coins: number; stars: number } {
   const [soon, late] = [towards(force, 3), towards(force, 6)];
   const from = (least: number, most: number) => (force < least ? 0 : Math.round(most * towards(force - least + 0.6, 3)));
-  return { ring: 45 + 640 * late, width: 7 + 30 * late, rings: 1 + (force >= 3 ? 1 : 0) + (force >= 6 ? 1 : 0), sparks: Math.round(12 + 118 * soon), speed: 170 + 620 * late, chips: Math.round(4 + 30 * soon), cracks: from(1.6, 12), coins: from(1.6, 62), stars: from(5, 46) };
+  return { ring: 45 + 640 * late, width: 6 + 22 * late, rings: 1 + (force >= 3 ? 1 : 0) + (force >= 6 ? 1 : 0), sparks: Math.round(12 + 118 * soon), speed: 170 + 620 * late, chips: Math.round(4 + 30 * soon), cracks: from(1.6, 12), coins: from(1.6, 62), stars: from(5, 46) };
 }
 /** Sparks from a number that was just multiplied. */
 export const embersOf = (force: number): number => Math.round(10 + 54 * towards(force, 4));

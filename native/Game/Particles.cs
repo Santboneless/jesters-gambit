@@ -359,12 +359,13 @@ public sealed unsafe class Particles(Draw d) {
         double t = now;
         if (stop > 20) slow.Add((t + 34, t + 34 + stop, .04f));
         if (end && force > 2) slow.Add((t + 34 + stop, t + 34 + stop + 420, .5f));
+        // (The rings are never white: something so large and so bright would flash, D-102.)
         Burst(0, 1);
         if (end) Burst(.42f, .7f); // he breaks once more when he falls
         void Burst(float late, float k) {
             if (force > 2.5) Add(new() { Is = Bit.Glow, Back = true, X = x, Y = y, R0 = z, R1 = (float)ring * .9f * k / Cell, W = .2f + .14f * late6, Ramp = [ramp[2]], Life = -late, Max = 1.1f });
             for (int i = 0; i < cracks * k; i++) Add(new() { Is = Bit.Crack, X = x + Rnd(-2, 2), Y = y + z * .2f, Rot = i / (cracks * k) * Tau + Rnd(-.2f, .2f), Size = Rnd(.7f, 1.2f) * (9 + 34 * late6) / Cell, W = 1.6f + 2.6f * late6, Flat = .75f, Ramp = ramp, Life = -late, Max = Rnd(.5f, .8f) + .05f * strong });
-            for (int i = 0; i < rings; i++) Add(new() { Is = Bit.Ring, X = x, Y = y, R0 = z * .3f, R1 = (float)ring * k * (1 - .3f * i) / Cell, W = (float)width * (1 - .25f * i) / Cell, Ramp = ramp, Life = -late - .09f * i, Max = .34f + .5f * late6, Flat = .85f });
+            for (int i = 0; i < rings; i++) Add(new() { Is = Bit.Ring, X = x, Y = y, R0 = z * .3f, R1 = (float)ring * k * (1 - .3f * i) / Cell, W = (float)width * (1 - .25f * i) / Cell, Ramp = ramp[1..], Life = -late - .09f * i, Max = .34f + .5f * late6, Flat = .85f });
             for (int i = 0; i < sparks * k; i++) { float a = Rnd(0, Tau), v = Rnd(.3f, 1) * speed * 1.4f / Cell; Add(new() { Is = Bit.Spark, X = x, Y = y, Vx = MathF.Cos(a) * v, Vy = MathF.Sin(a) * v * .8f - 40 / Cell, G = 300 / Cell, Drag = 2.4f, Life = -late, Max = Rnd(.25f, .5f) + .04f * strong, Size = Rnd(9, 16 + 2 * strong) / Cell, Ramp = ramp, Outline = false }); }
             Thrown("chip", chips * k, 2.3f, 120);
             Thrown("coin", coins * (late > 0 ? 1.5f : 1) * k, 2.2f, 200, 1.4f);
