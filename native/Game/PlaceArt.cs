@@ -116,12 +116,15 @@ public sealed unsafe partial class Draw {
 
     /// <summary>It may reach so far out of the picture, at the top and at both sides.</summary>
     const int OverX = 24, OverY = 34;
+    (string, float, double, float, bool) scene;
     /// <summary>A boss at its place, larger than the frame if it has to (meetplace.tsx). (x, y): the upper left corner of the picture, `z` units to a pixel; `ms`: the time; `him`: it is there.</summary>
     public void Scene(string id, Card boss, float x, float y, float z, double ms, float act = -1, bool him = true, Color? line = null) {
         double t = 2 + (Calm ? 0 : Math.Floor(ms / BookPlan.Idle) * BookPlan.Idle / 1000);
         bool acts = act is > 0 and < 1 && !Calm;
         var (w, h) = (BookPlan.PicW, BookPlan.PicH);
-        var sheet = Canvas("scene", w + 2 * OverX, h + OverY, Math.Max(1, (int)MathF.Round(z * K)), () => {
+        // As long as nothing has moved it is the same picture.
+        var key = (id, z * K, t, acts ? act : -1, him);
+        var sheet = key == scene && Sheet("scene") is { } same ? same : Canvas("scene", w + 2 * OverX, h + OverY, Math.Max(1, (int)MathF.Round(z * K)), () => {
             (Dx, Dy) = (OverX, OverY);
             var now = new Moment(t);
             Clip(new(0, 0, w, h));
@@ -133,6 +136,7 @@ public sealed unsafe partial class Draw {
             Before(id, now);
             Unclip();
         });
+        scene = key;
         Fill(new Box(x, y, w * z, h * z).Grow(line is null ? z : 3), line ?? Ink);
         Piece(sheet, new Box(x - OverX * z, y - OverY * z, (w + 2 * OverX) * z, (h + OverY) * z));
     }

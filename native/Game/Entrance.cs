@@ -142,7 +142,7 @@ public sealed class Entrance : Cover {
         if (!burned && t >= burst) { burned = true; scene.Burst(before, behind, Short ? x / cell : cx, Short ? y / cell : cy, Short ? 12 : 38, Math.Min(w, h) * (Short ? .9f : 1.5f), tint); }
         if (!Short && t >= Arrive) App.Particles.Show(true);
         // Before the flash only its shadow is there.
-        D.Living(card, x, y, z, mid.Z, Short ? 0 : (t - (Burst - Lead)) / ShowMs(card), Ui.Now, deg: deg, tone: !Short && t < Burst ? Black : (Color?)null);
+        D.Living(card, x, y, z, mid.Z, Short ? 0 : (t - (Burst - Lead)) / ShowMs(card), Ui.Now, deg: deg, tone: !Short && t < Burst ? (Color)"#000000" : (Color?)null);
         Front.Clear();
         scene.Shock(Front, Short ? lands.X / cell : cx, Short ? lands.Y / cell : cy, (t - (float)burst) / (Short ? 420 : 620), MathF.Sqrt(w * w + h * h) * (Short ? .4f : .62f));
         before.Paint(Front);
