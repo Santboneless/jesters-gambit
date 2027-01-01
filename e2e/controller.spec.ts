@@ -194,7 +194,7 @@ test('controller alone: from the title page through the setup, a bid and a card 
   await expect(dialog).toContainText('Leave to the main menu?');
   await press(page, 'dright');
   await press(page, 'bottom');
-  await expect(solo).toBeFocused();
+  await expect(page.getByRole('button', { name: /^Story mode/ })).toBeFocused();
 });
 
 test('controller: hints and the frame only while it is used; without one nobody is asked', { tag: '@quick' }, async ({ browser }) => {
@@ -234,9 +234,9 @@ test('controller: hints and the frame only while it is used; without one nobody 
   await plug(page, 0);
   await looked(page);
   await press(page, 'bottom', 0);
-  await expect(page.getByRole('heading', { name: 'Free play' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Set up a game' })).toBeVisible();
   await press(page, 'right', 2);
-  await expect(page.getByRole('button', { name: /^Story mode/ })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Set up a game' })).toBeFocused();
 });
 
 test('controller: a held button does nothing on the next screen, and nothing happens in the background', async ({ browser }) => {
