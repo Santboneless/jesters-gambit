@@ -22,6 +22,7 @@ import { Spoken } from './spoken.tsx';
 import { taleNow } from './tales.ts';
 import type { Chapter, Page } from './tales.ts';
 import './book.css';
+import { useMusic } from './fx/audio.ts';
 
 type G = CanvasRenderingContext2D;
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
@@ -121,6 +122,7 @@ const LIST = -1;
  * opens at its list, and the pages are those of the chapters. `onTold`: a piece of the tale is over; `onDone`: the book is shut.
  */
 export function Book({ pages, last, chapters, onTold, onDone }: { pages: readonly Page[]; last: string; chapters?: readonly Chapter[]; onTold?: (what: string) => void; onDone: () => void }) {
+  useMusic('story');
   const look = chosenLook();
   const L = useLayout();
   useOver();
@@ -388,6 +390,7 @@ function Cover({ look, w, h, z }: { look: LookId; w: number; h: number; z: numbe
 
 /** Two books, one for each look. Whoever opens one puts that look on. `again`: not for the first time; `anew`: the old story is gone (D-206). */
 export function Shelf({ again = false, anew = false, onOpen, onBack }: { again?: boolean; anew?: boolean; onOpen: (look: LookId) => void; onBack: () => void }) {
+  useMusic('story');
   const { z, W, H } = useLayout();
   useOver();
   useEffect(() => { root.current!.querySelector<HTMLElement>('.shelf-book.worn')?.focus({ preventScroll: true }); }, []);

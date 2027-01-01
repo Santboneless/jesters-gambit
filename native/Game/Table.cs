@@ -297,6 +297,14 @@ public sealed partial class Table : IScreen {
     }
     Action? then;
     /// <summary>The round is over, its last trick has gone, and in a battle its blow has landed: time for the results.</summary>
+    /// <summary>The music leans back for bids and results, and forward while cards are played. It waits for the last trick and for the blow, like the results.</summary>
+    public string Mood {
+        get {
+            string moment = Results && g.Phase != Phase.Duel ? "rest" : g.Phase is Phase.Playing or Phase.RoundOver or Phase.GameOver or Phase.Duel ? "play" : "calm";
+            if (fight is not null) return !fight.Low || moment == "rest" ? $"boss-{moment}" : moment == "calm" ? "boss-low-calm" : "boss-low";
+            return moment == "play" && g.Config.Rounds > 1 && g.Round == g.Config.Rounds ? "table-last" : $"table-{moment}";
+        }
+    }
     public bool Results => (g.Phase is Phase.RoundOver or Phase.GameOver or Phase.Duel || Over) && !Holding && fight is not { Making: true };
     /// <summary>Since when they are there.</summary>
     double ResultsAt => Math.Max(scoresAt, fight?.ToldAt ?? -1e9);

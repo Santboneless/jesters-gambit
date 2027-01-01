@@ -1,4 +1,7 @@
 """
+(Until D-210 this was the music of the Old Kingdom; now layers.py is, which plays the same tune in 7/4. The files it writes are not
+in the repository any more. It stays because the Clockwork Court's bands are made from its bars.)
+
 "Tavern of Tricks": the game's music, two original 90-second loops made from the same tune (D-066).
 
   music-loop.mp3   the menu: a laid-back, slightly woozy card-table groove (swung beat, walking bass,

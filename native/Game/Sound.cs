@@ -1,6 +1,6 @@
 // Sound and music (fx/audio.ts), mixed here: SDL asks for the next hundredths of a second, and gets every sound that is
-// playing, and one of the pieces of music. All of them are the same tune with the same bars, so a change from the menu to
-// the table fades over at the same spot. The music steps aside for a while when a card is played (it "ducks").
+// playing, and the music: layers of one piece with the same bars (D-210). Where you are only makes some of them louder and others
+// quieter; which ones, stands in the files of the music, taken from fx/score.ts. The music steps aside for a while when a card is played (it "ducks").
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -32,12 +32,13 @@ public sealed record SoundSettings(bool Muted, double Volume, bool Music, double
 public sealed unsafe class Sound {
     const int Rate = 44100;
     /// <summary>One recording: where it lies in the file, how loud it is played, when a card's slap comes in it (seconds), and how far the music steps aside for how long.</summary>
-    sealed class Clip { public string Name = ""; public byte* Data; public int Samples, Channels, Rate; public float Gain; public double Slap; public (float To, double Seconds)? Duck; public short[]? Pcm; }
+    sealed class Clip { public string Name = ""; public byte* Data; public int Samples, Channels, Rate; public float Gain; public double Slap; public (float To, double Seconds)? Duck; public short[]? Pcm; /// <summary>Of a layer of the music: how loud it is in which mood, whose it is, and how many beats it has.</summary>
+        public Dictionary<string, float> At = []; public int Band, Beats; }
     sealed class Voice { public required Clip Clip; public long Start; public double At, Step; public float Left, Right, Fade = 1; public bool Stop; public object? Tag; }
 
     /// <summary>The characters' own sounds ("card/7") are the theme's, and those of an entrance where it has its own.</summary>
     Dictionary<string, Clip[]> clips;
-    /// <summary>Who can play in which theme: each has a version for the menu and one for the table, one after the other in `music`. A theme's first one plays until the player chooses another (D-125).</summary>
+    /// <summary>Who can play in which theme: each has its layers in `music`. A theme's first one plays until the player chooses another (D-125).</summary>
     static readonly (string Theme, string Id, string Name)[] bands = [(Theme.Old, "tavern", "Tavern band"), ("clockwork", "clockwork", "Steam machine"), ("clockwork", "airship", "Airship band")];
     int band;
     readonly Clip[] music;
@@ -61,8 +62,8 @@ public sealed unsafe class Sound {
         this.save = save;
         settings = SoundSettings.Load(save);
         clips = Read([]);
-        music = [.. Open("music.bin"), .. bands[1..].SelectMany(b => Open($"music-{b.Id}.bin"))];
-        (tuneGain, frames, frameAt) = (new float[music.Length], [.. music.Select(_ => new short[FrameLength * 2])], [.. music.Select(_ => -1)]);
+        music = [.. bands.SelectMany((b, i) => { var all = Open(i == 0 ? "music.bin" : $"music-{b.Id}.bin"); foreach (var c in all) c.Band = i; return all; })];
+        (tuneGain, tuneAim, frames, frameAt) = (new float[music.Length], new float[music.Length], [.. music.Select(_ => new short[FrameLength * 2])], [.. music.Select(_ => -1)]);
         Band();
     }
     /// <summary>All sounds with those of the characters on the cards; those that are in `known` already stay as they are.</summary>
@@ -122,6 +123,7 @@ public sealed unsafe class Sound {
         return [.. doc.RootElement.EnumerateArray().Select(e => new Clip {
             Name = e.GetProperty("name").GetString()!, Data = p + 4 + head + e.GetProperty("at").GetInt32(), Samples = e.GetProperty("samples").GetInt32(), Channels = e.GetProperty("channels").GetInt32(), Rate = e.GetProperty("rate").GetInt32(),
             Gain = e.GetProperty("gain").GetSingle(), Slap = e.TryGetProperty("slap", out var slap) ? slap.GetDouble() : 0, Duck = e.TryGetProperty("duck", out var d) ? (d[0].GetSingle(), d[1].GetDouble()) : null,
+            At = e.TryGetProperty("in", out var moods) ? moods.EnumerateObject().ToDictionary(m => m.Name, m => m.Value.GetSingle()) : [], Beats = e.TryGetProperty("beats", out var beats) ? beats.GetInt32() : 0,
         })];
     }
 
@@ -196,14 +198,14 @@ public sealed unsafe class Sound {
         }
     }
 
-    public enum Tune { Menu, Game }
-    public Tune Scene = Tune.Menu;
+    /// <summary>Where you are in the game (fx/score.ts: moodOf).</summary>
+    public string Mood = "menu";
 
     // ---- the mix --------------------------------------------------------------------------------------
     float master, musicGain, ducked = 1, squeeze = 1, level;
     long duckedUntil;
     bool releasing;
-    readonly float[] tuneGain;
+    readonly float[] tuneGain, tuneAim;
     readonly short[][] frames;
     readonly int[] frameAt;
     long beat;
@@ -281,7 +283,7 @@ public sealed unsafe class Sound {
     /// <summary>The music, in steps of a hundredth of a second at its own 32 000 samples a second.</summary>
     void Tunes(Span<float> to, float loud) {
         if (loud == 0 && master < .0005f) { // nobody hears it, but it goes on
-            beat = (beat + to.Length / 2 * 320L / 441) % music[0].Samples;
+            beat += to.Length / 2 * 320L / 441;
             to.Clear();
             return;
         }
@@ -300,19 +302,23 @@ public sealed unsafe class Sound {
             float was = musicGain;
             musicGain += (goal - musicGain) * (1 - MathF.Exp(-.01f / (ducked < 1 ? .04f : releasing ? .35f : .3f)));
             for (int s = 0; s < music.Length; s++) {
-                float aim = band * 2 + (int)Scene == s ? music[s].Gain : 0, g0 = tuneGain[s], g1 = g0 + (aim - g0) * (1 - MathF.Exp(-.01f / .6f));
+                var layer = music[s];
+                float want = layer.Band == band && layer.At.TryGetValue(Mood, out float v) ? v : 0;
+                // What gets louder comes with the next beat, what gets quieter takes its time.
+                if (want < tuneAim[s] || beat * layer.Beats / layer.Samples != (beat + 320) * layer.Beats / layer.Samples) tuneAim[s] = want;
+                float aim = tuneAim[s], g0 = tuneGain[s], g1 = g0 + (aim - g0) * (1 - MathF.Exp(-.01f / (aim > g0 ? .45f : 1.1f)));
                 tuneGain[s] = g1 < .0004f && aim == 0 ? 0 : g1;
                 if ((g0 < .0004f && aim == 0) || (was < .0004f && goal == 0)) continue;
                 for (int i = 0; i < 320; i++) {
-                    long at = beat + i;
+                    long at = (beat + i) % layer.Samples;
                     int f = (int)(at / FrameLength), q = (int)(at % FrameLength);
-                    if (frameAt[s] != f) { fixed (short* p = frames[s]) Unpack(music[s].Data + f * FrameBytes(2), 2, p); frameAt[s] = f; }
+                    if (frameAt[s] != f) { fixed (short* p = frames[s]) Unpack(layer.Data + f * FrameBytes(layer.Channels), layer.Channels, p); frameAt[s] = f; }
                     float t = i / 320f, g = (g0 + (g1 - g0) * t) * (was + (musicGain - was) * t) / 32768;
-                    fresh[i * 2] += frames[s][q * 2] * g;
-                    fresh[i * 2 + 1] += frames[s][q * 2 + 1] * g;
+                    fresh[i * 2] += frames[s][q * layer.Channels] * g;
+                    fresh[i * 2 + 1] += frames[s][q * layer.Channels + layer.Channels - 1] * g;
                 }
             }
-            beat = (beat + 320) % music[0].Samples;
+            beat += 320;
             for (int n = 0; n < 441; n++) {
                 int from = n * 320 / 441 * 2, p = n * 320 % 441 * Taps;
                 float left = 0, right = 0;

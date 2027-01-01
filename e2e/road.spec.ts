@@ -897,6 +897,17 @@ test('the blow is made on the table, both are hit in the same moment, and nothin
   expect(new Set(seen.slice(0, -1).map((s) => s.seats)).size).toBe(1);
   await expect(page.locator('.ribbon')).toContainText('Victory!');
 });
+test('when somebody has little life left the music gets restless, but not before the blow has landed (D-210)', async ({ browser }) => {
+  const mood = (page: Page) => page.evaluate(() => (window as unknown as { __jgAudio(): { mood: string } }).__jgAudio().mood);
+  const low = (f: Fight) => { const b = battleOf(f); return b.winner === null && Math.min(b.you / b.max.you, b.boss / b.max.boss) <= 0.3 && Math.min(b.blows[0]!.you / b.max.you, b.blows[0]!.boss / b.max.boss) > 0.3; };
+  const { page } = await blowAtTheTable(browser, { level: 'medium', bosses: 5, kit: ['stone', 'horn', 'bear'] }, low);
+  expect(await mood(page)).toBe('boss-play');
+  await page.locator('.blow-stage').click();
+  await expect(page.locator('.next-round-btn')).toBeVisible();
+  await expect.poll(() => mood(page)).toBe('boss-rest');
+  await page.locator('.next-round-btn').click();
+  await expect.poll(() => mood(page)).toMatch(/^boss-low/);
+});
 test('a click ends the blow: it has landed, and the results are there', async ({ browser }) => {
   const { page, blow } = await blowAtTheTable(browser, { level: 'endless', bosses: 17, kit: ['stone', 'horn', 'shell', 'jar', 'paper', 'purse', 'bear'] }, (f) => battleOf(f).winner === null && battleOf(f).you > 0 && battleOf(f).blows.at(-1)!.deeds.filter((d) => d.times).length > 2);
   await page.locator('.blow-stage').click();

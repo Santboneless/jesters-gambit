@@ -9,6 +9,8 @@ public interface IScreen {
     void Dressed() { }
     /// <summary>It explains the game with the old theme's cards, whatever is worn (Theme.Teach).</summary>
     bool Teaches => false;
+    /// <summary>Which layers of the music play here (fx/score.ts), looked at for every picture.</summary>
+    string Mood => "menu";
 }
 
 /// <summary>A page in the castle: night sky, a tower on each side, parchment in the middle.</summary>
@@ -20,6 +22,7 @@ public abstract class Page(App app) : IScreen {
     /// <summary>How much of its width a page writes on, and how wide the paper is.</summary>
     protected virtual float Full => Wide;
     protected virtual float Breadth => Full + 80;
+    public virtual string Mood => "menu";
     protected double Ms;
     protected float X => D.W / 2 - Full / 2;
     protected const float Top = 66;
@@ -350,6 +353,7 @@ public sealed class OptionSheet(App app, Options o, Action? back = null) {
 
 /// <summary>Before a battle: who it is, how it plays, what its own rules do.</summary>
 public sealed class Meet : Page {
+    public override string Mood => "boss-calm";
     Boss boss;
     readonly string line;
     double start, showAt, shown;

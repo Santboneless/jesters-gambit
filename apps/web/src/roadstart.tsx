@@ -9,7 +9,7 @@ import { tipOf } from './keepsakes.tsx';
 import { Thing } from './art/thing.tsx';
 import { say } from './art/theme.ts';
 import { Modal } from './dialog.tsx';
-import { play } from './fx/audio.ts';
+import { play, useMusic } from './fx/audio.ts';
 import { LEVEL_NAME } from './levelname.ts';
 import { big } from './numbers.ts';
 import { PageHead } from './pagehead.tsx';
@@ -74,6 +74,7 @@ function TopRuns({ saved, onClose }: { saved: Saved; onClose: () => void }) {
 }
 
 export function Start({ saved, note, onStart, onBack }: { saved: Saved; note: string | null; onStart: (level: RoadLevel) => void; onBack: () => void }) {
+  useMusic('road');
   const [level, setLevel] = useState(() => suggested(saved));
   const go = useRef<HTMLButtonElement>(null);
   useEffect(() => { go.current?.focus({ preventScroll: true }); }, []);

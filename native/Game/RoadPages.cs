@@ -109,6 +109,7 @@ public static partial class RoadWay {
 
 /// <summary>The pages of the Road are as wide as How to play.</summary>
 public abstract class RoadPage(App app) : Page(app) {
+    public override string Mood => "road";
     protected override float Full => Broad(D);
     public static float Broad(Draw d) => Math.Min(d.W - 260, 1160);
 }

@@ -20,6 +20,7 @@ import { entranceSound, versusSound } from './fx/cardsounds.ts';
 import { useKeys } from './keys.ts';
 import { rectOf } from './rect.ts';
 import './bossentrance.css';
+import { useMusic } from './fx/audio.ts';
 
 type G = CanvasRenderingContext2D;
 type Tint = { main: string; dark: string; light: string; tint: string };
@@ -401,6 +402,7 @@ export function BossEntrance({ boss, card, from, line, short, onCover, onDone }:
   onCover: () => void;
   onDone: () => void;
 }) {
+  useMusic('boss', 'calm');
   const f = FLAVOURS[chosenLook()];
   const tint = tintOf(card);
   const at = short ? SHORT : LONG;
@@ -533,6 +535,7 @@ export function Versus({ boss, card, you, onCover, onDone }: {
   onCover: () => void;
   onDone: () => void;
 }) {
+  useMusic('boss');
   const f = FLAVOURS[chosenLook()];
   const theirs = tintOf(card);
   const mine = card.kind === 'number' && card.suit === 'diamonds' ? YOURS_TOO : YOURS;

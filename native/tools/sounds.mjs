@@ -1,5 +1,5 @@
 // Takes the sounds over from the web version: the recordings, what the cards' characters sound like (there they are played
-// live, note by note; here they are written down once), and the two pieces of music. Run it after changing any of them:
+// live, note by note; here they are written down once), and the layers of the music with where they play (fx/score.ts, D-210). Run it after changing any of them:
 //   node native/tools/sounds.mjs              → Game/data/sounds.bin and music.bin
 //   node native/tools/sounds.mjs clockwork    → sounds-clockwork.bin and music-clockwork.bin: what that theme's characters sound like
 //                                               (D-115), and the music as its first band plays it (D-123); others are in files of their own
@@ -17,7 +17,7 @@ const look = process.argv[2] ?? null;
 const only = process.argv[3] ?? null;
 const { sounds, music } = await inWebApp(async ({ RATE, MUSIC, look, only }) => {
   const load = (p) => import(/* @vite-ignore */ `/src/${p}`);
-  const [cards, moves, audio, synth, score, book] = await Promise.all(['art/cards.ts', 'art/moves.ts', 'fx/audio.ts', 'fx/synth.ts', 'fx/cardsounds.ts', 'fx/booksounds.ts'].map(load));
+  const [cards, moves, audio, synth, score, book, tavern] = await Promise.all(['art/cards.ts', 'art/moves.ts', 'fx/audio.ts', 'fx/synth.ts', 'fx/cardsounds.ts', 'fx/booksounds.ts', 'fx/score.ts'].map(load));
   const b64 = (pcm) => {
     const b = new Uint8Array(pcm.buffer);
     let s = '';
@@ -86,11 +86,13 @@ const { sounds, music } = await inWebApp(async ({ RATE, MUSIC, look, only }) => 
   }
   // The music: the loop between its half seconds of padding, with the dip in the middle that leaves room for the sounds.
   const music = {};
-  const bands = look ? (theme.PACKS[look].bands ?? []).filter((b) => !only || b.id === only) : [{ id: null, tunes: audio.TUNES }];
+  const bands = look ? (theme.PACKS[look].bands ?? []).filter((b) => !only || b.id === only) : [{ id: null, score: tavern.TAVERN }];
   if (only && !bands.length) throw new Error(`${look} has no band called ${only}`);
-  for (const { id, tunes } of bands) for (const [name, { file, level: gain }] of Object.entries(tunes)) {
+  for (const { id, score } of bands) for (const { file, wide, at } of score.layers) {
     const b = await fetched(file, MUSIC);
-    const ctx = new OfflineAudioContext(2, 91 * MUSIC, MUSIC);
+    const channels = wide ? 2 : 1;
+    const samples = Math.round(score.loop * MUSIC);
+    const ctx = new OfflineAudioContext(channels, samples + MUSIC, MUSIC);
     const src = ctx.createBufferSource();
     src.buffer = b;
     const dip = ctx.createBiquadFilter();
@@ -101,12 +103,12 @@ const { sounds, music } = await inWebApp(async ({ RATE, MUSIC, look, only }) => 
     src.connect(dip).connect(ctx.destination);
     src.start(0, 0);
     const r = await ctx.startRendering();
-    const pcm = new Int16Array(90 * MUSIC * 2);
-    for (let c = 0; c < 2; c++) {
-      const d = r.getChannelData(Math.min(c, r.numberOfChannels - 1));
-      for (let i = 0; i < 90 * MUSIC; i++) pcm[i * 2 + c] = Math.round(Math.max(-1, Math.min(1, d[i + MUSIC / 2])) * 32767);
+    const pcm = new Int16Array(samples * channels);
+    for (let c = 0; c < channels; c++) {
+      const d = r.getChannelData(c);
+      for (let i = 0; i < samples; i++) pcm[i * channels + c] = Math.round(Math.max(-1, Math.min(1, d[i + MUSIC / 2])) * 32767);
     }
-    (music[id ? `music-${id}.bin` : 'music.bin'] ??= []).push({ name, rate: MUSIC, channels: 2, samples: 90 * MUSIC, gain, pcm: b64(pcm) });
+    (music[id ? `music-${id}.bin` : 'music.bin'] ??= []).push({ name: file, rate: MUSIC, channels, samples, gain: 1, beats: Math.round(score.loop / score.beat), in: at, pcm: b64(pcm) });
   }
   return { sounds, music };
 }, { RATE, MUSIC, look, only });

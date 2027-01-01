@@ -28,7 +28,7 @@ import { desktop, tabStorage } from './platform.ts';
 import { reducedMotion } from './art/motion.ts';
 import { cardURL, faceURL } from './art/cardart.ts';
 import { PACKS, chosenLook, inCostume, say } from './art/theme.ts';
-import { play } from './fx/audio.ts';
+import { play, useMusic } from './fx/audio.ts';
 import type { OpenRules } from './howto.tsx';
 import { ConfirmDialog } from './dialog.tsx';
 import { choose as focusOn, usingKeyboard, useKeys } from './keys.ts';
@@ -453,6 +453,7 @@ function JesterSays({ text }: { text: string }) {
 }
 
 export function Choose({ run, note, first: isFirst = false, onTake, onBack, more }: { /** Somebody's first road. */ first?: boolean; /** One more button at the end. */ more?: ReactNode; run: Run; note: string | null; onTake: (what: KeepsakeId | 'rest') => void; onBack: () => void }) {
+  useMusic('road');
   const treasure = treasureAt(run.bosses);
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (usingKeyboard()) focusOn(first.current); }, []);

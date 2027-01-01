@@ -8,6 +8,7 @@ using static Draw;
 
 /// <summary>What fills the window with cells of whole pixels. Its measures in the browser's pixels: `U` units each, so that in a small window nothing is too small to be read.</summary>
 public abstract class Reading(App app) : Cover(app) {
+    public override string? Mood => "story";
     protected BookLayout L = null!;
     int width, height;
     /// <summary>Units to a cell.</summary>
