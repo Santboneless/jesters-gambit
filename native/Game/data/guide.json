@@ -47,20 +47,20 @@
  "glance": {
   "title": "At a glance",
   "columns": [
-   {"title":"What you may play","blocks":[{"list":["The colour that was led","Trump, at any time","A Sorcerer or a Jester, always","None of these? Anything"]}]},
+   {"title":"What you may play","blocks":[{"list":["The colour that was led","Trump, always","A Sorcerer or a Jester, always","None of these? Anything"]}]},
    {
     "title": "Who wins the trick",
     "blocks": [
-     {"list":["The first Sorcerer","The highest trump","The highest card of the colour that was led"],"numbered":true},
+     {"list":["The first Sorcerer","The highest trump","The highest card of the led colour"],"numbered":true},
      {"p":"A Jester never does, unless there is nothing else.","quiet":true},
-     {"p":"In a new round the player after the dealer goes first. The dealer has the gold coin, and changes every round."}
+     {"p":"The player after the dealer begins each round."}
     ]
    },
    {
     "title": "Points",
     "blocks": [
      {"table":[["Bid","Won","Points"],["0","0","{g +20}"],["2","2","{g +40}"],["3","1","{r −20}"]]},
-     {"p":"Right: 20, and 10 for each trick. Wrong: −10 for each trick you are off."}
+     {"p":"Right: 20, and 10 per trick. Wrong: −10 per trick off."}
     ]
    }
   ]

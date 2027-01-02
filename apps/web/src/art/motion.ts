@@ -6,7 +6,13 @@ import { storage } from '../platform.ts';
 /** `device`: as the computer or phone is set. */
 export type Motion = 'device' | 'all' | 'less';
 export const MOTION_KEY = 'jg-motion';
-const ASKED = typeof matchMedia === 'undefined' ? null : matchMedia('(prefers-reduced-motion: reduce)');
+const query = () => (typeof matchMedia === 'undefined' ? null : matchMedia('(prefers-reduced-motion: reduce)'));
+const ASKED = query();
+/**
+ * Only to hear of a change. Chrome doesn't tell one that was asked just before it would have told it, and with everything that moves
+ * ASKED is asked in every frame: now and then the page stayed as it was.
+ */
+const TOLD = query();
 const saved = (): Motion => { const m = storage.get(MOTION_KEY); return m === 'all' || m === 'less' ? m : 'device'; };
 let motion = saved();
 const watchers = new Set<() => void>();
@@ -30,7 +36,7 @@ export const useMotion = (): Motion => useSyncExternalStore(watch, chosenMotion)
 export const useCalm = (): boolean => useSyncExternalStore(watch, reducedMotion);
 if (typeof document !== 'undefined') {
   tell();
-  ASKED?.addEventListener('change', tell);
+  TOLD?.addEventListener('change', tell);
   window.addEventListener('storage', (e) => { if (e.key === MOTION_KEY || e.key === null) { motion = saved(); tell(); } });
 }
 

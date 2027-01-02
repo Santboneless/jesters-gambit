@@ -221,7 +221,7 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
     prompt = `Waiting for ${nameOf(actor)} to ${verb}…`;
     if (actor && offline?.has(actor)) hint = `They are offline. If they don't come back within ${STAND_IN_AFTER_MS / 1000} s, a bot plays for them.`;
   } else if (view.phase === 'chooseTrump') prompt = `${who}: ${say('a Sorcerer')} was turned up, choose trump`;
-  else if (view.phase === 'bidding') prompt = `${!opens ? who : hotseat ? `${nameOf(actor)} goes first` : 'You go first'}: how many tricks?`;
+  else if (view.phase === 'bidding') prompt = `${!opens ? who : hotseat ? `${nameOf(actor)} goes first` : 'Your turn to go first'}: how many tricks?`;
   else if (view.phase === 'adjustBids') prompt = `${who}: change another player's bid?`;
   else prompt = `${who}: ${!pairs ? 'play a card' : view.currentTrick.some((p) => p.playerId === actor) ? 'play your second card' : 'play your first card'}`;
 

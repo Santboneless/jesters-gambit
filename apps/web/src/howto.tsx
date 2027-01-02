@@ -171,7 +171,7 @@ function Glance() {
           <h3>What you may play</h3>
           <ul>
             <li>The colour that was led</li>
-            <li>Trump, at any time</li>
+            <li>Trump, always</li>
             <li>{say('A Sorcerer or a Jester, always')}</li>
             <li>None of these? Anything</li>
           </ul>
@@ -182,10 +182,10 @@ function Glance() {
           <ol>
             <li>{say('The first Sorcerer')}</li>
             <li>The highest trump</li>
-            <li>The highest card of the colour that was led</li>
+            <li>The highest card of the led colour</li>
           </ol>
           <p className="muted">{say('A Jester never does, unless there is nothing else.')}</p>
-          <p>In a new round the player after the dealer goes first. The dealer has the gold coin, and changes every round.</p>
+          <p>The player after the dealer begins each round.</p>
         </div>
         <div>
           <h3>Points</h3>
@@ -195,7 +195,7 @@ function Glance() {
               {([[0, 0, 20], [2, 2, 40], [3, 1, -20]] as const).map(([bid, won, points]) => <tr key={bid}><td>{bid}</td><td>{won}</td><td className={points > 0 ? 'pos' : 'neg'}>{points > 0 ? `+${points}` : `−${-points}`}</td></tr>)}
             </tbody>
           </table>
-          <p>Right: 20, and 10 for each trick. Wrong: −10 for each trick you are off.</p>
+          <p>Right: 20, and 10 per trick. Wrong: −10 per trick off.</p>
         </div>
       </div>
     </section>
