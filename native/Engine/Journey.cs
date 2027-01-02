@@ -183,9 +183,12 @@ public sealed record Tale(string Look, string Name, string Letter, string[] Worl
     public TalePage[] ToTell(Telling telling) => telling.Now switch {
         null => [],
         "begin" => [.. telling.Told.Contains(WorldId) ? [] : Worlds, .. Begins],
-        "by" => [Long],
-        var boss => [After(boss), .. Bosses.ById(boss).Secret ? Ends(boss) : []],
+        var what => Follows(what),
     };
+    /// <summary>What comes of it: a boss that fell, or one you have passed by.</summary>
+    TalePage[] Follows(string what) => what == "by" ? [Long] : [After(what), .. Bosses.ById(what).Secret ? Ends(what) : []];
+    /// <summary>Everything that waits to be told, in the order in which it happened.</summary>
+    public TalePage[] AllToTell(Telling telling) => [.. telling.Waiting.SelectMany(Follows)];
     /// <summary>The other book is opened later on: its world, if it hasn't been told.</summary>
     public TalePage[] WorldToTell(Telling telling) => telling.Told.Contains(WorldId) ? [] : Worlds;
     /// <summary>You come to its place: told once, before you meet it.</summary>
@@ -226,7 +229,9 @@ public sealed record Telling(string[] Told, string[] Due) {
     public Telling Tell(string what) => this with { Told = [.. Told.Append(what).Distinct()], Due = [.. Due.Where(d => d != what)] };
     public Telling Wait(string what) => what == "by" && Told.Contains("by") ? this : this with { Due = [.. Due.Append(what).Distinct()] };
     /// <summary>What is to be told now: the beginning, or what has just happened.</summary>
-    public string? Now => !Told.Contains("begin") ? "begin" : Due.FirstOrDefault(d => d == "by" || Bosses.All.Any(b => b.Id == d));
+    public string? Now => !Told.Contains("begin") ? "begin" : Waiting.FirstOrDefault();
+    /// <summary>What has happened and is still to be told.</summary>
+    public IEnumerable<string> Waiting => Due.Where(d => d == "by" || Bosses.All.Any(b => b.Id == d));
     /// <summary>Nothing has been told yet: the two books stand on their shelf.</summary>
     public bool AtShelf => !Told.Any(t => t == "begin" || t.StartsWith("world:", StringComparison.Ordinal));
 }

@@ -273,15 +273,14 @@ public sealed class Fight {
     /// <summary>The buttons when it is over.</summary>
     public void Ends(App app, Action<string, string, Action, bool> press, Action again) {
         var next = Won ? app.Save.Way.Next(Boss.Id) : null;
-        // The first win: what comes of it is told on the way, and there it goes on.
-        bool tale = Won && app.Save.Tale.Now == Boss.Id;
-        if (tale) press("list", "Go on", () => app.Go(new Story(app)), true);
-        else if (next is not null && next.Id != Boss.Id) press("next", next.Secret && !app.Save.LastCame ? "Who is there?" : "Next boss", () => Story.Meet(app, next), true);
-        else next = null;
-        press("again", Won ? "Fight again" : "Try again", again, !tale && next is null);
+        void Along() => Story.Along(app, Boss.Id);
+        // The first win: the tale goes on.
+        string? on = !Won ? null : Story.News(app) ? "Go on" : next is null || next.Id == Boss.Id ? null : next.Secret && !app.Save.LastCame ? "Who is there?" : "Next boss";
+        if (on is not null) press("next", on, Along, true);
+        press("again", Won ? "Fight again" : "Try again", again, on is null);
         if (Way is Help.Easier easier) press("help", $"Try it on {easier.At}", () => { app.Save.Level = easier.At; Meet.Fight(app, Bosses.ById(Boss.Id)); }, false);
-        if (Way is Help.On) press("help", "Go on to the next boss", () => { app.Save.PassBy(Boss.Id); app.Go(new Story(app)); }, false);
-        if (!tale) press("list", "All bosses", () => app.Go(new Story(app)), false);
+        if (Way is Help.On) press("help", "Go on to the next boss", () => { app.Save.PassBy(Boss.Id); Along(); }, false);
+        press("list", "All bosses", () => app.Go(new Story(app)), false);
     }
     /// <summary>After too many lost battles in a row (D-198): one calm way out beside the usual buttons.</summary>
     Help? Way => Over && !Won && road is null && coach is null ? app.Save.Way.HelpFor(Boss.Id, Level) : null;

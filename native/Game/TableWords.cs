@@ -39,9 +39,10 @@ public sealed partial class Table {
             var why = done.Why + (done.Winner == me && v.PlayBids[me] is { } bid && g.Won[me] >= bid ? g.Won[me] == bid ? ", exactly your bid" : $", but you bid {bid}" : "");
             Say(f, why, 18, Muted, 46);
         } else if (g.Turn is { } turn) {
-            string who = mine ? "Your turn: " : $"Waiting for {NameOf(turn)} to ";
+            bool opens = g.Phase == Phase.Bidding && v.PlayBids.All(b => b is null); // the one after the dealer; he plays the first card, too
+            string who = mine ? opens ? "You begin: " : "Your turn: " : $"Waiting for {NameOf(turn)} to ";
             Say(f, g.Phase switch {
-                Phase.ChooseTrump => mine ? Theme.Say("Your turn: a Sorcerer was turned up, choose trump") : who + "choose trump…", Phase.Bidding => who + (mine ? "how many tricks?" : "bid…"),
+                Phase.ChooseTrump => mine ? Theme.Say("Your turn: a Sorcerer was turned up, choose trump") : who + "choose trump…", Phase.Bidding => who + (mine ? "how many tricks?" : opens ? "begin…" : "bid…"),
                 Phase.AdjustBids => who + (mine ? "change another player's bid?" : "decide on the double-edged sword…"), _ => who + (!mine ? "play…" : g.Config.PerTrick == 1 ? "play a card" : g.Table.Any(p => p.Seat == me) ? "play your second card" : "play your first card"),
             }, 24, ink, 46);
             if (g.Phase == Phase.Playing && g.Table.Count > 0) Follow(f);

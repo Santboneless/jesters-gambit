@@ -66,7 +66,7 @@ function next() {
   // Some browsers now and then forget to say that they have finished.
   const most = 2500 + line.text.length * 130;
   now = { line, utterance, timer: setTimeout(() => { synth.cancel(); done(); }, most) };
-  duckMusic(0.45, Math.min(most / 1000, 1 + line.text.length * 0.07));
+  duckMusic(0.45, Math.min(most / 1000, 1 + line.text.length * 0.07), null);
   synth.speak(utterance);
 }
 

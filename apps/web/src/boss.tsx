@@ -50,7 +50,7 @@ import { SoloEmotes } from './soloemotes.tsx';
 import { storage } from './platform.ts';
 import { useKeys } from './keys.ts';
 import { LAST_KEY, WAY, STUCK, bossCard, deckCard, hadOldStory, helpFor, isBeaten, isOpen, listed, loadProgress, nextStop, passBy, record } from './story.ts';
-import { arrival, atShelf, due, soFar, taleNow, toTell, told, worldToTell } from './tales.ts';
+import { allToTell, arrival, atShelf, due, soFar, taleNow, toTell, told, worldToTell } from './tales.ts';
 import type { Page } from './tales.ts';
 import { StoryPage } from './storypage.tsx';
 import { Book, Shelf } from './book.tsx';
@@ -153,8 +153,9 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
   const meet = (b: Boss | null, from: Element | null = null) => {
     const pages = b ? arrival(b.id) : [];
     if (!b || !pages.length) return enter(b, from);
-    setBook({ pages, last: `Meet ${inCostume(b).name.replace(/^The /, 'the ')}`, then: () => { told(b.id); enter(b); } });
+    setBook({ pages, last: meetLabel(b), then: () => { told(b.id); enter(b); } });
   };
+  const meetLabel = (b: Boss) => `Meet ${inCostume(b).name.replace(/^The /, 'the ')}`;
   // Back, one page at a time (a battle has its Menu).
   useKeys({ Escape: () => (boss && table ? false : boss ? enter(null) : onBack()) });
   const begin = (id = chosen, at = level) => id && start({ boss: id as StoryBossId, level: at, name: yourName(), dealer: Math.floor(Math.random() * battlePlayers(bossById(id), '').length), seed: randomSeed() });
@@ -185,6 +186,21 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
     const more = isOpen(loadProgress(), WIZARD) && !store.get(LAST_KEY);
     setBook({ pages: now.pages, last: now.what === 'begin' ? 'Set out' : more ? 'Who is there?' : 'Go on', then: () => { for (const p of now.pages) told(p.what); tell(); } });
   };
+  /**
+   * From the table straight on along the way (D-211): in one book what comes of the fight and what is found at the next stop, and
+   * when it is shut the next one stands there. Whoever wants to choose goes to "All bosses", from the table or from the next page.
+   */
+  const goAlong = (from: BossId) => {
+    const p = loadProgress();
+    const stop = nextStop(p, bossById(from));
+    const news = allToTell();
+    const comes = isOpen(p, WIZARD) && !store.get(LAST_KEY);
+    const ahead = stop && !comes ? arrival(stop.id) : [];
+    const on = () => (comes ? callWizard() : enter(stop));
+    const pages = [...news, ...ahead];
+    if (!pages.length) return on();
+    setBook({ pages, last: comes ? 'Who is there?' : stop ? meetLabel(stop) : 'Go on', then: () => { for (const x of pages) told(x.what); on(); } });
+  };
   useLayoutEffect(() => { if (!chosen && !table && !summon && !shelf && !book) tell(); }, [chosen, !table, summon, shelf]); // eslint-disable-line react-hooks/exhaustive-deps
   /** After the page, so that it takes the focus from it, and gives it back. */
   const tales = shelf ? (
@@ -205,10 +221,11 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
   if (boss && table) {
     const from = table.from;
     const stop = nextStop(progress, bossById(from.boss));
-    // The first win: what comes of it is told on the way, and there it goes on.
-    const next = toTell()?.what === from.boss ? { label: 'Go on', go: () => enter(null), way: true }
-      : stop?.secret ? { label: secretWaits ? 'Who is there?' : 'Next boss', go: () => (secretWaits ? callWizard() : meet(stop)) }
-      : stop && stop.id !== from.boss ? { label: 'Next boss', go: () => meet(stop) } : null;
+    const along = () => goAlong(from.boss);
+    // The first win: the tale goes on.
+    const next = allToTell().length ? { label: 'Go on', go: along }
+      : secretWaits ? { label: 'Who is there?', go: along }
+      : stop && stop.id !== from.boss ? { label: 'Next boss', go: along } : null;
     const way = helpFor(progress, bossById(from.boss), from.level);
     const lost = `${progress[from.boss]?.row ?? STUCK} lost in a row.`;
     const help = !way ? null : 'easier' in way ? {
@@ -216,7 +233,7 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
       go: () => makeRoom(() => { store.set(LEVEL_KEY, way.easier); setLevel(way.easier); begin(from.boss, way.easier); }),
     } : {
       text: `${lost} You can leave ${boss.name} for later and come back.`, label: 'Go on to the next boss',
-      go: () => { due('by'); setProgress(passBy(from.boss)); enter(null); },
+      go: () => { due('by'); setProgress(passBy(from.boss)); along(); },
     };
     return (
       <>
@@ -342,8 +359,8 @@ function StoryBattle({ table: { id, state, from }, over, error, menu, onAction, 
   menu: Pick<MenuOptions, 'leaveMessage'> & { onOpenChange: (open: boolean) => void };
   onAction: (a: ClientAction) => void; onNextRound: () => void;
   onAgain: () => void;
-  /** After a win. `way`: it leads to the page of the way, like "All bosses". */
-  next: { label: string; go: () => void; way?: boolean } | null;
+  /** After a win. */
+  next: { label: string; go: () => void } | null;
   /** After too many lost battles (D-198): one calm way out beside the usual buttons. */
   help: { text: string; label: string; go: () => void } | null;
   onList: () => void;
@@ -369,7 +386,7 @@ function StoryBattle({ table: { id, state, from }, over, error, menu, onAction, 
           {won && next && <button className="primary" autoFocus onClick={next.go}>{next.label}</button>}
           <button className={won && next ? '' : 'primary'} onClick={onAgain}>{won ? 'Fight again' : 'Try again'}</button>
           {!won && help && <button className="help" onClick={help.go}>{help.label}</button>}
-          {!(won && next?.way) && <button onClick={onList}>All bosses</button>}
+          <button onClick={onList}>All bosses</button>
         </div>
       }
       {...(!won && help ? { note: <p className="battle-help">{help.text}</p> } : {})}

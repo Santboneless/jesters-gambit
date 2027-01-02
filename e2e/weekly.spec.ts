@@ -96,7 +96,7 @@ test('from the home page with the keyboard, over a reload to the end: it counts 
   // A reload in the middle: the same cards, and no rules to read again. On the home page it says that it goes on.
   await autoplay(page, 3);
   await expect(page.locator('.round')).toContainText('Round 3', { timeout: 60_000 });
-  await expect(page.locator('.prompt h2')).toContainText('Your turn', { timeout: 30_000 });
+  await expect(page.locator('.prompt h2')).toContainText(/Your turn|You begin/, { timeout: 30_000 });
   const hand = () => page.getByRole('region', { name: 'Your hand' }).getByRole('button').evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')!.replace(/ \(.*/, '')));
   const cards = await hand();
   await page.goto(server.url);
@@ -249,7 +249,7 @@ for (const look of ['medieval', 'clockwork']) {
       await start.tap();
       await expect(rules(page)).toBeHidden();
       if (width > height) {
-        await expect(page.locator('.prompt h2')).toContainText('Your turn', { timeout: 30_000 });
+        await expect(page.locator('.prompt h2')).toContainText(/Your turn|You begin/, { timeout: 30_000 });
         await page.locator('button.bid').first().tap();
         await expect(page.locator('.seat.me .seat-stats')).not.toContainText('bidding');
       }

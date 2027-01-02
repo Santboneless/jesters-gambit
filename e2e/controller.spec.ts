@@ -287,7 +287,7 @@ test('controller: who plays the music in the Clockwork Court (D-125)', async ({ 
   for (let i = 0; i < 40 && !(await speaker.evaluate((e) => e === document.activeElement)); i++) await press(page, 'r');
   await press(page, 'bottom');
   await press(page, 'down');
-  for (const name of ['Music', 'Steam machine', 'Airship band']) {
+  for (const name of ['Music', 'Effects', 'Signals', 'Steam machine', 'Airship band']) {
     await press(page, 'down');
     await expect(page.getByLabel(name, { exact: true })).toBeFocused();
   }

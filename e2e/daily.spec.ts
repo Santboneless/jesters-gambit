@@ -74,7 +74,7 @@ function almostDone(done = false): string {
 const earlier = (...days: number[]) => Object.fromEntries(days.map((d) => [`2026-12-${d}`, { moves: [0], steps: 9, result: { points: 20, hits: 1, rounds: 4 } }]));
 /** Leaves out what Windows adds to the end of a line on its clipboard. */
 const clipboard = (page: Page) => page.evaluate(async () => (await navigator.clipboard.readText()).replaceAll('\r', ''));
-const yourTurn = (page: Page) => expect(page.locator('.prompt h2')).toContainText('Your turn', { timeout: 30_000 });
+const yourTurn = (page: Page) => expect(page.locator('.prompt h2')).toContainText(/Your turn|You begin/, { timeout: 30_000 });
 /** Everything on the table that another player would have to see as well: seats, bids, scores, trump and your cards. */
 const tableOf = async (page: Page) => ({
   seats: await page.locator('.seats [data-seat]').evaluateAll((els) => els.map((el) => `${el.getAttribute('data-seat')}: ${el.textContent}`)),

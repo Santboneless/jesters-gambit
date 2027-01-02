@@ -163,7 +163,7 @@ export function ScoreShield({ score, offline, label }: { score: number; offline?
 /** The dealer's coin. */
 export function DealerCoin() {
   return (
-    <span className="dealer" role="img" title="Dealer" aria-label="Dealer">
+    <span className="dealer" role="img" title="The dealer: the next player goes first" aria-label="Dealer">
       <Sprite rows={DEALER_COIN} smooth />
     </span>
   );

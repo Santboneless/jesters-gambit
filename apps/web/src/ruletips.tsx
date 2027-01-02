@@ -29,6 +29,7 @@ function basics(view: PlayerView): RuleTip[] {
   const c = view.config;
   return [
     { title: 'Points', points: ['Bid how many tricks you will win.', <>Exactly right: <b className="pos">20 + 10 per trick</b>. Wrong: <b className="neg">−10 per trick</b> you were off.</>] },
+    { title: 'Who goes first', points: ['The player after the dealer (the gold coin) bids first and plays the first card.', 'Every round has a new dealer, one seat further on, no matter who won the last trick.', 'Within a round the winner of a trick plays the next card.'] },
     { title: 'Playing a card', points: [
       'Follow the colour that was led if you can. Sorcerers and Jesters are always allowed.',
       ...(c.mayTrumpInsteadOfFollowing ? ['You may also play trump, even if you could follow.'] : []),

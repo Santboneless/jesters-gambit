@@ -24,7 +24,6 @@
 .prefs .sound-bands { grid-template-columns: 120px minmax(0, 1fr); }
 .prefs .sound-label { gap: 10px; }
 .prefs .sound-note { font-size: 17px; }
-.prefs .sound-note.off { display: block; visibility: hidden; }
 .pref-ticks { display: grid; gap: 4px; padding-top: 14px; border-top: 2px solid var(--edge); font-size: 20px; }
 .pref-ticks .check { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
 
@@ -62,6 +61,6 @@
   .prefs-tabs { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
   .prefs-tabs button { padding: 6px 2px 8px; text-align: center; font-size: 17px; }
   .prefs .looks, .keys-list { grid-template-columns: minmax(0, 1fr); }
-  .prefs .sound-row { grid-template-columns: 92px minmax(0, 1fr) 3em; font-size: 19px; }
+  .prefs .sound-row { grid-template-columns: 112px minmax(0, 1fr) 3em; font-size: 19px; }
   .pref-ways button { flex: 1 1 auto; }
 }

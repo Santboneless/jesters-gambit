@@ -1,9 +1,10 @@
-// Speaker button that opens the sound menu: Sound on/off + volume, Music on/off + volume.
+// Speaker button that opens the sound menu: all sound, and below it music, effects and signals, each on/off and how loud.
 // Outside a game it sits in the top-right corner, in a game in the top bar (menu.tsx; the corner is hidden then).
 import { useEffect, useRef, useState } from 'react';
 import { useKeys } from '../keys.ts';
 import { useShortcuts } from '../keymap.ts';
 import { getSoundSettings, play, setSoundSettings, useAudioReady, useBands, useSoundSettings } from './audio.ts';
+import type { SampleName } from './audio.ts';
 
 /** 24×24 pixel speaker; `waves` = 0 (muted, with a cross), 1 or 2. */
 function Speaker({ waves }: { waves: 0 | 1 | 2 }) {
@@ -65,60 +66,40 @@ export function SoundControl({ inBar = false }: { inBar?: boolean }) {
 /** Under the speaker button. */
 const SoundPanel = () => <div className="sound-panel"><Volumes /></div>;
 
-/** The Sound and Music rows, and who plays the music where a theme has more than one band: under the speaker and in Settings. */
+/** One kind of sound: on or off, and how loud. `back`: how loud it is when it is switched on at 0 %. */
+function Row({ label, name, on, volume, back, dim = false, heard, set }: {
+  label: string; name: string; on: boolean; volume: number; back: number;
+  /** All sound is off. */
+  dim?: boolean;
+  /** What is played when it has been changed. */
+  heard?: SampleName; set: (on: boolean, volume: number) => void;
+}) {
+  const plays = on && volume > 0;
+  const sample = () => { if (heard) play(heard); };
+  return (
+    <div className={`sound-row ${dim ? 'dim' : ''}`}>
+      <label className="sound-label sound-music">
+        <input type="checkbox" checked={plays} onChange={(e) => { set(e.target.checked, volume || back); if (e.target.checked) setTimeout(sample, 30); }} />
+        {label}
+      </label>
+      <input type="range" min={0} max={100} step={5} aria-label={name} disabled={!on} value={Math.round(volume * 100)}
+        onChange={(e) => set(on, Number(e.target.value) / 100)} onPointerUp={sample} onKeyUp={sample} />
+      <span className="sound-pct">{plays ? `${Math.round(volume * 100)}%` : 'off'}</span>
+    </div>
+  );
+}
+
+/** All the rows, and who plays the music where a theme has more than one band: under the speaker and in Settings. */
 export function Volumes() {
-  const { muted, volume, music, musicVolume } = useSoundSettings();
+  const { muted, volume, music, musicVolume, effects, effectsVolume, signals, signalsVolume } = useSoundSettings();
   const { bands, playing } = useBands();
-  const off = muted || volume === 0;
+  const dim = muted || volume === 0;
   return (
     <>
-      <div className="sound-row">
-        <label className="sound-label sound-music">
-          <input
-            type="checkbox"
-            checked={!off}
-            onChange={(e) => {
-              setSoundSettings({ muted: !e.target.checked, ...(e.target.checked && volume === 0 ? { volume: 0.7 } : {}) });
-              if (e.target.checked) setTimeout(() => play('select'), 30);
-            }}
-          />
-          Sound
-        </label>
-        <input
-          type="range"
-          min={0}
-          max={100}
-          step={5}
-          aria-label="Sound volume"
-          disabled={muted}
-          value={Math.round(volume * 100)}
-          onChange={(e) => setSoundSettings({ volume: Number(e.target.value) / 100 })}
-          onPointerUp={() => play('chip')}
-          onKeyUp={() => play('chip')}
-        />
-        <span className="sound-pct">{off ? 'off' : `${Math.round(volume * 100)}%`}</span>
-      </div>
-      <div className="sound-row">
-        <label className="sound-label sound-music">
-          <input
-            type="checkbox"
-            checked={music && musicVolume > 0}
-            onChange={(e) => setSoundSettings({ music: e.target.checked, ...(e.target.checked && musicVolume === 0 ? { musicVolume: 0.6 } : {}) })}
-          />
-          Music
-        </label>
-        <input
-          type="range"
-          min={0}
-          max={100}
-          step={5}
-          aria-label="Music volume"
-          disabled={!music}
-          value={Math.round(musicVolume * 100)}
-          onChange={(e) => setSoundSettings({ musicVolume: Number(e.target.value) / 100 })}
-        />
-        <span className="sound-pct">{music && musicVolume > 0 ? `${Math.round(musicVolume * 100)}%` : 'off'}</span>
-      </div>
+      <Row label="All sound" name="Sound volume" on={!muted} volume={volume} back={0.7} heard="chip" set={(on, v) => setSoundSettings({ muted: !on, volume: v })} />
+      <Row label="Music" name="Music volume" {...{ dim }} on={music} volume={musicVolume} back={0.6} set={(on, v) => setSoundSettings({ music: on, musicVolume: v })} />
+      <Row label="Effects" name="Effects volume" {...{ dim }} on={effects} volume={effectsVolume} back={1} heard="play" set={(on, v) => setSoundSettings({ effects: on, effectsVolume: v })} />
+      <Row label="Signals" name="Signals volume" {...{ dim }} on={signals} volume={signalsVolume} back={1} heard="turn" set={(on, v) => setSoundSettings({ signals: on, signalsVolume: v })} />
       {bands.length > 1 && (
         <div className="sound-bands" role="radiogroup" aria-label="Band">
           <span className="sound-label">Band</span>
@@ -131,7 +112,7 @@ export function Volumes() {
         </div>
       )}
       {/* (In Settings it always has its room, so that nothing moves when you switch the sound off.) */}
-      <p className={`sound-note ${muted && music ? '' : 'off'}`}>Music is silent while Sound is off.</p>
+      <p className="sound-note">{dim ? 'Nothing is heard while all sound is off.' : 'Effects: cards, characters, fights. Signals: buttons, your turn, jingles.'}</p>
     </>
   );
 }
