@@ -2595,6 +2595,13 @@ test('themes (D-084): chosen at home, kept after a reload, changed in the middle
   await expect(page.locator('.round').first()).toContainText('Round 1');
 });
 
+/** The music's loudest layer, by where the mood wants them (fx/score.ts), is this one. */
+type Music = { mood: string; at: number | null; layers: Record<string, { level: number; now: number }> };
+const music = (page: Page) => page.evaluate(() => (window as unknown as { __jgAudio(): Music }).__jgAudio());
+async function heard(page: Page, file: string, sounds: boolean) {
+  if (sounds) await expect.poll(async () => { const { layers } = await music(page); return file === 'music-tune' ? (layers[file]?.level ? file : '') : Object.entries(layers).sort((a, b) => b[1].level - a[1].level)[0]?.[0]; }).toBe(file);
+}
+
 test('the Clockwork Court has a band of its own, which takes over in the middle of the tune (D-123)', async ({ browser }) => {
   const page = await openPage(browser);
   await page.addInitScript(() => localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: false, volume: 0.7, music: true, musicVolume: 0.6 })));
@@ -2602,11 +2609,10 @@ test('the Clockwork Court has a band of its own, which takes over in the middle 
   page.on('request', (r) => { if (r.url().includes('/sounds/music-')) asked.push(r.url().split('/').at(-1)!); });
   // Playwright's WebKit for Windows is built without Web Audio: no band plays there. (On Linux, in CI, it has it.)
   const sounds = !(browser.browserType().name() === 'webkit' && process.platform === 'win32');
-  const band = () => page.evaluate(() => (window as unknown as { __jgAudio(): { track: { file: string } | null } }).__jgAudio().track?.file);
-  const hear = async (file: string) => { if (sounds) await expect.poll(band).toBe(file); };
+  const hear = (file: string) => heard(page, file, sounds);
   await page.goto(server.url);
   await openLook(page);
-  await hear('music-loop');
+  await hear('music-tune');
   await page.getByRole('radio', { name: /The Clockwork Court/ }).click();
   await expect(page.getByRole('radio', { name: /The Clockwork Court/ })).toBeChecked();
   await hear('music-loop-clockwork');
@@ -2629,8 +2635,7 @@ for (const [w, h] of [[1366, 768], [390, 844]] as const) {
     // Playwright's WebKit for Windows is built without Web Audio: no band plays there. (On Linux, in CI, it has it.)
     // What the panel shows and remembers has to be right there too.
     const sounds = !(browser.browserType().name() === 'webkit' && process.platform === 'win32');
-    const plays = () => page.evaluate(() => (window as unknown as { __jgAudio(): { track: { file: string } | null } }).__jgAudio().track?.file);
-    const hear = async (file: string) => { if (sounds) await expect.poll(plays).toBe(file); };
+    const hear = (file: string) => heard(page, file, sounds);
     const panel = page.locator('.sound-panel');
     const speaker = page.getByRole('button', { name: 'Sound and music settings' });
     const machine = panel.getByRole('radio', { name: 'Steam machine' });

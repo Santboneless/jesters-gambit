@@ -22,24 +22,30 @@ To add a new sound name, add the file to `convert.sh`, then add the name to `FIL
 
 ## Background music
 
-"Tavern of Tricks": one original tune in two arrangements, synthesised by `tools/music/compose.py`
-(Python 3 with numpy + scipy, plus ffmpeg). No samples.
+"Tavern of Tricks", synthesised by `tools/music/layers.py` (Python 3 with numpy + scipy, plus ffmpeg). No samples. It is one
+piece of 24 bars in 7/4 (106.8 s), in nine layers of the same length that the game fades in and out while it goes on (D-210):
 
-| File | Plays | Arrangement |
-|---|---|---|
-| `music-loop.mp3` | home, lobby, solo setup | `menu()`: swung drums, walking bass, electric piano, lute, a warbling synth lead |
-| `music-game.mp3` | at the game table | `table()`: soft pads, harp, tick-tock, deep bass, a music box with bits of the tune |
+| File | Layer |
+|---|---|
+| `music-keys.mp3`, `music-pad.mp3` | electric piano; soft synth with the hiss and crackle of a tape |
+| `music-bass.mp3`, `music-drums.mp3` | round synth bass; the steady drive |
+| `music-tune.mp3` | the lead: the old tune, then a new one that answers it |
+| `music-tick.mp3` | the table: a clock, and a harp that remembers bits of the old tune |
+| `music-story.mp3` | the story: both tunes on a music box and a flute |
+| `music-boss.mp3`, `music-rage.mp3` | a fight: war drums, growl and horns; arpeggio and strings when somebody has little life left |
 
 ```
 pip install numpy scipy
-python tools/music/compose.py             # rewrites both files
-python tools/music/compose.py --wav DIR   # also writes WAV files to listen to
+python tools/music/layers.py              # rewrites all layers
+python tools/music/layers.py keys bass    # only these
+python tools/music/layers.py --loud       # how loud each mix is, measured
+node native/tools/sounds.mjs              # then the same for C#
 ```
 
-Both have the same bars and chords at the same time, so the game fades from one to the other on the beat. How loud the
-music is next to the effects, and how much it ducks under each effect, is set in `TRACKS` and `DUCK` in
-`apps/web/src/fx/audio.ts`. Chords: `PROG`/`CHORDS`; tune: `MELODY`; how loud each instrument is: the numbers in `menu()`
-and `table()`. Keep 36 bars at 96 BPM = 90 s (or change `MUSIC_LOOP` in `audio.ts`).
+Which layer plays where, and how loud, is the table in `apps/web/src/fx/score.ts`; where you are, every page and table says with
+`useMusic` (C#: `Mood`). How much the music ducks under each effect is `DUCK` in `apps/web/src/fx/audio.ts`. In the browser's
+console `__jgAudio()` shows the mood and the layers. `tools/music/compose.py` is the tune as it was first written; the bands of the
+Clockwork Court (`clockwork.py`, `airship.py`) play that one, each in a lively and a calm version, which the same table mixes.
 
 ## The cards' sounds
 

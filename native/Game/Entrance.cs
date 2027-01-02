@@ -7,6 +7,7 @@ using Engine;
 using static Draw;
 
 public sealed class Entrance : Cover {
+    public override string? Mood => "boss-calm";
     /// <summary>In ms. The sounds are made for the same times (tools/entrances.mjs).</summary>
     const int Arrive = 400, Burst = 860, Name = 1060, Heading = 1420, Greeting = 1560;
     /// <summary>The boss has been here before: out of its window, a bang, a name.</summary>
@@ -181,6 +182,7 @@ public sealed class Entrance : Cover {
 
 /// <summary>You against the boss: two walls slam together, clash, and part to show the table.</summary>
 public sealed class Versus : Cover {
+    public override string? Mood => "boss-play";
     const int Shut = 270, Clash = 660, Under = 1500, Part = 1660, End = 2080;
     static readonly Tint yours = new("", "#c98a2b", "#6b3f14", "#ffd873", "#fff2b0"), yoursToo = new("", "#3d6fc4", "#1c3568", "#9cc3ff", "#e3eeff");
     readonly Boss boss, chosen;

@@ -201,7 +201,6 @@ public sealed unsafe class App {
             Sound.Dress();
             if (!Theme.Teaching) Tidy();
         }
-        Sound.Scene = next is Table or SealedTable ? Sound.Tune.Game : Sound.Tune.Menu;
     }
     public void Go(IScreen next) {
         Uncover();
@@ -407,6 +406,7 @@ public sealed unsafe class App {
         Cover?.Step();
         screen.Frame(ms);
         Cover?.Show();
+        Sound.Mood = Cover?.Mood ?? screen.Mood;
         if (Cover is null) Secrets.Show(this);
         if (question is { } asks) using (Ui.Layer(3)) asks(); // also over the buttons of an example
         Honours.Notes(this, Cover is null && screen is not Title && screen is not (Table { Rests: false } or SealedTable { Rests: false }), (screen as Table)?.Parts ?? (screen as SealedTable)?.Parts);
@@ -604,6 +604,7 @@ public sealed unsafe class App {
                     case "key": app.Ui.KeyDown(what switch { "left" => Key.Left, "right" => Key.Right, "up" => Key.Up, "down" => Key.Down, "enter" => Key.Enter, "space" => Key.Space, "esc" => Key.Esc, "back" => Key.Back, "pagedown" => Key.PageDown, "home" => Key.Home, "end" => Key.End, "tab" => Key.Next, _ => Shortcut.Named(what) is > 0 and var named ? named : what[0] }); Step(3); break;
                     case "roll": app.Ui.Roll(-float.Parse(what, System.Globalization.CultureInfo.InvariantCulture)); Step(30); break;
                     case "real": real = what != "off"; break;
+                    case "mood": if (app.Sound.Mood != what) throw new InvalidOperationException($"the music is {app.Sound.Mood}, not {what}"); break;
                     case "act" when app.screen is SealedTable fate:
                         while (fate.View.Turn is { } turn && turn != fate.View.You) Step();
                         for (var (was, i) = (Stands(), 0); i < 300 && Stands() == was; i++) Act(Level.Hard, i);

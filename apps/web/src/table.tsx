@@ -16,7 +16,7 @@ import { Narrator } from './narrator.tsx';
 import { reducedMotion, useCountUp, usePulse, useTimers } from './art/motion.ts';
 import { fromDealer, leanTo, takeFrom, useCloseUp, useDeal } from './feel.ts';
 import { useDrag } from './drag.ts';
-import { play } from './fx/audio.ts';
+import { play, useMusic } from './fx/audio.ts';
 import { CoinDraw, useTosses } from './cointoss.tsx';
 import { crackURL } from './art/crack.ts';
 import { Ribbon, bidVerdict, useStakes } from './stakes.tsx';
@@ -32,7 +32,7 @@ import { TurnWheel } from './turnwheel.tsx';
 import { useTrumpReveal } from './trumpreveal.tsx';
 import { TableScene } from './tablescene.tsx';
 import { dealSounds, roundEndEffects, useCardLanding, useTrickShow } from './trickshow.ts';
-import { atTable, BidPips, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useBarOverflow, useLowWindow, useSeating, useShortScreen, leadsAfter } from './shell.tsx';
+import { BidPips, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useBarOverflow, useLowWindow, useSeating, useShortScreen, leadsAfter } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
 import { BOT_PLAYING } from './bots.tsx';
 import { NewAchievements, newsWords, useAchievements } from './achievements.tsx';
@@ -241,6 +241,9 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
   const { cards: trickCards, mode: trickMode, winner, said, endHolding } = show;
   /** The last trick is gone, and in a battle the blow has landed: time for the results. */
   const results = roundOver && !endHolding && !blow;
+  // The music leans back for bids and results, and forward while cards are played (fx/score.ts). It waits for the last trick and
+  // for the blow, like the results: nobody hears early how it ends.
+  useMusic(fight ? 'boss' : 'table', results && view.phase !== 'duel' ? 'rest' : view.phase === 'playing' || roundOver ? 'play' : 'calm', !fight && view.config.rounds > 1 && view.round === view.config.rounds);
   useEffect(() => setTrickGone(results), [results]);
   /** The tricks as the table shows them: the last one counts once it has been said who won it. */
   const shownWon = (p: { id: string; tricksWon: number }) => p.tricksWon - (winner === p.id && !said && !(roundOver && !endHolding) ? 1 : 0);
@@ -291,11 +294,7 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
   const handRef = useRef<HTMLElement>(null);
 
   // ---- sound + particles -------------------------------------------------------------------
-  // At the table the calmer "thinking" music plays; leaving the table goes back to the menu music.
-  useEffect(() => {
-    warmUp();
-    return atTable();
-  }, []);
+  useEffect(warmUp, []);
   const tableRef = useRef<HTMLDivElement>(null);
   useCardLanding(trickCards, tableRef);
   const dealt = { order: fromDealer(view.players), you: hotseat ? view.currentPlayer : view.you };

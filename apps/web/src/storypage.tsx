@@ -16,6 +16,7 @@ import type { Progress } from './story.ts';
 import { taleNow, wasTold } from './tales.ts';
 import { LessonButton, WatchButton } from './watch.tsx';
 import './storypage.css';
+import { useMusic } from './fx/audio.ts';
 
 /** "the Quarry", inside of a sentence. */
 const within = (place: string) => place.replace(/^The /, 'the ');
@@ -75,6 +76,7 @@ export function StoryPage({ progress, level, levelName, picker, waits, onMeet, o
   onRead: () => void; onShelf: () => void;
   onBack: () => void;
 }) {
+  useMusic('story');
   const list = listed(progress).map((b) => inCostume(b));
   const all = list.length > WAY.length;
   const here = (b: Boss) => progress[b.id]?.stars[level] ?? 0;

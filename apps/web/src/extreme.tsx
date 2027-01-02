@@ -33,14 +33,14 @@ import type { Coach } from './table.tsx';
 import { usePulse, useTimers } from './art/motion.ts';
 import { fromDealer, leanTo, takeFrom, useCloseUp, useDeal } from './feel.ts';
 import { useDrag } from './drag.ts';
-import { play } from './fx/audio.ts';
+import { play, useMusic } from './fx/audio.ts';
 import { warmUp } from './fx/cardsounds.ts';
 import { GameMenu } from './menu.tsx';
 import { Sheet } from './scores.tsx';
 import { TurnWheel } from './turnwheel.tsx';
 import { TableScene } from './tablescene.tsx';
 import { dealSounds, roundEndEffects, useCardLanding, useTrickShow } from './trickshow.ts';
-import { atTable, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useBarOverflow, useLowWindow, useSeating, useShortScreen } from './shell.tsx';
+import { BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useBarOverflow, useLowWindow, useSeating, useShortScreen } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
 import type { RuleTip } from './ruletips.tsx';
 import { NewAchievements, newsWords, useAchievements } from './achievements.tsx';
@@ -234,10 +234,8 @@ export function ExtremeTable({ view, onAction, error, menu, late, roundOverExtra
   const handRef = useRef<HTMLElement>(null);
 
   // ---- sounds and effects, as at the other table (D-015) ----
-  useEffect(() => {
-    warmUp();
-    return atTable();
-  }, []);
+  useEffect(warmUp, []);
+  useMusic('table', ended && !show.endHolding ? 'rest' : view.phase === 'predict' ? 'calm' : 'play', view.round === view.config.rounds && view.config.rounds > 1);
   useCardLanding(trickCards, root);
   const deal = { order: fromDealer(view.players), you: me };
   useDeal({ on: dealing, round: view.round, table: root, back: backRef, ...deal });

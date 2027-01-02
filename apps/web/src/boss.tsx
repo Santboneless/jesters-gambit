@@ -28,7 +28,7 @@ import { PACKS, chosenLook, inCostume, say as inLook } from './art/theme.ts';
 import { BossEntrance, Versus } from './bossentrance.tsx';
 import { reducedMotion, useCountUp, useTimers } from './art/motion.ts';
 import { loadName } from './connection.ts';
-import { play } from './fx/audio.ts';
+import { play, useLowLife, useMusic } from './fx/audio.ts';
 import { blowEffect, lifeEffect } from './fx/cardfx.ts';
 import { tremble } from './fx/tremble.ts';
 import { hitSound } from './fx/synth.ts';
@@ -289,6 +289,7 @@ export function Meet({ boss, arriving, said, place, level = 'medium', onLevel, s
   /** The Sorcerer: his entrance again. */
   onSummon?: () => void;
 }) {
+  useMusic('boss', 'calm');
   const [line] = useState(() => said ?? pick(boss.lines.greet));
   const [cue, setCue] = useState(arriving ? -1 : 0);
   const was = useRef(arriving);
@@ -573,6 +574,7 @@ function BattleBar({ boss, yourName, battle, waits, quick, from, history, coin, 
   const at = blows[shown - 1];
   const b = { you: at?.you ?? from, boss: at?.boss ?? battle.max.boss, max: battle.max, risen: battle.risen && blows.slice(0, shown).some((x) => x.rose) };
   const ended = battle.winner !== null && shown === battle.blows.length;
+  useLowLife(!ended && [b.you / b.max.you, b.boss / b.max.boss].some((share) => share > 0 && share <= LOW));
   // The coin has decided: the last word.
   useEffect(() => { if (coin) setSay({ id: -1, text: pick(boss.lines[coin === YOU_ID ? 'lose' : 'win']) }); }, [coin]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -628,6 +630,8 @@ const shakeBar = (bar: Element | null, far: number, delay: number) => bar?.anima
 
 /** The bar takes this long to its new length (.life-fill in styles.css), and crumbles on the way (D-102). */
 const LIFE_MS = 700;
+/** Less than this share of a life is little: the bar turns red, and the music gets restless. */
+const LOW = 0.3;
 function Life({ who, name, now, max, hit, healed = 0, blow }: { who: 'you' | 'boss'; name: string; now: number; max: number; hit: number; healed?: number; blow: number }) {
   const share = now / max;
   const own = useTitle();
@@ -640,7 +644,7 @@ function Life({ who, name, now, max, hit, healed = 0, blow }: { who: 'you' | 'bo
   }, [share]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = useCountUp(now, LIFE_MS);
   return (
-    <div className={`life ${who} ${share <= 0.3 ? 'low' : ''}`}>
+    <div className={`life ${who} ${share <= LOW ? 'low' : ''}`}>
       <span className="life-name">{name}{title && <span className="life-title" aria-hidden="true">, {title}</span>}</span>
       <span className="life-num"><b>{big(shown)}</b> / {big(max)}</span>
       <span className="life-bar" ref={bar} role="meter" aria-label={`Life: ${name}`} aria-valuenow={now} aria-valuemin={0} aria-valuemax={max}>

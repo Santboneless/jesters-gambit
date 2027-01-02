@@ -23,7 +23,6 @@ import type { Card, PlayedCard, Suit } from '@wizard/game-engine';
 import { Sprite, SuitIcon, SUIT_NAME, suitVars } from './art/Pixel.tsx';
 import { BOT_ICON } from './art/data.ts';
 import { LivingCard } from './art/LivingCard.tsx';
-import { setMusicScene } from './fx/audio.ts';
 import { PixelCard, cardName } from './art/PixelCard.tsx';
 import { reducedMotion } from './art/motion.ts';
 
@@ -32,20 +31,13 @@ export function useGameScreen(): void {
   useLayoutEffect(() => bodyClass('game-screen'), []);
 }
 
-// The tutorial can be open on top of a running game: two tables at once. The body classes and the table music go only
+// The tutorial can be open on top of a running game: two tables at once. The body classes go only
 // when the last one leaves.
 const classCount: Record<string, number> = {};
 export function bodyClass(name: string): () => void {
   classCount[name] = (classCount[name] ?? 0) + 1;
   document.body.classList.add(name);
   return () => { if (--classCount[name]! === 0) document.body.classList.remove(name); };
-}
-let tables = 0;
-/** At a table the calmer "thinking" music plays. Returns how to leave it. */
-export function atTable(): () => void {
-  tables++;
-  setMusicScene('game');
-  return () => { if (--tables === 0) setMusicScene('menu'); };
 }
 
 /** The page title as the app sets it (index.html). */

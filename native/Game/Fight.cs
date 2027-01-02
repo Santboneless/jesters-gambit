@@ -21,6 +21,9 @@ public sealed class Fight {
     public static string TitleOf(Boss b, Difficulty l) => $"Battle: {b.Name}, {l}";
     public bool Tossed => Drawn && Over;
     public int Stars => state.Stars;
+    /// <summary>Somebody has little life left, as far as the bars show it; then the music gets restless.</summary>
+    public bool Low => seen.Won is null && Little(seen.YourLife, Boss.Life.You) | Little(seen.BossLife, Boss.Life.Boss);
+    static bool Little(long life, long of) => life > 0 && life <= of * .3;
     public string Lives => $"{state.YourLife} {state.BossLife}";
     bool written;
 

@@ -152,6 +152,8 @@ public sealed partial class SealedTable : IScreen {
     bool Announcing => herald is { } h && now < h.At + h.Ms - 200;
     /// <summary>The round is over and its last trick has gone: time for the results.</summary>
     bool Results => v.Turn is null && !Holding;
+    /// <summary>As at the other table (Table.cs).</summary>
+    public string Mood => Results ? "table-rest" : v.Phase == SealedPhase.Predict ? "table-calm" : v.Round == v.Config.Rounds ? "table-last" : "table-play";
     /// <summary>What counts on the plates and in the pool now.</summary>
     SealedView Now => !Said && before is not null ? before : v;
 

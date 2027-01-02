@@ -361,10 +361,12 @@ wait 900
 shot 21-name
 until fight
 wait 500
+mood boss-calm
 shot 22-boss
 # You against him.
 click fight
 wait 900
+mood boss-play
 shot 23-versus
 play
 wait 3500
@@ -374,6 +376,7 @@ told
 wait 200
 click list
 wait 400
+mood story
 shot 25-story
 # The second time he is quick about it, and a click or any key is enough to see no more of it.
 click boss:goblin
@@ -778,6 +781,7 @@ click copy
 copied Jester's Gambit, the Road (Easy)
 click on
 until set
+mood road
 click road:Endless
 click best
 wait 300
@@ -1238,9 +1242,12 @@ seed 3
 story king easy
 until bid:*
 wait 500
+# The music goes with the game (D-210): bids, cards, results.
+mood boss-calm
 shot x-king
 play 1
 wait 1500
+mood boss-rest
 shot x-king-round
 key s
 wait 200

@@ -1,7 +1,9 @@
 // Sound manager: Web Audio, one master volume, mute, settings remembered per browser.
 // Browsers only allow sound after a user gesture, so the context starts on the first tap/click/key.
-import { useSyncExternalStore } from 'react';
+import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { desktop, storage } from '../platform.ts';
+import { moodOf, TAVERN } from './score.ts';
+import type { Layer, Moment, Mood, Place, Score } from './score.ts';
 
 export type SampleName =
   | 'play' | 'deal' | 'shuffle' | 'sweep' | 'chip' | 'coins' | 'page'
@@ -73,34 +75,35 @@ let musicBus: GainNode | null = null;
 let musicGain: GainNode | null = null;
 
 // ---- background music ---------------------------------------------------------------------
-// One tune in two arrangements (tools/music, D-063): a lively one for the menus and a calm one for the
-// game table, with the same bars and chords at the same time. So a change of scene fades into the other
-// arrangement at the same spot, on the beat. A look can bring bands of its own for both (setBands). Each file is a 90 s loop with 0.5 s of wrap-around padding on
-// each side; we loop between 0.5 s and 90.5 s: seamless whatever start delay the MP3 decoder adds.
+// The music is a set of layers that are all the same piece with the same bars (D-210): score.ts says which of them play where.
+// They run side by side on one clock, and a change of mood only moves their levels, so the music goes on while it turns from the
+// menu into a table, a fight or the story. A look can bring bands of its own (setBands). Each file is a loop with 0.5 s of
+// wrap-around padding on each side: seamless whatever start delay the MP3 decoder adds.
 //
 // Keeping the music out of the way of the sound effects:
 // - it has its own path to the speakers, so it never pushes the effects into the limiter;
 // - an EQ dip around 2.5 kHz leaves room for card and coin sounds;
 // - it ducks (dips briefly) under every card played and under the round jingles.
-export type MusicScene = 'menu' | 'game';
-type Track = { file: string; level: number };
-export type Tunes = Record<MusicScene, Track>;
-/** Who plays the tune in a look; `name` is what the sound panel calls them. */
-export type Band = { id: string; name: string; tunes: Tunes };
-export const TUNES: Tunes = {
-  menu: { file: 'music-loop', level: 0.45 },
-  game: { file: 'music-game', level: 0.55 },
-};
+/** Who plays in a look; `name` is what the sound panel calls them. */
+export type Band = { id: string; name: string; score: Score };
 const MUSIC_PAD = 0.5;
-const MUSIC_LOOP = 90;
-const FADE = 1.8;
+/** 32 000 samples a second hold all there is in the music, and take a third less memory than the speakers' own rate. */
+const MUSIC_RATE = 32000;
+/** Seconds after which two thirds of a change are done: what gets louder comes with the next beat, what gets quieter takes its time. */
+const [RISE, FALL] = [0.45, 1.1];
+/** A layer nobody hears for so long leaves the memory (7 to 27 MB each); its file is kept. */
+const FORGET_S = 45;
 
-let scene: MusicScene = 'menu';
-const HOUSE: readonly Band[] = [{ id: 'tavern', name: 'Tavern band', tunes: TUNES }];
+const HOUSE: readonly Band[] = [{ id: 'tavern', name: 'Tavern band', score: TAVERN }];
 let bands = HOUSE;
-let tunes = TUNES;
-let playing: { track: Track; src: AudioBufferSourceNode; gain: GainNode; since: number } | null = null;
-let starting: Track | null = null;
+let score = TAVERN;
+let mood: Mood = 'menu';
+/** When the first bar was (or would have been) played, by the clock of `ctx`; null: nothing plays yet. */
+let since: number | null = null;
+type Voice = { src: AudioBufferSourceNode; gain: GainNode; level: number; quiet: ReturnType<typeof setTimeout> | null };
+const voices = new Map<Layer, Voice>();
+const coming = new Set<Layer>();
+const files = new Map<string, Promise<ArrayBuffer | null>>();
 let ducked = 1;
 let duckTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -111,46 +114,124 @@ function musicTarget(): number {
 function applyMusic(timeConstant = 0.3) {
   if (!ctx || !musicGain) return;
   musicGain.gain.setTargetAtTime(musicTarget(), ctx.currentTime, timeConstant);
-  if (settings.music && playing?.track !== tunes[scene]) void startScene();
 }
 
-/** Starts the current scene's track, cross-fading from whatever was playing. */
-async function startScene() {
-  const want = tunes[scene];
-  if (!ctx || !musicGain || starting === want) return;
-  starting = want;
-  const buf = await fetchBuffer(want.file);
-  if (starting === want) starting = null;
-  if (!buf || !ctx || !musicGain || tunes[scene] !== want || !settings.music) return;
-  if (playing?.track === want) return;
-  const old = playing;
-  if (old) {
-    old.gain.gain.setTargetAtTime(0, ctx.currentTime, FADE / 3);
-    old.src.stop(ctx.currentTime + FADE * 2);
+const fileOf = (layer: Layer): Promise<ArrayBuffer | null> => {
+  const known = files.get(layer.file);
+  if (known) return known;
+  const p = fetch(`/sounds/${layer.file}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : null), () => null);
+  files.set(layer.file, p);
+  // (A file that didn't come is asked for again at the next change.)
+  void p.then((data) => { if (!data && files.get(layer.file) === p) files.delete(layer.file); });
+  return p;
+};
+async function unpacked(layer: Layer): Promise<AudioBuffer | null> {
+  const data = await fileOf(layer);
+  if (!data || !ctx) return null;
+  // (Unpacking takes the data away, so it gets a copy.)
+  try { return await new OfflineAudioContext(layer.wide ? 2 : 1, 1, MUSIC_RATE).decodeAudioData(data.slice(0)); }
+  catch { return ctx.decodeAudioData(data.slice(0)).catch(() => null); }
+}
+
+/** Brings every layer to where the mood wants it, and starts those that don't play yet at the same spot as the others. */
+function mix() {
+  if (!ctx || !settings.music) return;
+  for (const layer of score.layers) {
+    const want = layer.at[mood] ?? 0;
+    const voice = voices.get(layer);
+    if (voice) level(layer, voice, want);
+    else if (want && !coming.has(layer)) void join(layer);
   }
+}
+function level(layer: Layer, voice: Voice, want: number) {
+  if (voice.level === want) return;
+  const now = ctx!.currentTime;
+  const louder = want > voice.level;
+  // Only what was still to come is called off: a change that is under way goes on from where it is.
+  voice.gain.gain.cancelScheduledValues(now);
+  voice.gain.gain.setTargetAtTime(want, louder ? now + score.beat - ((now - since!) % score.beat) : now, louder ? RISE : FALL);
+  voice.level = want;
+  if (voice.quiet) clearTimeout(voice.quiet);
+  voice.quiet = want ? null : setTimeout(() => { end(voice, 0); voices.delete(layer); }, FORGET_S * 1000);
+}
+async function join(layer: Layer) {
+  const of = score;
+  coming.add(layer);
+  const buffer = await unpacked(layer);
+  coming.delete(layer);
+  const want = layer.at[mood] ?? 0;
+  if (!buffer || !ctx || !musicGain || of !== score || !want || !settings.music || voices.has(layer)) return;
   const src = ctx.createBufferSource();
-  src.buffer = buf;
-  src.loop = true;
-  src.loopStart = MUSIC_PAD;
-  src.loopEnd = Math.min(buf.duration, MUSIC_PAD + MUSIC_LOOP);
+  Object.assign(src, { buffer, loop: true, loopStart: MUSIC_PAD, loopEnd: Math.min(buffer.duration, MUSIC_PAD + of.loop) });
   const gain = ctx.createGain();
-  gain.gain.setValueAtTime(0, ctx.currentTime);
-  gain.gain.setTargetAtTime(want.level, ctx.currentTime, FADE / 3);
-  src.connect(gain).connect(musicGain);
-  // `since`: when the loop's first bar was (or would have been) played, shared by all arrangements.
   const at = ctx.currentTime + 0.05;
-  const since = old ? old.since : at;
-  src.start(at, MUSIC_PAD + ((at - since) % MUSIC_LOOP));
-  playing = { track: want, src, gain, since };
+  since ??= at;
+  gain.gain.setValueAtTime(0, ctx.currentTime);
+  gain.gain.setTargetAtTime(want, at, RISE);
+  src.connect(gain).connect(musicGain);
+  src.start(at, MUSIC_PAD + ((at - since) % of.loop));
+  voices.set(layer, { src, gain, level: want, quiet: null });
+}
+function end(voice: Voice, fade: number) {
+  if (voice.quiet) clearTimeout(voice.quiet);
+  const now = ctx!.currentTime;
+  voice.gain.gain.cancelScheduledValues(now);
+  voice.gain.gain.setTargetAtTime(0, now, fade / 3);
+  voice.src.stop(now + fade * 2);
+  setTimeout(() => voice.gain.disconnect(), fade * 2000 + 200);
 }
 
-/** Switches between the menu music and the game-table music (cross-fade). */
-export function setMusicScene(next: MusicScene) {
-  scene = next;
-  applyMusic();
+// Where you are: every page or table that has music of its own takes a seat while it is there, and the last one that came is heard
+// (the tutorial can be open on top of a running game). Without any it is the menu.
+type Seat = { place: Place; moment: Moment; tight: boolean };
+const seats: Seat[] = [];
+/** How many life bars are nearly empty. */
+let low = 0;
+let settling: ReturnType<typeof setTimeout> | null = null;
+/** What is likely to be heard next is fetched in time. */
+const NEXT: Record<Place, readonly Mood[]> = { menu: ['table-calm', 'story'], story: ['boss-play'], road: ['boss-play'], table: ['table-last'], boss: ['boss-low', 'road'] };
+let ahead: ReturnType<typeof setTimeout> | null = null;
+function moved() {
+  // One page goes before the next one comes: only what is left after that counts.
+  settling ??= setTimeout(() => {
+    settling = null;
+    const { place, moment, tight } = seats.at(-1) ?? { place: 'menu', moment: 'play', tight: false };
+    const next = moodOf(place, moment, tight || (place === 'boss' && low > 0));
+    if (next === mood) return;
+    mood = next;
+    mix();
+    lookAhead(place);
+  }, 50);
+}
+function lookAhead(place: Place) {
+  if (ahead) clearTimeout(ahead);
+  ahead = setTimeout(() => {
+    if (ctx?.state === 'running' && settings.music && !settings.muted) for (const l of score.layers) if (NEXT[place].some((m) => l.at[m])) void fileOf(l);
+  }, 4000);
+}
+/** While this is on the screen, its music plays. */
+export function useMusic(place: Place, moment: Moment = 'play', tight = false): void {
+  const seat = useRef<Seat | null>(null);
+  useLayoutEffect(() => {
+    const mine: Seat = { place, moment, tight };
+    seats.push(mine);
+    seat.current = mine;
+    moved();
+    return () => { seats.splice(seats.indexOf(mine), 1); moved(); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { Object.assign(seat.current!, { place, moment, tight }); moved(); }, [place, moment, tight]);
+}
+/** Somebody in this fight has little life left, as far as the bars show it. */
+export function useLowLife(on: boolean): void {
+  useLayoutEffect(() => {
+    if (!on) return;
+    low++;
+    moved();
+    return () => { low--; moved(); };
+  }, [on]);
 }
 
-/** Another theme's bands (D-123, D-125): the one that was chosen plays the same tune. */
+/** Another theme's bands (D-123, D-125). */
 export function setBands(next: readonly Band[] = HOUSE) {
   bands = next;
   strikeUp();
@@ -160,14 +241,16 @@ export function setBands(next: readonly Band[] = HOUSE) {
 /** The one that was chosen, or the first. */
 export const chosenBand = (all: readonly Band[], id: string): Band => all.find((b) => b.id === id) ?? all[0]!;
 
-/** Who should be playing now takes over in the middle of the bar. */
+/** Who should be playing now takes over: in the middle of the bar if it is the same piece, else from its beginning. */
 function strikeUp() {
-  const next = chosenBand(bands, settings.band).tunes;
-  if (next === tunes) return;
-  // 90 seconds of music are 30 MB of memory: the other band's leave it.
-  for (const { file } of Object.values(tunes)) for (const known of [buffers, loading]) known.delete(file);
-  tunes = next;
-  applyMusic();
+  const next = chosenBand(bands, settings.band).score;
+  if (next === score) return;
+  for (const v of voices.values()) end(v, 1.8);
+  voices.clear();
+  for (const { file } of score.layers) files.delete(file);
+  if (next.loop !== score.loop) since = null;
+  score = next;
+  mix();
 }
 
 /** Dips the music to `level` (0–1) for `seconds`, so a sound effect stands out. */
@@ -215,6 +298,7 @@ export function setSoundSettings(next: Partial<SoundSettings>) {
   applyVolume();
   strikeUp();
   applyMusic();
+  mix();
   listeners.forEach((l) => l());
 }
 
@@ -281,7 +365,8 @@ function unlock() {
     musicGain.connect(musicBus);
     Object.values(FILES).flat().forEach((f) => void fetchBuffer(f));
     ctx.onstatechange = () => notifyReady();
-    if (settings.music) void startScene();
+    mix();
+    lookAhead('menu');
   }
   if (ctx.state === 'suspended') void ctx.resume().then(notifyReady, () => {});
   notifyReady();
@@ -294,7 +379,10 @@ if (typeof window !== 'undefined') {
     master: master?.gain.value,
     musicBus: musicBus?.gain.value,
     music: musicGain?.gain.value,
-    track: playing ? { file: playing.track.file, level: playing.gain.gain.value } : null,
+    mood,
+    at: since === null ? null : (ctx!.currentTime - since) % score.loop,
+    // Every layer that runs: where it is going, and where it is.
+    layers: Object.fromEntries([...voices].map(([l, v]) => [l.file, { level: v.level, now: v.gain.gain.value }])),
     settings,
   });
 }

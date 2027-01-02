@@ -212,6 +212,18 @@ test('with everything moving: letter by letter, whoever is faster has it all at 
   await expect(book(page)).toHaveCount(0);
 });
 
+test('a book that was taken from the shelf opens, also when Escape comes in the same moment', async ({ browser }) => {
+  const page = await openPage(browser);
+  await page.goto(`${server.url}/#story`);
+  await expect(page.locator('.shelf-book').first()).toBeVisible();
+  await page.evaluate(() => {
+    document.querySelector<HTMLElement>('.shelf-book')!.click();
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
+  });
+  await expect(book(page)).toBeVisible();
+  expect(page.url()).toContain('#story');
+});
+
 test('the story begins anew for everybody, once: the Road and what was unlocked stay (D-206)', async ({ browser }) => {
   const road = JSON.stringify({ run: null, best: { medium: { bosses: 4, points: 10, damage: 512 } }, last: null });
   const old = {
@@ -222,6 +234,7 @@ test('the story begins anew for everybody, once: the Road and what was unlocked 
   await page.goto(`${server.url}/#story`);
   await expect(page.getByText('The tale has been written anew')).toBeVisible();
   await button(page, /^The Old Kingdom/).click();
+  await expect(book(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByText('0 of 16 beaten')).toBeVisible();
   await expect(page.locator('.boss-tile:enabled')).toHaveCount(1);

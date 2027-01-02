@@ -22,6 +22,7 @@ import { Spoken } from './spoken.tsx';
 import { taleNow } from './tales.ts';
 import type { Chapter, Page } from './tales.ts';
 import './book.css';
+import { useMusic } from './fx/audio.ts';
 
 type G = CanvasRenderingContext2D;
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
@@ -121,6 +122,7 @@ const LIST = -1;
  * opens at its list, and the pages are those of the chapters. `onTold`: a piece of the tale is over; `onDone`: the book is shut.
  */
 export function Book({ pages, last, chapters, onTold, onDone }: { pages: readonly Page[]; last: string; chapters?: readonly Chapter[]; onTold?: (what: string) => void; onDone: () => void }) {
+  useMusic('story');
   const look = chosenLook();
   const L = useLayout();
   useOver();
@@ -388,12 +390,16 @@ function Cover({ look, w, h, z }: { look: LookId; w: number; h: number; z: numbe
 
 /** Two books, one for each look. Whoever opens one puts that look on. `again`: not for the first time; `anew`: the old story is gone (D-206). */
 export function Shelf({ again = false, anew = false, onOpen, onBack }: { again?: boolean; anew?: boolean; onOpen: (look: LookId) => void; onBack: () => void }) {
+  useMusic('story');
   const { z, W, H } = useLayout();
   useOver();
   useEffect(() => { root.current!.querySelector<HTMLElement>('.shelf-book.worn')?.focus({ preventScroll: true }); }, []);
   const root = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLDivElement>(null);
   const [taken, setTaken] = useState<LookId | null>(null);
+  /** A book is on its way: until it is open nothing leads back any more, or it would open over the home page. */
+  const taking = useRef(false);
+  const back = () => { if (!taking.current) onBack(); };
   const [lost, setLost] = useState(false);
   const wide = W * z >= 640;
   /** Below the board: a name and a line. */
@@ -408,15 +414,16 @@ export function Shelf({ again = false, anew = false, onOpen, onBack }: { again?:
   const ground = useRef<HTMLCanvasElement>(null);
   useEffect(() => { ground.current!.getContext('2d')!.drawImage(paintShelf(W, H, board), 0, 0); }, [W, H, board]);
   const take = (look: LookId) => {
-    if (taken) return;
+    if (taking.current) return;
+    taking.current = true;
     setTaken(look);
     setLost(false);
     bookSound('book-out', 0.9);
     // While it is taken out the look is loaded, if it isn't there yet, and its pictures after it.
     const time = new Promise<void>((done) => setTimeout(done, reducedMotion() ? 0 : BOOK_MS.taken));
-    Promise.all([setLook(look), time]).then(() => { void loadPlaces(look).catch(() => {}); onOpen(look); }, () => { setTaken(null); setLost(true); });
+    Promise.all([setLook(look), time]).then(() => { void loadPlaces(look).catch(() => {}); onOpen(look); }, () => { taking.current = false; setTaken(null); setLost(true); });
   };
-  useKeys({ Escape: onBack, ...onArrows((a) => {
+  useKeys({ Escape: back, ...onArrows((a) => {
     const all = [...root.current!.querySelectorAll<HTMLElement>('button')];
     const at = document.activeElement;
     choose(at instanceof HTMLElement && all.includes(at) ? nearest(at, all, a) : all.find((b) => b.matches('.shelf-book')));
@@ -425,7 +432,7 @@ export function Shelf({ again = false, anew = false, onOpen, onBack }: { again?:
     <div className={`shelf ${taken ? 'taking' : ''}`} ref={root} role="dialog" aria-modal="true" aria-label={again ? SHELF.again : SHELF.title}>
       <canvas ref={ground} width={W} height={H} style={{ width: W * z, height: H * z }} aria-hidden="true" />
       <div className="shelf-head" ref={head}>
-        <PageHead title={again ? SHELF.again : SHELF.title} onBack={onBack} />
+        <PageHead title={again ? SHELF.again : SHELF.title} onBack={back} />
         <p>{SHELF.about}</p>
         {anew && <p className="shelf-anew">{SHELF.anew}</p>}
         {lost && <p className="error" role="alert">{SHELF.lost}</p>}

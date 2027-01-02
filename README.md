@@ -58,7 +58,7 @@ desktop/            The browser version as a program (Electron): window, save fi
 e2e/                Browser tests (Playwright)
 tools/
   pixel-art/        Sources of all pictures, and what writes them into the game
-  music/            compose.py, clockwork.py and airship.py make the music
+  music/            layers.py, clockwork.py and airship.py make the music
   sounds/           How the Kenney sounds were picked and converted
   balance/          Thousands of bot games: modes, bosses, the Road, its keepsakes
   storm/            Many players at once on a server

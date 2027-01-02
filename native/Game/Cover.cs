@@ -8,6 +8,8 @@ public abstract class Cover(App app) {
     protected readonly App App = app;
     protected readonly Draw D = app.Draw;
     protected readonly Ui Ui = app.Ui;
+    /// <summary>The music while it lies there; null: that of the page below.</summary>
+    public virtual string? Mood => null;
     readonly double start = app.Ui.Now;
     double jumped, beats;
     /// <summary>Milliseconds since it began, and since the last picture.</summary>
