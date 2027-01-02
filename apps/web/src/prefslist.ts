@@ -5,7 +5,7 @@
 import { MOTION_KEY } from './art/motion.ts';
 import { KEYS_KEY } from './keymap.ts';
 
-export type PrefId = 'name' | 'motion' | 'fullscreen' | 'sound' | 'music' | 'band' | 'speak' | 'emotes' | 'theme' | 'back' | 'cloth' | 'coin' | 'frame' | 'title' | 'keys';
+export type PrefId = 'name' | 'motion' | 'fullscreen' | 'sound' | 'music' | 'effects' | 'signals' | 'band' | 'speak' | 'emotes' | 'theme' | 'back' | 'cloth' | 'coin' | 'frame' | 'title' | 'keys';
 export type GroupId = 'general' | 'sound' | 'look' | 'keys';
 export type Pref = {
   id: PrefId;
@@ -25,8 +25,10 @@ export const PREFS: readonly { id: GroupId; name: string; prefs: readonly Pref[]
     { id: 'fullscreen', name: 'Full screen', about: 'The game has the whole screen.' },
   ] },
   { id: 'sound', name: 'Sound', prefs: [
-    { id: 'sound', name: 'Sound', save: 'wizard.sound.v2', field: 'muted, volume' },
+    { id: 'sound', name: 'All sound', save: 'wizard.sound.v2', field: 'muted, volume' },
     { id: 'music', name: 'Music', save: 'wizard.sound.v2', field: 'music, musicVolume' },
+    { id: 'effects', name: 'Effects', about: 'Cards, characters, fights.', save: 'wizard.sound.v2', field: 'effects, effectsVolume' },
+    { id: 'signals', name: 'Signals', about: 'Buttons, your turn, jingles.', save: 'wizard.sound.v2', field: 'signals, signalsVolume' },
     { id: 'band', name: 'Band', about: 'Who plays the music.', save: 'wizard.sound.v2', field: 'band' },
     { id: 'speak', name: 'Read chat messages aloud', save: 'jg-chat', field: 'speak' },
     { id: 'emotes', name: 'Emotes have a sound', save: 'jg-chat', field: 'emoteSounds' },

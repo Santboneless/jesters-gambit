@@ -697,18 +697,25 @@ h2.ribbon {
   display: grid; gap: 6px; padding: 8px 10px; background: #f3e6c4; color: var(--wood-dark);
   border: 2px solid var(--wood-dark); box-shadow: 0 3px 0 #00000044; font-size: 18px;
 }
-.sound-row { display: grid; grid-template-columns: 74px 1fr 3.2em; align-items: center; gap: 8px; }
+.sound-row { display: grid; grid-template-columns: 104px 1fr 3.2em; align-items: center; gap: 8px; }
 .sound-label { font-weight: 700; display: flex; align-items: center; gap: 4px; }
 .sound-music input { accent-color: #b8862b; margin: 0; }
 .sound-row input[type=range] { width: 110px; accent-color: #b8862b; }
 .sound-row input[type=range]:disabled { opacity: 0.4; }
-.sound-bands { display: grid; grid-template-columns: 74px 1fr; align-items: center; gap: 4px 8px; }
+.sound-bands { display: grid; grid-template-columns: 104px 1fr; align-items: center; gap: 4px 8px; }
 .sound-bands label { grid-column: 2; display: flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; }
 .sound-pct { min-width: 3ch; text-align: right; font-variant-numeric: tabular-nums; }
 @media (max-width: 640px) {
   .sound-ctl { top: 2px; right: 4px; }
   .sound-btn { width: 34px; height: 34px; }
   .sound-row input[type=range] { width: 90px; }
+}
+@media (max-width: 400px) { .sound-panel .sound-row, .sound-panel .sound-bands { grid-template-columns: 92px 1fr 3em; gap: 5px; } .sound-panel .sound-row input[type=range] { width: 70px; } }
+/* On a phone on its side the whole panel has to fit below the bar. */
+@media (max-height: 430px) {
+  .sound-panel { gap: 0; max-height: calc(100dvh - 62px); overflow-y: auto; }
+  .sound-panel .sound-bands + .sound-note { display: none; }
+  .sound-panel .sound-bands { row-gap: 0; }
 }
 
 /* The Troll stomps and the Dragon roars: the table shakes a little. */
@@ -765,8 +772,8 @@ button.ready-btn.on, button.ready-btn.on:hover:not(:disabled) { background: #7bd
 .sound-btn.waiting { animation: sound-wait 1.4s ease-in-out infinite; }
 @keyframes sound-wait { 50% { box-shadow: inset 0 -3px 0 #24180f, 0 0 0 4px #f2b632; } }
 :root.calm { .sound-btn.waiting { animation: none; } }
-.sound-note { margin: 0; font-size: 12px; color: #6b5a44; }
-.sound-note.off { display: none; }
+.sound-note { margin: 0; font-size: 13px; line-height: 1.25; color: #5e4a2e; width: 0; min-width: 100%; }
+.sound-row.dim { opacity: 0.55; }
 @media (max-width: 640px) { .sound-hint { font-size: 14px; } }
 
 /* Tiny labels stay in Pixelify Sans: Alagard is drawn on a 16-pixel grid and is unreadable below that. */

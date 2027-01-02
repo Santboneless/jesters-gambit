@@ -148,19 +148,23 @@ public sealed class SettingsPage : Page {
     // ---- sound ----------------------------------------------------------------------------------------
     void Sounds() {
         var sound = App.Sound;
-        void Line(string id, string title, string about, bool on, bool can, double value, Func<bool, double, SoundSettings> made) {
+        void Line(string id, string title, string about, bool on, bool can, double value, Func<bool, double, SoundSettings> made, string heard = "chip") {
             float cy = Row(title, about, 300);
             double now = Ui.Slide($"loud:{id}", new(Right - 390, cy - 12, 200, 24), value, can, out bool done);
             if (now != value) sound.Settings = made(now > 0, now);
-            if (done) sound.Play("chip");
+            if (done) sound.Play(heard);
             D.Text(on ? $"{value * 100:0}%" : "off", Right - 130, cy, 18, Muted, 1);
             bool to = on;
-            if (Turn(id, cy, ref to)) { sound.Settings = made(to, to && value == 0 ? .6 : value); if (to) sound.Play("select", 30); }
+            if (Turn(id, cy, ref to)) { sound.Settings = made(to, to && value == 0 ? .6 : value); if (to) sound.Play(heard, 30); }
         }
         var s = sound.Settings;
-        Line("sound", "Sound", s.Muted && s.Music ? "Music is silent, too, while it is off." : "Cards, characters, everything", !s.Off, !s.Muted, s.Volume, (on, v) => s with { Muted = !on && v > 0, Volume = v });
+        Line("sound", "All sound", s.Off ? "Nothing is heard while it is off" : "How loud everything is together", !s.Off, !s.Muted, s.Volume, (on, v) => s with { Muted = !on && v > 0, Volume = v });
         s = sound.Settings;
         Line("music", "Music", "At the table and on the pages", s.Music && s.MusicVolume > 0, s.Music, s.MusicVolume, (on, v) => s with { Music = on || v == 0, MusicVolume = v });
+        s = sound.Settings;
+        Line("effects", "Effects", "Cards, characters, fights", s.Effects && s.EffectsVolume > 0, s.Effects, s.EffectsVolume, (on, v) => s with { Effects = on || v == 0, EffectsVolume = v }, "play");
+        s = sound.Settings;
+        Line("signals", "Signals", "Buttons, your turn, jingles", s.Signals && s.SignalsVolume > 0, s.Signals, s.SignalsVolume, (on, v) => s with { Signals = on || v == 0, SignalsVolume = v }, "turn");
         var bands = sound.Bands;
         if (bands.Length < 2) return;
         if (One("band", Row("Band", "Who plays the music of this theme"), [.. bands.Select(b => (b.Id, b.Name))], Array.FindIndex(bands, b => b.Plays)) is { } i) sound.Settings = sound.Settings with { Band = bands[i].Id };

@@ -52,7 +52,8 @@
     "title": "Who wins the trick",
     "blocks": [
      {"list":["The first Sorcerer","The highest trump","The highest card of the colour that was led"],"numbered":true},
-     {"p":"A Jester never does, unless there is nothing else.","quiet":true}
+     {"p":"A Jester never does, unless there is nothing else.","quiet":true},
+     {"p":"In a new round the player after the dealer goes first. The dealer has the gold coin, and changes every round."}
     ]
    },
    {

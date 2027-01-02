@@ -41,9 +41,15 @@ export const LEVEL: Partial<Record<SampleName, number>> = {
 /** The recordings of a card being played: when the slap comes (seconds), and a gain that makes them equally loud. */
 export const SLAP: Record<string, readonly [at: number, gain: number]> = { 'play-1': [0.17, 0.5], 'play-2': [0.2, 1.05], 'play-3': [0.46, 1], 'play-4': [0.33, 1] };
 
-/** `muted`/`volume` are the master controls; `music`/`musicVolume` control the background loop; `band` is who plays it, where a look has several (empty: its first). */
-export type SoundSettings = { muted: boolean; volume: number; music: boolean; musicVolume: number; band: string };
-const DEFAULTS: SoundSettings = { muted: false, volume: 0.7, music: true, musicVolume: 0.6, band: '' };
+/**
+ * What can be made louder or quieter by itself (D-212), below the one volume for everything: what happens at the table and in a
+ * fight (cards, coins, characters, blows, emotes, the book), and the signals: buttons, pages, your turn, the jingles.
+ */
+export type Group = 'effects' | 'signals';
+const SIGNALS: ReadonlySet<SampleName> = new Set(['page', 'click', 'toggle', 'select', 'error', 'turn', 'round-good', 'round-bad', 'round-start', 'game-over', 'trick-won']);
+/** `muted`/`volume` are the master controls; `music`/`musicVolume` control the background loop, `effects` and `signals` the two groups of sounds; `band` is who plays it, where a look has several (empty: its first). */
+export type SoundSettings = { muted: boolean; volume: number; music: boolean; musicVolume: number; effects: boolean; effectsVolume: number; signals: boolean; signalsVolume: number; band: string };
+const DEFAULTS: SoundSettings = { muted: false, volume: 0.7, music: true, musicVolume: 0.6, effects: true, effectsVolume: 1, signals: true, signalsVolume: 1, band: '' };
 const clamp01 = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : d);
 // v2 (1 Nov 2026): the old settings could be left at 0 % by the first sound menu, which muted
 // with the same click that opened it. Starting from fresh defaults once fixes that for everyone.
@@ -58,6 +64,10 @@ function loadSettings(): SoundSettings {
         volume: clamp01(raw.volume, DEFAULTS.volume),
         music: raw.music !== false,
         musicVolume: clamp01(raw.musicVolume, DEFAULTS.musicVolume),
+        effects: raw.effects !== false,
+        effectsVolume: clamp01(raw.effectsVolume, DEFAULTS.effectsVolume),
+        signals: raw.signals !== false,
+        signalsVolume: clamp01(raw.signalsVolume, DEFAULTS.signalsVolume),
         band: typeof raw.band === 'string' ? raw.band : DEFAULTS.band,
       };
   } catch {
@@ -71,6 +81,7 @@ const listeners = new Set<() => void>();
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
+let groups: Record<Group, GainNode> | null = null;
 let musicBus: GainNode | null = null;
 let musicGain: GainNode | null = null;
 
@@ -253,9 +264,9 @@ function strikeUp() {
   mix();
 }
 
-/** Dips the music to `level` (0–1) for `seconds`, so a sound effect stands out. */
-export function duckMusic(level: number, seconds: number) {
-  if (!ctx || !musicGain) return;
+/** Dips the music to `level` (0–1) for `seconds`, so a sound effect stands out; not for one that nobody hears. `by`: whose it is; null: neither, a voice that reads aloud. */
+export function duckMusic(level: number, seconds: number, by: Group | null = 'effects') {
+  if (!ctx || !musicGain || (by && !loudness(by))) return;
   ducked = Math.min(ducked, level);
   applyMusic(0.04);
   if (duckTimer) clearTimeout(duckTimer);
@@ -281,11 +292,13 @@ export const DUCK: Partial<Record<SampleName, [number, number | null]>> = {
 const buffers = new Map<string, AudioBuffer>();
 const loading = new Map<string, Promise<AudioBuffer | null>>();
 
+const loudness = (g: Group): number => (settings[g] ? settings[`${g}Volume`] ** 2 : 0);
 function applyVolume() {
   if (!ctx) return;
   const v = settings.muted ? 0 : settings.volume * settings.volume;
   master?.gain.setTargetAtTime(v, ctx.currentTime, 0.02);
   musicBus?.gain.setTargetAtTime(v, ctx.currentTime, 0.02);
+  if (groups) for (const g of ['effects', 'signals'] as const) groups[g].gain.setTargetAtTime(loudness(g), ctx.currentTime, 0.02);
 }
 
 export function getSoundSettings(): SoundSettings {
@@ -314,10 +327,10 @@ export function useBands(): { bands: readonly Band[]; playing: string } {
   return { bands: all, playing: chosenBand(all, band).id };
 }
 
-/** The audio graph, or null before the first gesture / when Web Audio is unavailable. */
-export function audio(): { ctx: AudioContext; out: AudioNode } | null {
-  if (!ctx || !master || ctx.state === 'closed') return null;
-  return { ctx, out: master };
+/** Where the sounds of a group go, or null before the first gesture / when Web Audio is unavailable. */
+export function audio(group: Group = 'effects'): { ctx: AudioContext; out: AudioNode } | null {
+  if (!ctx || !groups || ctx.state === 'closed') return null;
+  return { ctx, out: groups[group] };
 }
 
 function fetchBuffer(file: string): Promise<AudioBuffer | null> {
@@ -349,6 +362,8 @@ function unlock() {
     master.connect(comp).connect(ctx.destination);
     const v = settings.muted ? 0 : settings.volume * settings.volume;
     master.gain.value = v;
+    const group = (g: Group) => { const node = new GainNode(ctx!, { gain: loudness(g) }); node.connect(master!); return node; };
+    groups = { effects: group('effects'), signals: group('signals') };
     // Music: its own bus (follows the master volume and mute), with an EQ dip for the effects.
     musicBus = ctx.createGain();
     musicBus.gain.value = v;
@@ -379,6 +394,9 @@ if (typeof window !== 'undefined') {
     master: master?.gain.value,
     musicBus: musicBus?.gain.value,
     music: musicGain?.gain.value,
+    // (Where they go: a browser doesn't work out the value of a path nothing is played on.)
+    effects: loudness('effects'),
+    signals: loudness('signals'),
     mood,
     at: since === null ? null : (ctx!.currentTime - since) % score.loop,
     // Every layer that runs: where it is going, and where it is.
@@ -420,8 +438,9 @@ type PlayOpts = { volume?: number; rate?: number; delay?: number; land?: number 
 
 /** Plays a recorded sound. Silently does nothing when muted, locked or not loaded yet. */
 export function play(name: SampleName, opts: PlayOpts = {}) {
-  const a = audio();
-  if (!a || settings.muted) return;
+  const group = SIGNALS.has(name) ? 'signals' : 'effects';
+  const a = audio(group);
+  if (!a || settings.muted || !loudness(group)) return;
   const files = FILES[name];
   const file = files[Math.floor(Math.random() * files.length)]!;
   const buf = buffers.get(file);
@@ -446,5 +465,5 @@ function start(a: { ctx: AudioContext; out: AudioNode }, name: SampleName, file:
   const wait = opts.land === undefined ? (opts.delay ?? 0) / 1000 : opts.land / 1000 - (SLAP[file]?.[0] ?? 0);
   src.start(a.ctx.currentTime + Math.max(0, wait), Math.max(0, -wait));
   const d = DUCK[name];
-  if (d) setTimeout(() => duckMusic(d[0], (d[1] ?? buf.duration) + 0.3), opts.delay ?? 0);
+  if (d) setTimeout(() => duckMusic(d[0], (d[1] ?? buf.duration) + 0.3, SIGNALS.has(name) ? 'signals' : 'effects'), opts.delay ?? 0);
 }

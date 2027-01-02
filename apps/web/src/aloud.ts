@@ -106,7 +106,7 @@ export function yourTurn(v: PlayerView, n: Names, notBid: number | null): string
     case 'chooseTrump': return 'Your turn: choose trump.';
     case 'bidding': {
       const before = v.players.filter((p) => p.bid !== null);
-      return `Your turn: how many tricks, 0 to ${v.tricks ?? v.handSize}?${before.length ? ` The others bid ${before.reduce((sum, p) => sum + p.bid!, 0)} so far.` : ''}${notBid !== null && notBid >= 0 && notBid <= (v.tricks ?? v.handSize) ? ` ${notBid} is not allowed.` : ''}`;
+      return `${before.length ? 'Your turn' : 'You go first'}: how many tricks, 0 to ${v.tricks ?? v.handSize}?${before.length ? ` The others bid ${before.reduce((sum, p) => sum + p.bid!, 0)} so far.` : ''}${notBid !== null && notBid >= 0 && notBid <= (v.tricks ?? v.handSize) ? ` ${notBid} is not allowed.` : ''}`;
     }
     case 'adjustBids': return `Your turn: change another player's bid, or decline. Your bid: ${v.players.find((p) => p.id === v.you)?.bid}.`;
     case 'duel': return 'Your turn: call the coin, crown or cap.';

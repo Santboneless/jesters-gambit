@@ -1236,6 +1236,25 @@ wait 500
 shot w-first-game
 key q
 key q
+# A win in the story leads on in one book: what comes of it, the next stop, and there its boss stands (D-211).
+calm
+forget
+save jg-story {}
+save jg-story-tale {"told":["world:medieval","world:clockwork","begin","goblin"],"due":[]}
+seed 4
+story goblin easy
+play 99
+click next
+wait 300
+shot w-story-after
+key enter
+wait 300
+shot w-story-next
+key enter
+wait 300
+on Meet
+shot w-story-meet
+told
 # Seven at the king's table, and two against two: the plates, what a round did, and the rounds so far (D-197).
 calm
 seed 3

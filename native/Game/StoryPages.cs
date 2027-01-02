@@ -46,9 +46,23 @@ public sealed class Story : Page {
         if (boss.Secret && Waits(app)) { Entrance.Choose(app, boss); return; }
         var pages = Theme.Tale.Arrival(boss.Id, app.Save.Tale);
         if (pages.Length == 0) { Entrance.Choose(app, boss, from); return; }
-        var name = Theme.Dress(boss).Name;
-        app.Lay(new Book(app, pages, $"Meet {(name.StartsWith("The ", StringComparison.Ordinal) ? "the " + name[4..] : name)}", () => { Told(app, [boss.Id]); Entrance.Choose(app, boss); }));
+        app.Lay(new Book(app, pages, Meets(boss), () => { Told(app, [boss.Id]); Entrance.Choose(app, boss); }));
     }
+
+    /// <summary>
+    /// From the table straight on along the way (D-211): in one book what comes of the fight and what is found at the next stop, and
+    /// when it is shut the next one stands there. Whoever wants to choose goes to "All bosses", from the table or from the next page.
+    /// </summary>
+    public static void Along(App app, string from) {
+        var stop = app.Save.Way.Next(from);
+        bool comes = Waits(app);
+        TalePage[] pages = [.. Theme.Tale.AllToTell(app.Save.Tale), .. stop is null || comes ? [] : Theme.Tale.Arrival(stop.Id, app.Save.Tale)];
+        void On() { if (comes) Entrance.Choose(app, Last); else if (stop is null) app.Go(new Story(app)); else Entrance.Choose(app, stop); }
+        if (pages.Length == 0) { On(); return; }
+        app.Lay(new Book(app, pages, comes ? "Who is there?" : stop is null ? "Go on" : Meets(stop), () => { Told(app, pages.Select(p => p.What)); On(); }, what => Told(app, [what])));
+    }
+    static string Meets(Boss boss) => Theme.Dress(boss).Name is var name && name.StartsWith("The ", StringComparison.Ordinal) ? $"Meet the {name[4..]}" : $"Meet {name}";
+    public static bool News(App app) => Theme.Tale.AllToTell(app.Save.Tale).Length > 0;
 
     // ---- the page ---------------------------------------------------------------------------------------
     public Story(App app) : base(app) => Art.Book(Theme.Worn); // its pictures, beside the game

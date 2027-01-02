@@ -230,7 +230,7 @@ test('a battle that is over: its stars count once, in two windows as well', asyn
   }
   for (const page of [one, two]) {
     await page.locator('.cardbtn.legal').or(page.locator('.coin-calls button')).first().click();
-    await expect(button(page, /^(Try|Fight) again$/)).toBeVisible(); // (after a win there is no "All bosses")
+    await expect(button(page, /^(Try|Fight) again$/)).toBeVisible();
   }
   const kept = await one.evaluate(() => JSON.parse(localStorage.getItem('jg-story')!) as { goblin: { losses: number } });
   expect(kept.goblin.losses).toBe(lost ? 1 : 0);

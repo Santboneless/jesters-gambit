@@ -9,7 +9,7 @@ namespace JestersGambit.Desktop;
 using static Sdl;
 
 /// <summary>The same settings as in the browser version, under the same key of the save file. `Band` is who plays the music where a theme has several; empty: its first.</summary>
-public sealed record SoundSettings(bool Muted, double Volume, bool Music, double MusicVolume, string Band = "") {
+public sealed record SoundSettings(bool Muted, double Volume, bool Music, double MusicVolume, string Band = "", bool Effects = true, double EffectsVolume = 1, bool Signals = true, double SignalsVolume = 1) {
     const string Key = "wizard.sound.v2";
     public static SoundSettings Load(Save save) {
         var s = new SoundSettings(false, .7, true, .6);
@@ -18,15 +18,18 @@ public sealed record SoundSettings(bool Muted, double Volume, bool Music, double
             var r = doc.RootElement;
             double Part(string n, double d) => r.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.Number ? Math.Clamp(v.GetDouble(), 0, 1) : d;
             bool Yes(string n, bool d) => r.TryGetProperty(n, out var v) ? v.ValueKind == JsonValueKind.True || (v.ValueKind != JsonValueKind.False && d) : d;
-            return new(Yes("muted", false), Part("volume", s.Volume), Yes("music", true), Part("musicVolume", s.MusicVolume), r.TryGetProperty("band", out var b) && b.ValueKind == JsonValueKind.String ? b.GetString()! : "");
+            return new(Yes("muted", false), Part("volume", s.Volume), Yes("music", true), Part("musicVolume", s.MusicVolume), r.TryGetProperty("band", out var b) && b.ValueKind == JsonValueKind.String ? b.GetString()! : "",
+                Yes("effects", true), Part("effectsVolume", 1), Yes("signals", true), Part("signalsVolume", 1));
         } catch (Exception e) when (e is JsonException or InvalidOperationException) { return s; }
     }
     public void Store(Save save) {
         static string N(double v) => Math.Round(v, 2).ToString(System.Globalization.CultureInfo.InvariantCulture);
         static string B(bool v) => v ? "true" : "false";
-        save[Key] = $$"""{"muted":{{B(Muted)}},"volume":{{N(Volume)}},"music":{{B(Music)}},"musicVolume":{{N(MusicVolume)}},"band":"{{JsonEncodedText.Encode(Band)}}"}""";
+        save[Key] = $$"""{"muted":{{B(Muted)}},"volume":{{N(Volume)}},"music":{{B(Music)}},"musicVolume":{{N(MusicVolume)}},"effects":{{B(Effects)}},"effectsVolume":{{N(EffectsVolume)}},"signals":{{B(Signals)}},"signalsVolume":{{N(SignalsVolume)}},"band":"{{JsonEncodedText.Encode(Band)}}"}""";
     }
     public bool Off => Muted || Volume == 0;
+    /// <summary>How loud a group of sounds is (D-212): what happens at the table and in a fight, or the signals.</summary>
+    public float Loud(bool signal) => signal ? Signals ? (float)(SignalsVolume * SignalsVolume) : 0 : Effects ? (float)(EffectsVolume * EffectsVolume) : 0;
 }
 
 public sealed unsafe class Sound {
@@ -34,7 +37,9 @@ public sealed unsafe class Sound {
     /// <summary>One recording: where it lies in the file, how loud it is played, when a card's slap comes in it (seconds), and how far the music steps aside for how long.</summary>
     sealed class Clip { public string Name = ""; public byte* Data; public int Samples, Channels, Rate; public float Gain; public double Slap; public (float To, double Seconds)? Duck; public short[]? Pcm; /// <summary>Of a layer of the music: how loud it is in which mood, whose it is, and how many beats it has.</summary>
         public Dictionary<string, float> At = []; public int Band, Beats; }
-    sealed class Voice { public required Clip Clip; public long Start; public double At, Step; public float Left, Right, Fade = 1; public bool Stop; public object? Tag; }
+    sealed class Voice { public required Clip Clip; public long Start; public double At, Step; public float Left, Right, Fade = 1; public bool Stop, Signal; public object? Tag; }
+    /// <summary>Buttons, pages, your turn and the jingles (SIGNALS in fx/audio.ts); all the others are effects.</summary>
+    static readonly HashSet<string> signals = ["page", "click", "toggle", "select", "error", "turn", "round-good", "round-bad", "round-start", "game-over", "trick-won"];
 
     /// <summary>The characters' own sounds ("card/7") are the theme's, and those of an entrance where it has its own.</summary>
     Dictionary<string, Clip[]> clips;
@@ -168,13 +173,14 @@ public sealed unsafe class Sound {
     /// touches the table; `pan`: from the left (−1) to the right (1); `tag`: whose it is, to cut it short.
     /// </summary>
     public void Play(string name, double delay = 0, double volume = 1, double rate = 1, double? land = null, float pan = 0, object? tag = null) {
-        if (!On || Settings.Off) return;
+        bool signal = signals.Contains(name);
+        if (!On || Settings.Off || Settings.Loud(signal) == 0) return;
         var all = clips[name];
         var c = all[Random.Shared.Next(all.Length)];
         double wait = land is { } l ? l / 1000 - c.Slap : delay / 1000;
         float v = c.Gain * (float)volume;
         var (sin, cos) = MathF.SinCos((pan + 1) * MathF.PI / 4);
-        var one = new Voice { Clip = c, Step = rate * c.Rate / Rate, At = Math.Max(0, -wait) * c.Rate, Left = v * cos * 1.4142f, Right = v * sin * 1.4142f, Tag = tag };
+        var one = new Voice { Clip = c, Step = rate * c.Rate / Rate, At = Math.Max(0, -wait) * c.Rate, Left = v * cos * 1.4142f, Right = v * sin * 1.4142f, Tag = tag, Signal = signal };
         Unpacked(c);
         lock (gate) {
             one.Start = clock + (long)(Math.Max(0, wait) * Rate);
@@ -185,6 +191,7 @@ public sealed unsafe class Sound {
     public void Hit(Engine.Heard h, double delay = 0) => Play(clips.ContainsKey($"{h.Name}-{h.Tier}") ? $"{h.Name}-{h.Tier}" : h.Name, delay, h.Volume, h.Pitch);
     /// <summary>The music steps aside for so many seconds.</summary>
     public void Duck(float to, double seconds) {
+        if (Settings.Loud(false) == 0) return; // nobody hears what it would step aside for
         lock (gate) (ducked, duckedUntil) = (Math.Min(ducked, to), Math.Max(duckedUntil, clock + (long)(seconds * Rate)));
     }
     /// <summary>What a character's move sounds like (cardsounds.ts), from now on; `x`: how far right its card lies (0 to 1).</summary>
@@ -228,6 +235,8 @@ public sealed unsafe class Sound {
     readonly float[] some = new float[(Taps + 320) * 2], ready = new float[441 * 2];
     int used = 441;
     float[] bus = [];
+    /// <summary>How loud the effects and the signals are, before and after the samples that are being mixed.</summary>
+    readonly float[] group = [1, 1], groupWas = [1, 1];
 
     /// <summary>The next samples, left and right in turn.</summary>
     void Mix(Span<float> to) {
@@ -235,6 +244,7 @@ public sealed unsafe class Sound {
             int n = to.Length / 2;
             if (bus.Length < to.Length) bus = new float[to.Length];
             Array.Clear(bus);
+            for (int g = 0; g < 2; g++) { groupWas[g] = group[g]; group[g] += (settings.Loud(g == 1) - group[g]) * (1 - MathF.Exp(-n / (.02f * Rate))); }
             for (int i = voices.Count - 1; i >= 0; i--) if (!Add(voices[i], n)) voices.RemoveAt(i);
             float loud = settings.Off ? 0 : (float)(settings.Volume * settings.Volume), k = 1 - MathF.Exp(-1f / (.02f * Rate));
             Tunes(to, loud);
@@ -267,14 +277,16 @@ public sealed unsafe class Sound {
         var pcm = v.Clip.Pcm!;
         int end = v.Clip.Samples - 1;
         double at = v.At, step = v.Step;
-        float left = v.Left / 32768, right = v.Right / 32768, fade = v.Fade;
-        for (; i < n; i++, at += step) {
+        float left = v.Left / 32768, right = v.Right / 32768, fade = v.Fade, loud = groupWas[v.Signal ? 1 : 0], more = (group[v.Signal ? 1 : 0] - loud) / n;
+        loud += more * i;
+        for (; i < n; i++, at += step, loud += more) {
             int a = (int)at;
             if (a >= end) return false;
             float s = pcm[a] + (pcm[a + 1] - pcm[a]) * (float)(at - a);
             if (v.Stop && (fade *= .99962f) < .001f) return false;
-            bus[i * 2] += s * left * fade;
-            bus[i * 2 + 1] += s * right * fade;
+            s *= fade * loud;
+            bus[i * 2] += s * left;
+            bus[i * 2 + 1] += s * right;
         }
         (v.At, v.Fade) = (at, fade);
         return true;

@@ -185,6 +185,7 @@ function Glance() {
             <li>The highest card of the colour that was led</li>
           </ol>
           <p className="muted">{say('A Jester never does, unless there is nothing else.')}</p>
+          <p>In a new round the player after the dealer goes first. The dealer has the gold coin, and changes every round.</p>
         </div>
         <div>
           <h3>Points</h3>

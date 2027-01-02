@@ -271,23 +271,28 @@ public sealed unsafe class App {
         var s = Sound.Settings;
         var bands = Sound.Bands;
         float more = bands.Length > 1 ? bands.Length * 34 + 8 : 0; // who plays, where a theme leaves the choice
-        var b = new Box(Math.Min(speaker.R, Draw.W - 24) - 360, speaker.B + 10, 360, (s.Muted && s.Music ? 136 : 112) + more);
+        var b = new Box(Math.Min(speaker.R, Draw.W - 24) - 360, speaker.B + 10, 360, 232 + more);
         Draw.Sheet(b, Paper, 3, 4);
-        void Row(string id, string label, float y, bool on, bool can, double value, Func<bool, double, SoundSettings> made) {
-            if (Ui.Check($"sound:{id}", b.X + 14, y, label, on)) { Sound.Settings = made(!on, !on && value == 0 ? .6 : value); if (!on) Sound.Play("select", 30); }
-            double now = Ui.Slide($"volume:{id}", new(b.X + 126, y - 12, 164, 24), value, can, out bool done);
+        void Row(string id, string label, float y, bool on, bool can, double value, Func<bool, double, SoundSettings> made, string heard = "chip") {
+            using var _ = Draw.With(s.Off && id != "all" ? .55f : 1);
+            if (Ui.Check($"sound:{id}", b.X + 14, y, label, on)) { Sound.Settings = made(!on, !on && value == 0 ? .6 : value); if (!on) Sound.Play(heard, 30); }
+            double now = Ui.Slide($"volume:{id}", new(b.X + 144, y - 12, 148, 24), value, can, out bool done);
             if (now != value) Sound.Settings = made(now > 0, now);
-            if (done) Sound.Play("chip");
+            if (done) Sound.Play(heard);
             Draw.Text(on ? $"{value * 100:0}%" : "off", b.R - 14, y, 18, Muted, 1);
         }
-        Row("all", "Sound", b.Y + 32, !s.Off, !s.Muted, s.Volume, (on, v) => s with { Muted = !on && v > 0, Volume = v });
+        Row("all", "All sound", b.Y + 30, !s.Off, !s.Muted, s.Volume, (on, v) => s with { Muted = !on && v > 0, Volume = v });
         s = Sound.Settings;
-        Row("music", "Music", b.Y + 78, s.Music && s.MusicVolume > 0, s.Music, s.MusicVolume, (on, v) => s with { Music = on || v == 0, MusicVolume = v });
+        Row("music", "Music", b.Y + 72, s.Music && s.MusicVolume > 0, s.Music, s.MusicVolume, (on, v) => s with { Music = on || v == 0, MusicVolume = v });
+        s = Sound.Settings;
+        Row("effects", "Effects", b.Y + 114, s.Effects && s.EffectsVolume > 0, s.Effects, s.EffectsVolume, (on, v) => s with { Effects = on || v == 0, EffectsVolume = v }, "play");
+        s = Sound.Settings;
+        Row("signals", "Signals", b.Y + 156, s.Signals && s.SignalsVolume > 0, s.Signals, s.SignalsVolume, (on, v) => s with { Signals = on || v == 0, SignalsVolume = v }, "turn");
         if (more > 0) {
-            Draw.Text("Band", b.X + 48, b.Y + 118, 20, Draw.Ink);
-            for (int i = 0; i < bands.Length; i++) if (Ui.Check($"sound:band:{bands[i].Id}", b.X + 122, b.Y + 118 + i * 34, bands[i].Name, bands[i].Plays, radio: true)) Sound.Settings = Sound.Settings with { Band = bands[i].Id };
+            Draw.Text("Band", b.X + 48, b.Y + 196, 20, Draw.Ink);
+            for (int i = 0; i < bands.Length; i++) if (Ui.Check($"sound:band:{bands[i].Id}", b.X + 122, b.Y + 196 + i * 34, bands[i].Name, bands[i].Plays, radio: true)) Sound.Settings = Sound.Settings with { Band = bands[i].Id };
         }
-        if (s.Muted && s.Music) Draw.Text("Music is silent while Sound is off.", b.X + 18, b.B - 16, 16, Muted);
+        Draw.Para(s.Off ? "Nothing is heard while all sound is off." : "Effects: cards, characters, fights. Signals: buttons, your turn, jingles.", b.X + 18, b.B - 50, b.W - 36, 16, Muted, 1.15f);
         Ui.First("sound:all", atOnce: false);
         if (Ui.Shut() || (Ui.Active && Ui.Clicked && !b.Has(Ui.Mx, Ui.My))) soundOpen = false;
     }

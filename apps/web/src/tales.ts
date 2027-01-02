@@ -48,6 +48,13 @@ const by = (t: Tale): Page => ({ id: 'by', what: 'by', title: 'The Long Way Roun
 const arrive = (t: Tale, id: BossId): Page => ({ id, what: id, title: t.stops[id].place, text: t.stops[id].arrive, place: id });
 const after = (t: Tale, id: BossId): Page => ({ ...arrive(t, id), id: `${id}+`, text: t.stops[id].after });
 
+/** What comes of it: a boss that fell, or one you have passed by. */
+function follows(what: Told): Page[] {
+  const t = taleNow();
+  if (what === 'by') return [by(t)];
+  const boss = what as BossId;
+  return [after(t, boss), ...(bossById(boss).secret ? end(t, boss) : [])];
+}
 /** What is to be told now, page by page: the world of the book that was opened and the beginning, or what has just happened. */
 export function toTell(): { what: Told; pages: Page[] } | null {
   const t = taleNow();
@@ -55,10 +62,10 @@ export function toTell(): { what: Told; pages: Page[] } | null {
   if (!k.told.includes('begin')) return { what: 'begin', pages: [...(k.told.includes(worldOf(chosenLook())) ? [] : world(t, chosenLook())), ...begin(t)] };
   const what = k.due.find((d) => d === 'by' || Object.hasOwn(t.stops, d));
   if (!what) return null;
-  if (what === 'by') return { what, pages: [by(t)] };
-  const boss = what as BossId;
-  return { what, pages: [after(t, boss), ...(bossById(boss).secret ? end(t, boss) : [])] };
+  return { what, pages: follows(what) };
 }
+/** Everything that waits to be told, in the order in which it happened. */
+export const allToTell = (): Page[] => load().due.filter((d) => d === 'by' || Object.hasOwn(taleNow().stops, d)).flatMap(follows);
 /** The other book is opened later on: its world, if it hasn't been told. */
 export const worldToTell = (): Page[] => (wasTold(worldOf(chosenLook())) ? [] : world(taleNow(), chosenLook()));
 /** You come to its place: told once, before you meet it. */

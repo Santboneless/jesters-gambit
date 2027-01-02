@@ -103,13 +103,9 @@ test('the tale: two books, the world, the letter, a win, what comes of it, and o
   await lastCard(page, hand);
   await expect(page.locator('.overlay-panel h2.ribbon')).toContainText('Victory!');
   await button(page, 'Go on').click();
-  // What Grik does then, in the book; below it the stop behind him marked, and the way there.
+  // What Grik does then, in the book; the next page is the next stop, and there its boss stands, without a look at the way (D-211).
   await says(page, TALE.stops.goblin.after);
-  await expect(page.locator('.boss-tile.next')).toContainText('Old Clod');
-  await expect(page.locator('.boss-tile.beaten')).toHaveCount(1);
-  await expect(page.locator('.boss-tile:disabled')).toHaveCount(14);
-  await button(page, 'Go on').click();
-  await button(page, 'On to the Quarry').click();
+  await book(page).getByRole('button', { name: 'Go on' }).click();
   await says(page, TALE.stops.golem.arrive);
   await button(page, 'Meet Old Clod').click();
   await expect(page.getByRole('heading', { name: /Old Clod/ })).toBeVisible();
@@ -117,6 +113,9 @@ test('the tale: two books, the world, the letter, a win, what comes of it, and o
   // Once: but all of it can be read again.
   await button(page, 'All bosses').click();
   await expect(now(page)).toContainText('Stop 2 of 16');
+  await expect(page.locator('.boss-tile.next')).toContainText('Old Clod');
+  await expect(page.locator('.boss-tile.beaten')).toHaveCount(1);
+  await expect(page.locator('.boss-tile:disabled')).toHaveCount(14);
   await button(page, /^Old Clod/).click();
   await expect(page.locator('.meet-place')).toHaveText('The Quarry');
   await expect(book(page)).toHaveCount(0);
@@ -249,6 +248,30 @@ test('the story begins anew for everybody, once: the Road and what was unlocked 
   await expect(page.locator('.shelf')).toHaveCount(0);
 });
 
+test('after a win whoever wants to choose goes to all bosses: what came of it is told there, and there you stay', async ({ browser }) => {
+  const { save, hand } = almost('goblin', 'medium', 'you');
+  const page = await openPage(browser, { 'jg-story-battle': save, 'jg-story-tale': { told: [...WORLDS, 'begin', 'goblin'], due: [] } });
+  await lastCard(page, hand);
+  await expect(button(page, 'Go on')).toBeFocused();
+  await button(page, 'All bosses').click();
+  await says(page, TALE.stops.goblin.after);
+  await book(page).getByRole('button', { name: 'Go on' }).click();
+  await expect(book(page)).toHaveCount(0);
+  await expect(now(page)).toContainText('Stop 2 of 16');
+  await expect(button(page, 'On to the Quarry')).toBeFocused();
+});
+
+test('when the last of the sixteen falls the book tells it, and then somebody comes', async ({ browser }) => {
+  const { save, hand } = almost('goblin', 'medium', 'you');
+  const stars = Object.fromEntries(BOSS_IDS.filter((id) => id !== 'goblin' && id !== 'wizard').map((id) => [id, { stars: { medium: 1 }, losses: 0, row: 0, tried: [] }]));
+  const page = await openPage(browser, { 'jg-story-battle': save, 'jg-story': stars, 'jg-story-tale': { told: [...WORLDS, 'begin', 'goblin'], due: [] } });
+  await lastCard(page, hand);
+  await button(page, 'Go on').click();
+  await says(page, TALE.stops.goblin.after);
+  await button(page, 'Who is there?').click();
+  await expect(page.locator('.summon')).toBeVisible();
+});
+
 test('five lost battles in a row: an easier one is offered, and on Easy the next boss, which counts as passed by', async ({ browser }) => {
   test.setTimeout(90_000);
   const before = (at: Difficulty) => ({ goblin: { stars: {}, losses: 4, row: 4, tried: [at] } });
@@ -270,8 +293,11 @@ test('five lost battles in a row: an easier one is offered, and on Easy the next
   if (process.env['SHOTS']) await two.screenshot({ path: `${process.env['SHOTS']}/help-1366.png` });
   await button(two, 'Go on to the next boss').click();
   await says(two, TALE.by);
+  await book(two).getByRole('button', { name: 'Go on' }).click();
+  await says(two, TALE.stops.golem.arrive);
+  await button(two, 'Meet Old Clod').click();
+  await button(two, 'All bosses').click();
   await expect(two.locator('.boss-tile').first()).toContainText('Passed by');
-  await button(two, 'Go on').click();
   await expect(button(two, 'On to the Quarry')).toBeFocused();
   await expect(two.getByText('You have passed by Grik.')).toBeVisible();
   await expect(two.getByText('0 of 16 beaten on Easy')).toBeVisible();

@@ -83,6 +83,31 @@ test('the Road between the fights has its own mix', async ({ browser }) => {
   await expect.poll(() => layers(page)).toEqual(['bass', 'drums', 'keys', 'pad', 'tick']);
 });
 
+test('effects and signals have volumes of their own, which are remembered; what is off does not push the music aside (D-212)', async ({ browser }) => {
+  const page = await openPage(browser, '');
+  type Groups = { music: number; effects: number; signals: number; settings: Record<string, unknown> };
+  const now = () => page.evaluate(() => (window as unknown as { __jgAudio(): Groups }).__jgAudio());
+  await page.locator('h1').first().click();
+  // Who had a game before this had no such thing: everything is as loud as it was.
+  await expect.poll(async () => { const a = await now(); return [a.effects, a.signals]; }).toEqual([1, 1]);
+  await page.getByRole('button', { name: 'Sound and music settings' }).click();
+  const panel = page.locator('.sound-panel');
+  await expect(panel.getByRole('checkbox')).toHaveCount(4);
+  await panel.getByLabel('Effects volume').fill('50');
+  await expect.poll(async () => (await now()).effects).toBeCloseTo(0.25, 2);
+  await panel.getByRole('checkbox', { name: 'Signals' }).uncheck();
+  await expect.poll(async () => (await now()).signals).toBeCloseTo(0, 2);
+  await expect(panel.getByLabel('Signals volume')).toBeDisabled();
+  expect((await now()).effects).toBeCloseTo(0.25, 2);
+  // In Settings the same four, with what was chosen here.
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('tab', { name: 'Sound' }).click();
+  await expect(page.getByLabel('Effects volume')).toHaveValue('50');
+  await expect(page.getByRole('checkbox', { name: 'Signals' })).not.toBeChecked();
+  expect((await now()).settings).toMatchObject({ muted: false, effects: true, effectsVolume: 0.5, signals: false, signalsVolume: 1, musicVolume: 0.6 });
+});
+
 test('music that was switched off is not even loaded, and comes when it is switched on', async ({ browser }) => {
   const asked: string[] = [];
   const page = await openPage(browser, '', 1, { 'wizard.sound.v2': { muted: false, volume: 0.7, music: false, musicVolume: 0.6 } });
