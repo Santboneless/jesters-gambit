@@ -119,7 +119,7 @@ test('two players and a bot play online; the game survives a server crash', asyn
 
   // Wait until a human must act (so nothing changes any more), then crash the server.
   const prompts = async () => [await ana.locator('.prompt h2').textContent(), await ben.locator('.prompt h2').textContent()].join(' | ');
-  await expect.poll(prompts).toContain('Your turn');
+  await expect.poll(prompts).toMatch(/Your turn|You begin/);
   await ana.waitForTimeout(1000); // the rooms file is written ~0.3 s after a change
   const before = await handOf(ana);
   await server.crash();
@@ -1395,7 +1395,7 @@ test('online: while it is your turn and the tab is in the background, the tab ti
   await page.getByRole('button', { name: 'Add medium bot' }).click();
   await page.getByRole('button', { name: "I'm ready" }).click();
   await page.getByRole('button', { name: 'Start game with 3 players' }).click();
-  await expect(page.locator('.prompt h2')).toContainText('Your turn', { timeout: 30_000 });
+  await expect(page.locator('.prompt h2')).toContainText(/Your turn|You begin/, { timeout: 30_000 });
 
   const setHidden = (hidden: boolean) => page.evaluate((h) => {
     Object.defineProperty(document, 'hidden', { value: h, configurable: true });

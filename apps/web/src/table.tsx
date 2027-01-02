@@ -216,12 +216,12 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
   else if (toss) prompt = drawText ?? 'A tie for first place!';
   else if (view.phase === 'gameOver') prompt = 'Game over';
   else if (!myTurn) {
-    const verb = opens ? 'go first' : view.phase === 'chooseTrump' ? 'choose trump' : view.phase === 'bidding' ? 'bid' : view.phase === 'duel' ? 'call the coin'
+    const verb = opens ? 'begin' : view.phase === 'chooseTrump' ? 'choose trump' : view.phase === 'bidding' ? 'bid' : view.phase === 'duel' ? 'call the coin'
       : view.phase === 'adjustBids' ? 'decide on the double-edged sword' : 'play';
     prompt = `Waiting for ${nameOf(actor)} to ${verb}…`;
     if (actor && offline?.has(actor)) hint = `They are offline. If they don't come back within ${STAND_IN_AFTER_MS / 1000} s, a bot plays for them.`;
   } else if (view.phase === 'chooseTrump') prompt = `${who}: ${say('a Sorcerer')} was turned up, choose trump`;
-  else if (view.phase === 'bidding') prompt = `${!opens ? who : hotseat ? `${nameOf(actor)} goes first` : 'Your turn to go first'}: how many tricks?`;
+  else if (view.phase === 'bidding') prompt = `${!opens ? who : hotseat ? `${nameOf(actor)} begins` : 'You begin'}: how many tricks?`;
   else if (view.phase === 'adjustBids') prompt = `${who}: change another player's bid?`;
   else prompt = `${who}: ${!pairs ? 'play a card' : view.currentTrick.some((p) => p.playerId === actor) ? 'play your second card' : 'play your first card'}`;
 
